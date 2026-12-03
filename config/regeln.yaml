@@ -1,0 +1,38 @@
+# Arten von Orten.
+#   name       Anzeige in der App
+#   kennzahl   Messwert, der bei dieser Art im Vordergrund steht (bebaut_anteil, offen_anteil, vegetation_anteil, wasser_anteil, ndvi_mittel)
+#   grenzen    was sich mit freien Satellitenbildern NICHT messen lässt
+# Bewusst ohne Deutung für Preise oder Aktien: Die App zeigt nur Messwerte.
+kategorien:
+  hafen:
+    name: Hafen
+    kennzahl: bebaut_anteil
+    grenzen: Auslastung (Schiffe, Container) sieht man mit 30 m nicht. Dafür braucht es AIS-Schiffsdaten.
+  industrie:
+    name: Industriegebiet / Fabrik
+    kennzahl: bebaut_anteil
+    grenzen: Ob die Fabrik läuft.
+  neubaugebiet:
+    name: Neubaugebiet / Stadt
+    kennzahl: bebaut_anteil
+    grenzen: Leerstand und Bewohnung sind unsichtbar. Nachtlicht wäre der nächste Schritt.
+  mine:
+    name: Mine / Tagebau
+    kennzahl: offen_anteil
+    grenzen: In Wüsten ist fast alles "offener Boden". Hier lieber auf Wasser (Absetzbecken) und das Bild selbst schauen.
+  bitcoin_mining:
+    name: Bitcoin-Mining-Farm
+    kennzahl: bebaut_anteil
+    grenzen: Ob Maschinen laufen, sieht man nicht. Hashrate-Berichte der Firma vergleichen.
+  landwirtschaft:
+    name: Agrarfläche
+    kennzahl: ndvi_mittel
+    grenzen: Ein Bild pro Jahr ist für Ernteprognosen zu wenig. Besser mehrere Bilder in der Wachstumszeit.
+  stausee:
+    name: Stausee / Wasserkraft
+    kennzahl: wasser_anteil
+    grenzen: Wasserstand schwankt saisonal. Immer gleichen Monat vergleichen.
+  tanklager:
+    name: Tanklager (Öl)
+    kennzahl: bebaut_anteil
+    grenzen: 'Füllstände (Schatten der Schwimmdächer) brauchen unter 1 m Auflösung. Mit Landsat sieht man nur neue Tanks. Für Füllstände: Esri-Wayback-Bilder ansehen.'

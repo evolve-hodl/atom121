@@ -1,0 +1,64 @@
+# Data sources and licences
+
+As of 3 December 2026. Compiled from the providers' own statements. This is not legal advice.
+
+## Models in `modelle/`
+
+The weights are not part of this repository.
+
+| File | Starting weights | Training data | Commercial use |
+|---|---|---|---|
+| `landbedeckung_sentinel2.pt`, `landbedeckung_landsat.pt` | ResNet-18 pretrained on ImageNet (code MIT/Apache) | Dynamic World Expert, ESA WorldCover 2021, Sentinel-2, Landsat | unclear, ImageNet itself is for research only |
+| `neubau_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
+| `ertrag.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
+| Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
+
+## Training data
+
+| Data | Licence | Usable for a commercial model |
+|---|---|---|
+| Sentinel-2 (Copernicus) | free, attribution | yes |
+| Landsat (USGS) | public domain | yes |
+| Dynamic World Expert (Tait et al. 2021) | CC BY 4.0 | yes, with attribution |
+| ESA WorldCover 2021 | CC BY 4.0 | yes, with attribution |
+| Google Open Buildings 2.5D Temporal (planned) | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
+| Umbra Open Data | CC BY 4.0 | yes, with attribution |
+| NAIP aerial imagery (USDA), display only so far | public domain according to data.gov, credit requested. Confirm with USDA for imagery from 2020 onwards | yes |
+| Chesapeake Bay Land Use/Land Cover, 1 m (USGS, doi 10.5066/P981GV1L, planned) | no access constraints in the metadata, credit requested | probably yes |
+| OSCD | CC BY-NC-SA 4.0 | **no** |
+| OpenStreetMap | ODbL | needs checking |
+| SpaceNet 7 | labels CC BY-SA 4.0, image rights (Planet) unclear | not used |
+
+## Time series and interpretation
+
+| Data | Used for | Licence |
+|---|---|---|
+| GHSL R2023A (European Union, JRC) | residential and commercial buildings, population | CC BY 4.0 |
+| VIIRS night lights, annual VNL V2 (Earth Observation Group), Zenodo 7750174 | brightness 2012 to 2024 | CC BY 4.0 |
+| Sentinel-1 RTC (Copernicus, processed for the Planetary Computer) | radar layer and time series | CC BY 4.0 |
+| Landsat 8/9 surface temperature (USGS) | heat layer and time series | public domain |
+| NASA POWER | rain, temperature | free, credit requested |
+| World Bank, World Development Indicators | country: economy, population | CC BY 4.0 |
+| OECD, Analytical House Prices | country: rents, house prices | CC BY 4.0 (OECD default since July 2024) |
+| Eurostat | region: population, industry | reuse permitted, including commercial, with attribution |
+| BLS, FHFA, US Census Bureau | US counties: jobs, house prices, rents | public domain (US government) |
+
+Considered but not used:
+
+- **ERA5:** per-location time series need an account or very large downloads. NASA POWER is used instead.
+- **HUD Fair Market Rents:** the site blocks automated requests.
+- **WorldPop:** covers the same need as GHSL.
+- **GISCO region boundaries:** commercial use is restricted, so region codes are entered by hand in `config/testorte.yaml`.
+
+## Display only
+
+Esri imagery and the OpenStreetMap place search are included for private use. A commercial product would have to replace or license them.
+
+NAIP, radar and heat tiles come from the Microsoft Planetary Computer. The service is free and comes without guarantees.
+
+## Ready-made building models that were checked and not used
+
+| Model | Reason |
+|---|---|
+| `hotosm/dinov3s-buildings` | training data mixes CC BY 4.0 and ODbL, backbone under the separate DINOv3 licence |
+| `giswqs/whu-building-unetplusplus-efficientnet-b4` | weights Apache 2.0, but ImageNet backbone and unclear licence of the WHU training data |

@@ -1,0 +1,38 @@
+# Anbauregionen für die Ackerbau-Analyse.
+#   land, provinz   Bezeichnung und Nummer bei NOAA (Vegetationsdaten, 0 = ganzes Land)
+#   karte           Kennung der Kartenfläche (Natural Earth: ISO-3166-2 oder Länderkürzel)
+#   punkt           Breite, Länge im Anbaugebiet für Regen, Hitze, Bodenfeuchte (NASA POWER)
+#   frucht          Fruchtmaske bei NOAA: MAIZ, SOYB, WHEA, RICE, SUGC, OILP
+#   saison          Monate, in denen der Zustand für die Ernte zählt
+#   gewicht         grober Anteil an der Weltproduktion dieser Frucht in % (Größenordnung, zum Sortieren)
+# Die Punkte, Saisonmonate und Gewichte sind von Claude gesetzte Richtwerte, keine amtlichen Angaben.
+regionen:
+- {name: "Iowa", land: USA, provinz: 16, karte: US-IA, punkt: [42.0, -93.5], frucht: MAIZ, saison: [5, 6, 7, 8, 9], gewicht: 5.5}
+- {name: "Illinois", land: USA, provinz: 14, karte: US-IL, punkt: [40.2, -89.2], frucht: MAIZ, saison: [5, 6, 7, 8, 9], gewicht: 4.7}
+- {name: "Nebraska", land: USA, provinz: 28, karte: US-NE, punkt: [41.1, -97.9], frucht: MAIZ, saison: [5, 6, 7, 8, 9], gewicht: 3.6}
+- {name: "Minnesota", land: USA, provinz: 24, karte: US-MN, punkt: [44.4, -95.0], frucht: MAIZ, saison: [5, 6, 7, 8, 9], gewicht: 3.0}
+- {name: "Indiana", land: USA, provinz: 15, karte: US-IN, punkt: [40.4, -86.3], frucht: MAIZ, saison: [5, 6, 7, 8, 9], gewicht: 2.0}
+- {name: "Kansas (Winterweizen)", land: USA, provinz: 17, karte: US-KS, punkt: [38.2, -98.4], frucht: WHEA, saison: [10, 11, 3, 4, 5, 6], gewicht: 1.0}
+- {name: "Saskatchewan", land: CAN, provinz: 12, karte: CA-SK, punkt: [51.5, -106.5], frucht: WHEA, saison: [5, 6, 7, 8], gewicht: 2.0}
+- {name: "Mato Grosso", land: BRA, provinz: 11, karte: BR-MT, punkt: [-12.8, -55.8], frucht: SOYB, saison: [10, 11, 12, 1, 2], gewicht: 10.0}
+- {name: "Paraná", land: BRA, provinz: 16, karte: BR-PR, punkt: [-24.4, -52.6], frucht: SOYB, saison: [10, 11, 12, 1, 2], gewicht: 5.0}
+- {name: "Rio Grande do Sul", land: BRA, provinz: 21, karte: BR-RS, punkt: [-28.4, -53.4], frucht: SOYB, saison: [11, 12, 1, 2, 3], gewicht: 5.0}
+- {name: "Goiás", land: BRA, provinz: 9, karte: BR-GO, punkt: [-17.6, -51.2], frucht: SOYB, saison: [10, 11, 12, 1, 2], gewicht: 4.5}
+- {name: "São Paulo", land: BRA, provinz: 25, karte: BR-SP, punkt: [-21.3, -48.6], frucht: SUGC, saison: [10, 11, 12, 1, 2, 3, 4], gewicht: 20.0}
+- {name: "Argentinien", land: ARG, provinz: 0, karte: ARG, punkt: [-33.6, -62.0], frucht: SOYB, saison: [11, 12, 1, 2, 3], gewicht: 12.0}
+- {name: "Ukraine", land: UKR, provinz: 0, karte: UKR, punkt: [48.6, 32.3], frucht: WHEA, saison: [10, 11, 3, 4, 5, 6], gewicht: 3.0}
+- {name: "Frankreich", land: FRA, provinz: 0, karte: FRA, punkt: [48.3, 2.2], frucht: WHEA, saison: [11, 3, 4, 5, 6, 7], gewicht: 4.5}
+- {name: "Deutschland", land: DEU, provinz: 0, karte: DEU, punkt: [51.9, 11.4], frucht: WHEA, saison: [11, 3, 4, 5, 6, 7], gewicht: 2.7}
+- {name: "Rostow", land: RUS, provinz: 0, suche: Rostov, karte: RU-ROS, punkt: [47.2, 41.0], frucht: WHEA, saison: [10, 11, 3, 4, 5, 6], gewicht: 1.6}
+- {name: "Krasnodar", land: RUS, provinz: 0, suche: Krasnodar, karte: RU-KDA, punkt: [45.6, 39.4], frucht: WHEA, saison: [10, 11, 3, 4, 5, 6], gewicht: 1.4}
+- {name: "Punjab", land: IND, provinz: 0, suche: Punjab, karte: IN-PB, punkt: [30.7, 75.6], frucht: WHEA, saison: [12, 1, 2, 3], gewicht: 2.2}
+- {name: "Uttar Pradesh", land: IND, provinz: 0, suche: Uttar Pradesh, karte: IN-UP, punkt: [27.3, 80.2], frucht: WHEA, saison: [12, 1, 2, 3], gewicht: 4.3}
+- {name: "Maharashtra", land: IND, provinz: 0, suche: Maharashtra, karte: IN-MH, punkt: [18.4, 74.8], frucht: SUGC, saison: [6, 7, 8, 9, 10, 11], gewicht: 6.0}
+- {name: "Henan", land: CHN, provinz: 0, suche: Henan, karte: CN-HA, punkt: [34.1, 114.3], frucht: WHEA, saison: [11, 3, 4, 5], gewicht: 4.7}
+- {name: "Heilongjiang", land: CHN, provinz: 0, suche: Heilongjiang, karte: CN-HL, punkt: [46.7, 126.5], frucht: MAIZ, saison: [6, 7, 8, 9], gewicht: 3.5}
+- {name: "Westaustralien", land: AUS, provinz: 0, suche: Western Australia, karte: AU-WA, punkt: [-31.8, 117.6], frucht: WHEA, saison: [6, 7, 8, 9, 10], gewicht: 1.4}
+- {name: "New South Wales", land: AUS, provinz: 0, suche: New South Wales, karte: AU-NSW, punkt: [-32.8, 147.8], frucht: WHEA, saison: [6, 7, 8, 9, 10], gewicht: 1.2}
+- {name: "Thailand", land: THA, provinz: 0, karte: THA, punkt: [15.4, 101.5], frucht: SUGC, saison: [5, 6, 7, 8, 9, 10], gewicht: 5.0}
+- {name: "Riau (Sumatra)", land: IDN, provinz: 0, suche: Riau, karte: ID-RI, punkt: [0.6, 101.2], frucht: OILP, saison: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], gewicht: 11.0}
+- {name: "Zentral-Kalimantan", land: IDN, provinz: 0, suche: Kalimantan Tengah, karte: ID-KT, punkt: [-2.2, 112.4], frucht: OILP, saison: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], gewicht: 9.0}
+- {name: "Malaysia", land: MYS, provinz: 0, karte: MYS, punkt: [5.2, 117.9], frucht: OILP, saison: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], gewicht: 24.0}

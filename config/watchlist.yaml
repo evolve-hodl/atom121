@@ -1,0 +1,63 @@
+# Watchlist: Orte, die die App beobachtet.
+# Felder:
+#   name        frei wählbar
+#   lat, lon    Koordinaten (Dezimalgrad, z. B. aus Google Maps per Rechtsklick)
+#   kategorie   muss in config/regeln.yaml stehen (hafen, industrie, neubaugebiet, mine,
+#               bitcoin_mining, landwirtschaft, stausee, tanklager)
+#   radius_km   halbe Kantenlänge des Ausschnitts (2 = 4x4 km)
+#   boden       normal (Standard) oder wueste (Sand wird dann nicht als bebaut gezählt)
+#   ticker      Yahoo-Finance-Kürzel, die zu genau diesem Ort passen (optional,
+#               sonst nimmt die App die Standard-Ticker der Kategorie)
+#   notiz       frei
+# Die übrigen Beispielkoordinaten hat Claude aus dem Gedächtnis gesetzt: bitte einmal prüfen.
+orte:
+- name: Rotterdam Maasvlakte 2
+  lat: 51.955
+  lon: 4.0
+  kategorie: hafen
+  radius_km: 3.0
+  ticker: [MAERSK-B.CO, HLAG.DE]
+  notiz: Landgewinnung und neue Containerterminals ab 2008, Eröffnung 2013
+- name: Tesla Gigafactory Berlin
+  lat: 52.395
+  lon: 13.795
+  kategorie: industrie
+  radius_km: 2.0
+  ticker: [TSLA]
+  notiz: Bau ab 2020, Produktion ab 2022
+- name: Tesla Gigafactory Texas
+  lat: 30.222
+  lon: -97.617
+  kategorie: industrie
+  radius_km: 2.0
+  ticker: [TSLA]
+  notiz: Bau ab 2020
+- name: Riot Rockdale (Bitcoin-Mining)
+  lat: 30.5634
+  lon: -97.0712
+  kategorie: bitcoin_mining
+  radius_km: 2.0
+  ticker: [RIOT]
+  notiz: Ehemaliges Alcoa-Werk, Mining-Hallen ab 2020. Position über OpenStreetMap und Luftbild geprüft
+- name: Escondida Kupfermine
+  lat: -24.27
+  lon: -69.07
+  kategorie: mine
+  radius_km: 5.0
+  ticker: [BHP, RIO, HG=F]
+  notiz: Größte Kupfermine der Welt
+- name: Neue Verwaltungshauptstadt Ägypten
+  lat: 30.02
+  lon: 31.75
+  kategorie: neubaugebiet
+  boden: wueste
+  radius_km: 4.0
+  ticker: []
+  notiz: Bau ab etwa 2016
+- name: Cushing Tanklager
+  lat: 35.95
+  lon: -96.75
+  kategorie: tanklager
+  radius_km: 3.0
+  ticker: [CL=F]
+  notiz: Lieferpunkt für WTI-Öl. Füllstände sieht man mit 30 m nicht, nur neue Tanks

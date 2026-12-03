@@ -1,0 +1,53 @@
+{
+ "unet": {
+  "parameter_mio": 12.8,
+  "schritte": 3000,
+  "test": {
+   "richtig": 0.645,
+   "f1": {
+    "Wald": 0.758,
+    "Gras und Busch": 0.471,
+    "Acker": 0.51,
+    "Bebaut": 0.751,
+    "Offener Boden": 0.538,
+    "Wasser": 0.938
+   },
+   "bebaut_praezision": 0.793,
+   "bebaut_gefunden": 0.713
+  }
+ },
+ "prithvi_tiny": {
+  "parameter_mio": 7.1,
+  "schritte": 3000,
+  "test": {
+   "richtig": 0.667,
+   "f1": {
+    "Wald": 0.78,
+    "Gras und Busch": 0.487,
+    "Acker": 0.553,
+    "Bebaut": 0.704,
+    "Offener Boden": 0.536,
+    "Wasser": 0.933
+   },
+   "bebaut_praezision": 0.716,
+   "bebaut_gefunden": 0.692
+  }
+ },
+ "terramind_tiny": {
+  "parameter_mio": 7.1,
+  "schritte": 3000,
+  "test": {
+   "richtig": 0.756,
+   "f1": {
+    "Wald": 0.787,
+    "Gras und Busch": 0.595,
+    "Acker": 0.749,
+    "Bebaut": 0.847,
+    "Offener Boden": 0.624,
+    "Wasser": 0.934
+   },
+   "bebaut_praezision": 0.854,
+   "bebaut_gefunden": 0.839
+  }
+ }
+}

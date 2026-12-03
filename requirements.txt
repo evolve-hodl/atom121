@@ -1,0 +1,16 @@
+streamlit
+pystac-client
+planetary-computer
+rasterio
+numpy
+pandas
+pyyaml
+requests
+pillow
+plotly
+scikit-learn
+openpyxl
+torch
+segmentation-models-pytorch
+opencv-python
+pyarrow

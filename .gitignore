@@ -1,0 +1,16 @@
+.venv/
+daten/cache/
+__pycache__/
+.DS_Store
+atom121.app/
+static/geo/
+daten/training/
+daten/rueckblick/
+*.pt
+.venv-train/
+*.zip
+*.tif
+*.npz
+.env
+.streamlit/secrets.toml
+daten/

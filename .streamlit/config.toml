@@ -1,0 +1,35 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+port = 8521
+address = "localhost"
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#4c94f0"
+backgroundColor = "#0a0f15"
+secondaryBackgroundColor = "#121a24"
+textColor = "#e6ebf0"
+borderColor = "#222e3b"
+linkColor = "#7fb2f5"
+linkUnderline = false
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap, -apple-system, BlinkMacSystemFont, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap, -apple-system, BlinkMacSystemFont, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&display=swap, ui-monospace, SFMono-Regular, Menlo, monospace"
+codeBackgroundColor = "#121a24"
+baseFontSize = 15
+headingFontWeights = [650, 620, 600, 600, 600, 600]
+metricValueFontWeight = 620
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+dataframeBorderColor = "#1c2733"
+dataframeHeaderBackgroundColor = "#0f161f"
+dataframeHeaderTextColor = "#8d9aa8"
+chartCategoricalColors = ["#3987e5", "#d95926", "#199e70", "#fab219", "#9b7be0", "#8b8b86"]

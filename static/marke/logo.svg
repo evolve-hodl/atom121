@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="28" viewBox="0 0 132 28">
+  <circle cx="14" cy="14" r="10.5" fill="none" stroke="#4c94f0" stroke-width="1.6"/>
+  <ellipse cx="14" cy="14" rx="10.5" ry="4.2" fill="none" stroke="#4c94f0" stroke-width="1.2" opacity=".55" transform="rotate(-28 14 14)"/>
+  <circle cx="14" cy="14" r="2.6" fill="#e6ebf0"/>
+  <circle cx="22.6" cy="9.4" r="1.7" fill="#4c94f0"/>
+  <text x="32" y="19.2" font-family="Inter, -apple-system, BlinkMacSystemFont, Helvetica, sans-serif" font-size="15.5" font-weight="650" letter-spacing="-.2" fill="#e6ebf0">atom<tspan fill="#4c94f0">121</tspan></text>
+</svg>

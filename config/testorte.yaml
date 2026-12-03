@@ -1,0 +1,26 @@
+# 20 Testorte für die Seite "Entwicklung" (von Claude ausgewählt am 03.12.2026, bewusst gemischt: Wachstum, Stillstand, Rückgang).
+#   umkreis_km  halbe Kantenlänge des Ausschnitts (5 = 10 x 10 km)
+#   land        dreistelliges Länderkürzel für Weltbank und OECD
+#   region      amtliche Region: "us:" + Nummer des Landkreises oder "eu:" + NUTS-3-Kürzel. Sonst weglassen
+# Koordinaten aus dem Gedächtnis gesetzt und am Satellitenbild zu prüfen.
+orte:
+- {name: "Austin Ost, Gigafactory (USA)", lat: 30.222, lon: -97.617, umkreis_km: 5, art: industrie, land: USA, region: "us:48453"}
+- {name: "Phoenix Nord, TSMC (USA)", lat: 33.775, lon: -112.158, umkreis_km: 5, art: industrie, land: USA, region: "us:04013", boden: wueste}
+- {name: "Greer, BMW Spartanburg (USA)", lat: 34.90, lon: -82.18, umkreis_km: 5, art: industrie, land: USA, region: "us:45083"}
+- {name: "Elwood, Logistik bei Chicago (USA)", lat: 41.44, lon: -88.11, umkreis_km: 5, art: logistik, land: USA, region: "us:17197"}
+- {name: "Tahoe Reno Industriepark (USA)", lat: 39.54, lon: -119.44, umkreis_km: 5, art: industrie, land: USA, region: "us:32029", boden: wueste}
+- {name: "Frisco, Vorort von Dallas (USA)", lat: 33.17, lon: -96.80, umkreis_km: 5, art: wohngebiet, land: USA, region: "us:48085"}
+- {name: "Flint (USA)", lat: 43.02, lon: -83.69, umkreis_km: 5, art: region, land: USA, region: "us:26049"}
+- {name: "Midland, Öl in Texas (USA)", lat: 31.99, lon: -102.10, umkreis_km: 5, art: region, land: USA, region: "us:48329"}
+- {name: "Grünheide, Tesla (Deutschland)", lat: 52.395, lon: 13.795, umkreis_km: 5, art: industrie, land: DEU, region: "eu:DE40C"}
+- {name: "Ingolstadt, Audi (Deutschland)", lat: 48.785, lon: 11.41, umkreis_km: 5, art: industrie, land: DEU, region: "eu:DE211"}
+- {name: "Breslau Süd, Batteriewerk (Polen)", lat: 51.00, lon: 16.92, umkreis_km: 5, art: industrie, land: POL, region: "eu:PL518"}
+- {name: "Debrecen, Batteriewerk (Ungarn)", lat: 47.48, lon: 21.60, umkreis_km: 5, art: industrie, land: HUN, region: "eu:HU321"}
+- {name: "Saragossa, Plaza-Logistik (Spanien)", lat: 41.64, lon: -0.99, umkreis_km: 5, art: logistik, land: ESP, region: "eu:ES243"}
+- {name: "Hafen Ningbo Beilun (China)", lat: 29.90, lon: 121.85, umkreis_km: 5, art: hafen, land: CHN}
+- {name: "Binh Duong, Industrieparks (Vietnam)", lat: 11.06, lon: 106.68, umkreis_km: 5, art: industrie, land: VNM}
+- {name: "Chakan bei Pune (Indien)", lat: 18.75, lon: 73.82, umkreis_km: 5, art: industrie, land: IND}
+- {name: "Apodaca bei Monterrey (Mexiko)", lat: 25.79, lon: -100.17, umkreis_km: 5, art: industrie, land: MEX}
+- {name: "Hafen Tema (Ghana)", lat: 5.66, lon: -0.01, umkreis_km: 5, art: hafen, land: GHA}
+- {name: "Neue Hauptstadt (Ägypten)", lat: 30.02, lon: 31.75, umkreis_km: 5, art: wohngebiet, land: EGY, boden: wueste}
+- {name: "Escondida, Kupfermine (Chile)", lat: -24.27, lon: -69.07, umkreis_km: 5, art: mine, land: CHL, boden: wueste}
