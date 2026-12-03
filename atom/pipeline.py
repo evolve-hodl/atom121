@@ -10,7 +10,7 @@ from atom import cache, model, watchlist
 from atom.analysis import facts, short_term as short, change_map
 
 LONG_TERM_SENSOR = "landsat"
-LONG_TERM_AB = 2000
+LONG_TERM_FROM = 2000
 
 
 def area(place: dict) -> float:
@@ -19,7 +19,7 @@ def area(place: dict) -> float:
 
 def standard_years(step: int = 2) -> list[int]:
     today = dt.date.today().year
-    years = list(range(LONG_TERM_AB, today + 1, step))
+    years = list(range(LONG_TERM_FROM, today + 1, step))
     if years[-1] != today:
         years.append(today)
     return years

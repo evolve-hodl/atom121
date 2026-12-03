@@ -67,6 +67,8 @@ Most rules are no better than guessing, and the first one was mostly wrong for r
 - Bare soil, construction sites, open-pit mines and desert are hard to tell apart.
 - Landsat 5/7 and 8/9 measure slightly differently, so a small jump around 2013 may not be real.
 - The split between residential and commercial buildings (EU GHSL data) ends in 2020, and the 2020 value is extrapolated by the provider.
+- Until the end of 2021, the cloud mask supplied with Sentinel-2 took many bright warehouse roofs for clouds. The app corrects this using missing cloud shadows, but single patches can still be masked wrongly.
+- The built-up area in a single year can be off by several square kilometres. The app therefore uses a robust trend line and shows the usual variation.
 - The models do not work on NAIP imagery. They need two infrared bands that NAIP lacks.
 - Dates of the Esri Wayback imagery are map release dates, not capture dates.
 - Official statistics cover a whole county, region or country, not the image area.

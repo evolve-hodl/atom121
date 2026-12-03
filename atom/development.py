@@ -21,7 +21,7 @@ from atom import cache, model
 from atom.sources import cropland, ghsl, night_lights, radar, satellite, official_stats
 
 PLACES = Path(__file__).resolve().parent.parent / "config" / "test_locations.yaml"
-AB = 2017
+FIRST_YEAR = 2017
 MIN_VISIBLE = 0.85
 EMPTY = 255
 
@@ -33,7 +33,7 @@ def test_locations() -> list[dict]:
 def _path(place: dict, year: int) -> Path:
     folder = cache.CACHE_FOLDER / "development"
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"{cache.slug(round(place['lat'], 4), round(place['lon'], 4), place['half_width_km'], year)}.npz"
+    return folder / f"{cache.slug(round(place['lat'], 4), round(place['lon'], 4), place['half_width_km'], year)}{satellite.cache_suffix('sentinel2', year)}.npz"
 
 
 def class_map(place: dict, year: int, read_only: bool = False) -> tuple[np.ndarray, str] | None:
@@ -54,7 +54,7 @@ def class_map(place: dict, year: int, read_only: bool = False) -> tuple[np.ndarr
 
 def areas(place: dict, read_only: bool = False) -> pd.DataFrame:
     """Area per class and year in km². Only pixels visible in all years used are counted."""
-    years = range(AB, dt.date.today().year + 1)
+    years = range(FIRST_YEAR, dt.date.today().year + 1)
     with ThreadPoolExecutor(1 if read_only else 3) as pool:
         every = dict(zip(years, pool.map(lambda j: _safe(place, j, read_only), years)))
     every = {j: k for j, k in every.items() if k is not None and (k[0] != EMPTY).mean() >= MIN_VISIBLE}
@@ -94,8 +94,10 @@ def trend(s: pd.Series, at_least: float = 0.0) -> dict | None:
     variation = float(1.4826 * np.median(np.abs(y - slope * x - intercept)))
     since, until = intercept + slope * x[0], intercept + slope * x[-1]
     change = until - since
-    return {"since_year": int(x[0]), "until_year": int(x[-1]), "since": since, "until": until, "change": change, "percent": 100 * change / since if since > 1e-9 else None,
-            "percent_per_year": 100 * ((until / since) ** (1 / (x[-1] - x[0])) - 1) if since > 1e-9 and until > 1e-9 else None, "variation": variation,
+    # Where almost nothing existed at first, the line can start below zero. Then the first three years are the starting value.
+    base = since if since > 1e-9 else float(np.median(y[:3]))
+    return {"since_year": int(x[0]), "until_year": int(x[-1]), "since": since, "until": until, "change": change, "percent": 100 * change / base if base > 1e-9 else None,
+            "percent_per_year": 100 * ((until / base) ** (1 / (x[-1] - x[0])) - 1) if base > 1e-9 and until > 1e-9 else None, "variation": variation,
             "clear": abs(change) > 3 * variation and abs(change) >= at_least, "years": len(s)}
 
 

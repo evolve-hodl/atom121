@@ -89,7 +89,7 @@ def reliability(m: dict, b: dict) -> None:
 
 
 def maps(place: dict) -> None:
-    present = [(j, k) for j in range(development.AB, pd.Timestamp.now().year + 1) if (k := development.class_map(place, j, True)) is not None]
+    present = [(j, k) for j in range(development.FIRST_YEAR, pd.Timestamp.now().year + 1) if (k := development.class_map(place, j, True)) is not None]
     if len(present) < 2:
         return
     colors = np.zeros((256, 3), np.uint8)

@@ -52,7 +52,7 @@ ui.table(pd.DataFrame(rows))
 st.caption("Only the comparison with the previous year is assessed: the last three months, each against the same month of the previous year, and the median of these. "
            "“Clear” means more than three times the usual monthly variation, with all months pointing in the same direction. Changes over 1 and 3 months include season and sun angle.")
 
-st.header(f"Long term: since {pipeline.LONG_TERM_AB}", anchor=False)
+st.header(f"Long term: since {pipeline.LONG_TERM_FROM}", anchor=False)
 rows = []
 for place in PLACES:
     e = cache.load_json("long_term", cache.slug(place["name"], pipeline.LONG_TERM_SENSOR))

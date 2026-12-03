@@ -19,7 +19,7 @@ from atom.sources import satellite
 
 
 def cached_image(place: dict, year: int, sensor: str, radius_km: float) -> dict | None:
-    key = cache.slug(sensor, round(place["lat"], 4), round(place["lon"], 4), radius_km, year)
+    key = cache.slug(sensor, round(place["lat"], 4), round(place["lon"], 4), radius_km, year) + satellite.cache_suffix(sensor, year)
     stored = cache.load_image(key)
     if stored is not None:
         return None if stored.get("empty") else cache.refresh_image(key, stored, place["lat"], place["lon"])

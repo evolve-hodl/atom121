@@ -17,10 +17,10 @@ import requests
 from rasterio.windows import from_bounds
 
 from atom import cache
-from atom.sources.satellite import GDAL_ENV, bbox_um_point
+from atom.sources.satellite import GDAL_ENV, bbox_around_point
 
 RECORD = "https://zenodo.org/api/records/7750174"
-AB = 2012
+FIRST_YEAR = 2012
 
 
 @lru_cache
@@ -32,7 +32,7 @@ def _files() -> dict[int, str]:
         d = {}
         for f in r.json()["files"]:
             t = re.search(r"average_viirs.*_(\d{4})0101_", f["key"])
-            if t and int(t[1]) >= AB:
+            if t and int(t[1]) >= FIRST_YEAR:
                 d[t[1]] = f["links"]["self"]
         cache.save_json("night_lights", "files", d)
     return {int(j): u for j, u in sorted(d.items())}
@@ -48,6 +48,6 @@ def _mean(url: str, bbox) -> float:
 def series(place: dict) -> pd.Series:
     """Mean brightness in the area per year (only comparable with each other)."""
     key = cache.slug(round(place["lat"], 4), round(place["lon"], 4), place["half_width_km"])
-    bbox = bbox_um_point(place["lat"], place["lon"], place["half_width_km"])
+    bbox = bbox_around_point(place["lat"], place["lon"], place["half_width_km"])
     d = cache.collect("night_lights", key, {str(j): (lambda u=u: _mean(u, bbox)) for j, u in _files().items()}, parallel=2)
     return pd.Series({int(j): w for j, w in d.items()}, name="night_lights").sort_index()

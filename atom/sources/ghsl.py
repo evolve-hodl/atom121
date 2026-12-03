@@ -17,7 +17,7 @@ from rasterio.warp import transform, transform_bounds
 from rasterio.windows import from_bounds
 
 from atom import cache
-from atom.sources.satellite import GDAL_ENV, bbox_um_point
+from atom.sources.satellite import GDAL_ENV, bbox_around_point
 
 BASE = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/"
 YEARS = [2000, 2010, 2020]  # the EU server is slow, every additional year costs about a minute per location
@@ -60,7 +60,7 @@ def series(place: dict) -> pd.DataFrame:
     if alt and "buildings" in alt:  # earlier storage format
         d = {f"{p}_{j}": w for p, years in alt.items() for j, w in years.items()}
         cache.save_json("ghsl", key, d)
-    bbox = bbox_um_point(place["lat"], place["lon"], place["half_width_km"])
+    bbox = bbox_around_point(place["lat"], place["lon"], place["half_width_km"])
     d = cache.collect("ghsl", key, {f"{p}_{j}": (lambda p=p, j=j: _total(p, j, bbox)) for p in PRODUCTS for j in YEARS})
     df = pd.DataFrame({p: {j: d[f"{p}_{j}"] for j in YEARS} for p in PRODUCTS})
     return pd.DataFrame({"residential_km2": (df["buildings"] - df["non_residential"]).clip(lower=0) / 1e6, "commercial_km2": df["non_residential"] / 1e6, "population": df["population"]}).sort_index()

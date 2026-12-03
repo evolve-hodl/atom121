@@ -44,6 +44,15 @@ SENSORS = {
     },
 }
 
+# Sentinel-2 images before 2022 were stored with holes where bright roofs had been taken for clouds (see _keep_bright_roofs).
+# Their cache entries carry this suffix, so that the old ones are no longer used.
+ROOFS_FIXED = "_roofs"
+
+
+def cache_suffix(sensor: str, year: int) -> str:
+    return ROOFS_FIXED if sensor == "sentinel2" and year < 2022 else ""
+
+
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
     "GDAL_HTTP_MULTIPLEX": "YES",
@@ -64,7 +73,7 @@ def catalog():
     return _catalog
 
 
-def bbox_um_point(lat: float, lon: float, radius_km: float) -> tuple[float, float, float, float]:
+def bbox_around_point(lat: float, lon: float, radius_km: float) -> tuple[float, float, float, float]:
     """Square with side length 2*radius around the point, in degrees (lon_min, lat_min, lon_max, lat_max)."""
     dlat = radius_km / 111.32
     dlon = radius_km / (111.32 * max(math.cos(math.radians(lat)), 0.01))
@@ -133,6 +142,25 @@ def _mask_invalid(mask: np.ndarray, sensor: str) -> np.ndarray:
     return np.isin(mask, [0, 1, 3, 8, 9, 10])
 
 
+def _keep_bright_roofs(invalid: np.ndarray, classes: np.ndarray, max_pixels: int = 5000) -> np.ndarray:
+    """Undo false cloud detections on bright roofs (Sentinel-2).
+
+    Until the end of 2021, the supplied cloud mask often took bright warehouse roofs for clouds. The holes made the model
+    miss large halls, and built-up land appeared to jump in 2022. Real clouds cast shadows, roofs do not. If the image has
+    hardly any cloud shadow, patches up to `max_pixels` (0.5 km²) therefore count as clear. Dark water can be mistaken for
+    shadow. In that case only patches up to 0.15 km² count as clear, and only if there are hardly any larger ones.
+    """
+    import cv2
+    clouds, shadows = np.isin(classes, [8, 9]).sum(), (classes == 3).sum()
+    if shadows > 0.1 * clouds:
+        max_pixels = 1500
+    n, label, stats, _ = cv2.connectedComponentsWithStats(invalid.astype(np.uint8), connectivity=8)
+    large = stats[:, cv2.CC_STAT_AREA] > max_pixels
+    large[0] = False
+    mask = large[label]
+    return mask if shadows <= 0.1 * clouds or mask.mean() <= 0.02 else invalid
+
+
 def _scaling(item, sensor: str) -> tuple[float, float]:
     """Raw values -> reflectance: value * factor + offset."""
     if sensor == "landsat":
@@ -157,7 +185,7 @@ def _grid(lat: float, lon: float) -> CRS:
 def corners(lat: float, lon: float, radius_km: float) -> list[list[float]]:
     """Corners of the image area as [lon, lat]: top left, top right, bottom right, bottom left."""
     grid = _grid(lat, lon)
-    x0, y0, x1, y1 = transform_bounds("EPSG:4326", grid, *bbox_um_point(lat, lon, radius_km), densify_pts=21)
+    x0, y0, x1, y1 = transform_bounds("EPSG:4326", grid, *bbox_around_point(lat, lon, radius_km), densify_pts=21)
     lons, lats = transform(grid, "EPSG:4326", [x0, x1, x1, x0], [y1, y1, y0, y0])
     return [[round(a, 6), round(b, 6)] for a, b in zip(lons, lats)]
 
@@ -190,12 +218,14 @@ def _read_window_area(href: str, bbox, form: tuple[int, int], method: Resampling
 
 def load_scene(item, lat: float, lon: float, radius_km: float, sensor: str) -> dict:
     s = SENSORS[sensor]
-    bbox = bbox_um_point(lat, lon, radius_km)
+    bbox = bbox_around_point(lat, lon, radius_km)
     side = max(16, round(2 * radius_km * 1000 / s["resolution_m"]))
     form = (side, side)
 
     mask_raw = _read_window_area(item.assets[s["mask"]].href, bbox, form, Resampling.nearest)
     invalid = _mask_invalid(mask_raw, sensor)
+    if sensor == "sentinel2":
+        invalid = _keep_bright_roofs(invalid, mask_raw)
 
     factor, offset = _scaling(item, sensor)
     bands = {}
@@ -228,7 +258,7 @@ def complement(image: dict, lat: float, lon: float) -> bool:
     sensor = image["meta"]["sensor"]
     s = SENSORS[sensor]
     item = next(catalog().search(collections=[s["collection"]], ids=[image["meta"]["id"]]).items())
-    raw = _read_window_area(item.assets[s["bands"]["swir2"]].href, bbox_um_point(lat, lon, image["meta"]["radius_km"]),
+    raw = _read_window_area(item.assets[s["bands"]["swir2"]].href, bbox_around_point(lat, lon, image["meta"]["radius_km"]),
                            image["bands"]["red"].shape, Resampling.bilinear).astype(np.float32)
     factor, offset = _scaling(item, sensor)
     value = np.clip(raw * factor + offset, -0.05, 1.5)
@@ -255,5 +285,5 @@ def load_image_for(lat: float, lon: float, year: int | None, radius_km: float = 
     return best_one
 
 
-def available_years(sensor: str, ab: int = 2000) -> list[int]:
-    return list(range(max(ab, SENSORS[sensor]["first_year"]), date.today().year + 1))
+def available_years(sensor: str, start_year: int = 2000) -> list[int]:
+    return list(range(max(start_year, SENSORS[sensor]["first_year"]), date.today().year + 1))
