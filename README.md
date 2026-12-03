@@ -4,8 +4,6 @@ A map-based analysis tool for satellite imagery. Click any point on Earth and se
 
 The app shows measurements and states how reliable they are. Interpretations are kept separate and labelled as hypotheses. It gives no price forecasts and no buy or sell advice.
 
-> The user interface, code comments and file names are in German.
-
 ## Getting started
 
 Requires macOS and Python 3.12 (Homebrew).
@@ -18,19 +16,19 @@ cd atom121
 
 The script creates the Python environment on first launch and opens http://localhost:8521.
 
-**Not included in this repository:** the trained model weights (`modelle/*.pt`, about 75 MB) and the `daten/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
+**Not included in this repository:** the trained model weights (`models/*.pt`, about 75 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
 
 ## Pages
 
 | Page | What it does |
 |---|---|
-| Karte (Map) | Start page. Click any location to compute changes, compare imagery with a before/after slider, and switch on layers for ports, straits, shipping routes, crop regions, radar and surface heat |
-| Handel und Klima (Trade and climate) | Time series for sea trade, straits and ocean temperature, each with its usual variation |
-| Entwicklung (Development) | 20 test locations plus your own: built-up area, residential and commercial buildings, population, night lights, radar, heat, weather and official statistics, followed by clearly separated hypotheses |
+| Map | Start page. Click any location to compute changes, compare imagery with a before/after slider, and switch on layers for ports, straits, shipping routes, crop regions, radar and surface heat |
+| Trade and climate | Time series for sea trade, straits and ocean temperature, each with its usual variation |
+| Development | 20 test locations plus your own: built-up area, residential and commercial buildings, population, night lights, radar, heat, weather and official statistics, followed by clearly separated hypotheses |
 | Watchlist | Your own locations: last 12 months and since 2000 |
-| Ort im Detail (Location details) | Time series, before/after, high-resolution imagery |
-| Bitcoin-Netz (Bitcoin network) | Hash rate and difficulty |
-| Orte bearbeiten (Edit locations) | Add, change and delete locations |
+| Location details | Time series, before/after, high-resolution imagery |
+| Bitcoin network | Hash rate and difficulty |
+| Edit locations | Add, change and delete locations |
 
 ### Map layers worth knowing
 
@@ -52,7 +50,7 @@ Measured on locations the models had never seen:
 
 ### Do the interpretation rules hold up?
 
-The rules in `atom/deutung.py` were fixed first and then checked against 1,598 US counties. A hit means that prices or rents moved in the predicted direction relative to the county's own state. Guessing scores 50 %.
+The rules in `atom/interpretation.py` were fixed first and then checked against 1,598 US counties. A hit means that prices or rents moved in the predicted direction relative to the county's own state. Guessing scores 50 %.
 
 | Rule | Cases | House prices 2018 to 2025 | Rents 2021 to 2024 |
 |---|---|---|---|
@@ -77,29 +75,29 @@ Most rules are no better than guessing, and the first one was mostly wrong for r
 
 ```
 app.py                  entry point and navigation
-seiten/                 the individual pages
-atom/karte/             map component (karte.js, naip.js, zusatz.js, karte.css)
-atom/punkt.py           computes change at any point
-atom/modell.py          applies the trained models
-atom/entwicklung.py     collects all time series for a location and tests whether a change stands out from the noise
-atom/deutung.py         fixed rules that turn measurements into hypotheses
-atom/quellen/           data sources (satellites, radar, night lights, buildings, statistics, shipping, climate)
-atom/analyse/           change detection and tables
+views/                  the individual pages
+atom/area_map/          map component (area_map.js, naip.js, overlays.js, area_map.css)
+atom/point.py           computes change at any point
+atom/model.py           applies the trained models
+atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
+atom/interpretation.py  fixed rules that turn measurements into hypotheses
+atom/sources/           data sources (satellites, radar, night lights, buildings, statistics, shipping, climate)
+atom/analysis/          change detection and tables
 config/                 locations and location types
 training/               training, evaluation and backtest scripts
-modelle/                measured accuracy of the models (JSON)
+models/                 measured accuracy of the models (JSON)
 ```
 
 Refresh all watchlist locations without the user interface:
 
 ```bash
-.venv/bin/python aktualisieren.py
+.venv/bin/python refresh.py
 ```
 
 ## Data and licences
 
 Sources and licences of all data and weights are listed in [DATA_SOURCES.md](DATA_SOURCES.md). Planned training runs are in [TRAINING.md](TRAINING.md).
 
-This repository has no open-source licence. The code can be viewed here, but all rights are reserved. The bundled MapLibre GL JS library is under its own licence (`static/bibliothek/LICENSE-maplibre.txt`).
+This repository has no open-source licence. The code can be viewed here, but all rights are reserved. The bundled MapLibre GL JS library is under its own licence (`static/lib/LICENSE-maplibre.txt`).
 
 Nothing in this project is investment advice.

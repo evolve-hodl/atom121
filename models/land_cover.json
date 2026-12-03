@@ -1,0 +1,56 @@
+{
+ "sentinel2": {
+  "validation": "399 places, drawn by experts",
+  "correct": 0.797,
+  "f1": {
+   "Forest": 0.823,
+   "Grass and shrub": 0.668,
+   "Cropland": 0.825,
+   "Built-up": 0.868,
+   "Bare soil": 0.629,
+   "Water": 0.939
+  },
+  "built_precision": 0.922,
+  "built_recall": 0.819,
+  "worldcover": {
+   "correct": 0.729,
+   "f1": {
+    "Forest": 0.726,
+    "Grass and shrub": 0.636,
+    "Cropland": 0.744,
+    "Built-up": 0.809,
+    "Bare soil": 0.676,
+    "Water": 0.902
+   },
+   "built_precision": 0.72,
+   "built_recall": 0.924
+  }
+ },
+ "landsat": {
+  "validation": "399 places drawn by experts, images coarsened to Landsat sharpness",
+  "correct": 0.764,
+  "f1": {
+   "Forest": 0.789,
+   "Grass and shrub": 0.606,
+   "Cropland": 0.78,
+   "Built-up": 0.815,
+   "Bare soil": 0.616,
+   "Water": 0.95
+  },
+  "built_precision": 0.802,
+  "built_recall": 0.829,
+  "worldcover": {
+   "correct": 0.713,
+   "f1": {
+    "Forest": 0.758,
+    "Grass and shrub": 0.565,
+    "Cropland": 0.678,
+    "Built-up": 0.802,
+    "Bare soil": 0.73,
+    "Water": 0.892
+   },
+   "built_precision": 0.739,
+   "built_recall": 0.879
+  }
+ }
+}

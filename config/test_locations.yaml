@@ -1,0 +1,26 @@
+# 20 test locations for the "Development" page, deliberately mixed: growth, standstill, decline.
+#   half_width_km  half the side length of the area (5 = 10 x 10 km)
+#   country        three-letter country code for the World Bank and OECD
+#   region         official region: "us:" + county number or "eu:" + NUTS 3 code. Leave out otherwise
+# Coordinates are approximate.
+places:
+- {name: "Austin East, Gigafactory (USA)", lat: 30.222, lon: -97.617, half_width_km: 5, kind: industry, country: USA, region: "us:48453"}
+- {name: "Phoenix North, TSMC (USA)", lat: 33.775, lon: -112.158, half_width_km: 5, kind: industry, country: USA, region: "us:04013", ground: desert}
+- {name: "Greer, BMW Spartanburg (USA)", lat: 34.90, lon: -82.18, half_width_km: 5, kind: industry, country: USA, region: "us:45083"}
+- {name: "Elwood, logistics near Chicago (USA)", lat: 41.44, lon: -88.11, half_width_km: 5, kind: logistics, country: USA, region: "us:17197"}
+- {name: "Tahoe Reno industrial park (USA)", lat: 39.54, lon: -119.44, half_width_km: 5, kind: industry, country: USA, region: "us:32029", ground: desert}
+- {name: "Frisco, suburb of Dallas (USA)", lat: 33.17, lon: -96.80, half_width_km: 5, kind: residential_area, country: USA, region: "us:48085"}
+- {name: "Flint (USA)", lat: 43.02, lon: -83.69, half_width_km: 5, kind: region, country: USA, region: "us:26049"}
+- {name: "Midland, oil in Texas (USA)", lat: 31.99, lon: -102.10, half_width_km: 5, kind: region, country: USA, region: "us:48329"}
+- {name: "Grünheide, Tesla (Germany)", lat: 52.395, lon: 13.795, half_width_km: 5, kind: industry, country: DEU, region: "eu:DE40C"}
+- {name: "Ingolstadt, Audi (Germany)", lat: 48.785, lon: 11.41, half_width_km: 5, kind: industry, country: DEU, region: "eu:DE211"}
+- {name: "Wrocław South, battery plant (Poland)", lat: 51.00, lon: 16.92, half_width_km: 5, kind: industry, country: POL, region: "eu:PL518"}
+- {name: "Debrecen, battery plant (Hungary)", lat: 47.48, lon: 21.60, half_width_km: 5, kind: industry, country: HUN, region: "eu:HU321"}
+- {name: "Zaragoza, Plaza logistics (Spain)", lat: 41.64, lon: -0.99, half_width_km: 5, kind: logistics, country: ESP, region: "eu:ES243"}
+- {name: "Ningbo Beilun port (China)", lat: 29.90, lon: 121.85, half_width_km: 5, kind: port, country: CHN}
+- {name: "Binh Duong, industrial parks (Vietnam)", lat: 11.06, lon: 106.68, half_width_km: 5, kind: industry, country: VNM}
+- {name: "Chakan near Pune (India)", lat: 18.75, lon: 73.82, half_width_km: 5, kind: industry, country: IND}
+- {name: "Apodaca near Monterrey (Mexico)", lat: 25.79, lon: -100.17, half_width_km: 5, kind: industry, country: MEX}
+- {name: "Tema port (Ghana)", lat: 5.66, lon: -0.01, half_width_km: 5, kind: port, country: GHA}
+- {name: "New capital (Egypt)", lat: 30.02, lon: 31.75, half_width_km: 5, kind: residential_area, country: EGY, ground: desert}
+- {name: "Escondida, copper mine (Chile)", lat: -24.27, lon: -69.07, half_width_km: 5, kind: mine, country: CHL, ground: desert}

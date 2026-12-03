@@ -1,0 +1,53 @@
+{
+ "unet": {
+  "parameters_m": 12.8,
+  "steps": 3000,
+  "test": {
+   "correct": 0.645,
+   "f1": {
+    "Forest": 0.758,
+    "Grass and shrub": 0.471,
+    "Cropland": 0.51,
+    "Built-up": 0.751,
+    "Bare soil": 0.538,
+    "Water": 0.938
+   },
+   "built_precision": 0.793,
+   "built_recall": 0.713
+  }
+ },
+ "prithvi_tiny": {
+  "parameters_m": 7.1,
+  "steps": 3000,
+  "test": {
+   "correct": 0.667,
+   "f1": {
+    "Forest": 0.78,
+    "Grass and shrub": 0.487,
+    "Cropland": 0.553,
+    "Built-up": 0.704,
+    "Bare soil": 0.536,
+    "Water": 0.933
+   },
+   "built_precision": 0.716,
+   "built_recall": 0.692
+  }
+ },
+ "terramind_tiny": {
+  "parameters_m": 7.1,
+  "steps": 3000,
+  "test": {
+   "correct": 0.756,
+   "f1": {
+    "Forest": 0.787,
+    "Grass and shrub": 0.595,
+    "Cropland": 0.749,
+    "Built-up": 0.847,
+    "Bare soil": 0.624,
+    "Water": 0.934
+   },
+   "built_precision": 0.854,
+   "built_recall": 0.839
+  }
+ }
+}

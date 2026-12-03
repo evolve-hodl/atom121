@@ -1,0 +1,64 @@
+{
+ "as_of": "2026-12-03",
+ "counties": 1598,
+ "measured_period": "2005 bis 2015",
+ "price_period": "2018 bis 2025",
+ "rules": {
+  "commercial_outpaces_housing": {
+   "price": {
+    "cases": 152,
+    "hits": 0.533,
+    "uncertainty": 0.079,
+    "median_gap_points": 0.4
+   },
+   "rent": {
+    "cases": 152,
+    "hits": 0.382,
+    "uncertainty": 0.077,
+    "median_gap_points": -0.85
+   }
+  },
+  "population_outpaces_housing": {
+   "price": {
+    "cases": 32,
+    "hits": 0.5,
+    "uncertainty": 0.173,
+    "median_gap_points": 0.14
+   },
+   "rent": {
+    "cases": 32,
+    "hits": 0.719,
+    "uncertainty": 0.156,
+    "median_gap_points": 4.43
+   }
+  },
+  "both_grow": {
+   "price": {
+    "cases": 747,
+    "hits": 0.505,
+    "uncertainty": 0.036,
+    "median_gap_points": 0.12
+   },
+   "rent": {
+    "cases": 747,
+    "hits": 0.526,
+    "uncertainty": 0.036,
+    "median_gap_points": 0.29
+   }
+  },
+  "shrinks": {
+   "price": {
+    "cases": 259,
+    "hits": 0.564,
+    "uncertainty": 0.06,
+    "median_gap_points": -0.85
+   },
+   "rent": {
+    "cases": 259,
+    "hits": 0.625,
+    "uncertainty": 0.059,
+    "median_gap_points": -1.59
+   }
+  }
+ }
+}

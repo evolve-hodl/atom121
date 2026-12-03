@@ -2,15 +2,15 @@
 
 As of 3 December 2026. Compiled from the providers' own statements. This is not legal advice.
 
-## Models in `modelle/`
+## Models in `models/`
 
 The weights are not part of this repository.
 
 | File | Starting weights | Training data | Commercial use |
 |---|---|---|---|
-| `landbedeckung_sentinel2.pt`, `landbedeckung_landsat.pt` | ResNet-18 pretrained on ImageNet (code MIT/Apache) | Dynamic World Expert, ESA WorldCover 2021, Sentinel-2, Landsat | unclear, ImageNet itself is for research only |
-| `neubau_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
-| `ertrag.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
+| `land_cover_sentinel2.pt`, `land_cover_landsat.pt` | ResNet-18 pretrained on ImageNet (code MIT/Apache) | Dynamic World Expert, ESA WorldCover 2021, Sentinel-2, Landsat | unclear, ImageNet itself is for research only |
+| `new_construction_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
+| `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
 
 ## Training data
@@ -48,7 +48,7 @@ Considered but not used:
 - **ERA5:** per-location time series need an account or very large downloads. NASA POWER is used instead.
 - **HUD Fair Market Rents:** the site blocks automated requests.
 - **WorldPop:** covers the same need as GHSL.
-- **GISCO region boundaries:** commercial use is restricted, so region codes are entered by hand in `config/testorte.yaml`.
+- **GISCO region boundaries:** commercial use is restricted, so region codes are entered by hand in `config/test_locations.yaml`.
 
 ## Display only
 

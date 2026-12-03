@@ -1,0 +1,38 @@
+# Growing regions for the crop analysis.
+#   country, province   name and number at NOAA (vegetation data, 0 = whole country)
+#   area_map            identifier of the map area (Natural Earth: ISO 3166-2 or country code)
+#   point               latitude, longitude in the growing area for rain, heat, soil moisture (NASA POWER)
+#   crop                crop mask at NOAA: MAIZ, SOYB, WHEA, RICE, SUGC, OILP
+#   season              months in which the condition matters for the harvest
+#   weight              rough share of world production of this crop in % (order of magnitude, for sorting)
+# Points, season months and weights are rough guide values, not official figures.
+regions:
+- {name: "Iowa", country: USA, province: 16, area_map: US-IA, point: [42.0, -93.5], crop: MAIZ, season: [5, 6, 7, 8, 9], weight: 5.5}
+- {name: "Illinois", country: USA, province: 14, area_map: US-IL, point: [40.2, -89.2], crop: MAIZ, season: [5, 6, 7, 8, 9], weight: 4.7}
+- {name: "Nebraska", country: USA, province: 28, area_map: US-NE, point: [41.1, -97.9], crop: MAIZ, season: [5, 6, 7, 8, 9], weight: 3.6}
+- {name: "Minnesota", country: USA, province: 24, area_map: US-MN, point: [44.4, -95.0], crop: MAIZ, season: [5, 6, 7, 8, 9], weight: 3.0}
+- {name: "Indiana", country: USA, province: 15, area_map: US-IN, point: [40.4, -86.3], crop: MAIZ, season: [5, 6, 7, 8, 9], weight: 2.0}
+- {name: "Kansas (winter wheat)", country: USA, province: 17, area_map: US-KS, point: [38.2, -98.4], crop: WHEA, season: [10, 11, 3, 4, 5, 6], weight: 1.0}
+- {name: "Saskatchewan", country: CAN, province: 12, area_map: CA-SK, point: [51.5, -106.5], crop: WHEA, season: [5, 6, 7, 8], weight: 2.0}
+- {name: "Mato Grosso", country: BRA, province: 11, area_map: BR-MT, point: [-12.8, -55.8], crop: SOYB, season: [10, 11, 12, 1, 2], weight: 10.0}
+- {name: "Paraná", country: BRA, province: 16, area_map: BR-PR, point: [-24.4, -52.6], crop: SOYB, season: [10, 11, 12, 1, 2], weight: 5.0}
+- {name: "Rio Grande do Sul", country: BRA, province: 21, area_map: BR-RS, point: [-28.4, -53.4], crop: SOYB, season: [11, 12, 1, 2, 3], weight: 5.0}
+- {name: "Goiás", country: BRA, province: 9, area_map: BR-GO, point: [-17.6, -51.2], crop: SOYB, season: [10, 11, 12, 1, 2], weight: 4.5}
+- {name: "São Paulo", country: BRA, province: 25, area_map: BR-SP, point: [-21.3, -48.6], crop: SUGC, season: [10, 11, 12, 1, 2, 3, 4], weight: 20.0}
+- {name: "Argentina", country: ARG, province: 0, area_map: ARG, point: [-33.6, -62.0], crop: SOYB, season: [11, 12, 1, 2, 3], weight: 12.0}
+- {name: "Ukraine", country: UKR, province: 0, area_map: UKR, point: [48.6, 32.3], crop: WHEA, season: [10, 11, 3, 4, 5, 6], weight: 3.0}
+- {name: "France", country: FRA, province: 0, area_map: FRA, point: [48.3, 2.2], crop: WHEA, season: [11, 3, 4, 5, 6, 7], weight: 4.5}
+- {name: "Germany", country: DEU, province: 0, area_map: DEU, point: [51.9, 11.4], crop: WHEA, season: [11, 3, 4, 5, 6, 7], weight: 2.7}
+- {name: "Rostov", country: RUS, province: 0, search: Rostov, area_map: RU-ROS, point: [47.2, 41.0], crop: WHEA, season: [10, 11, 3, 4, 5, 6], weight: 1.6}
+- {name: "Krasnodar", country: RUS, province: 0, search: Krasnodar, area_map: RU-KDA, point: [45.6, 39.4], crop: WHEA, season: [10, 11, 3, 4, 5, 6], weight: 1.4}
+- {name: "Punjab", country: IND, province: 0, search: Punjab, area_map: IN-PB, point: [30.7, 75.6], crop: WHEA, season: [12, 1, 2, 3], weight: 2.2}
+- {name: "Uttar Pradesh", country: IND, province: 0, search: Uttar Pradesh, area_map: IN-UP, point: [27.3, 80.2], crop: WHEA, season: [12, 1, 2, 3], weight: 4.3}
+- {name: "Maharashtra", country: IND, province: 0, search: Maharashtra, area_map: IN-MH, point: [18.4, 74.8], crop: SUGC, season: [6, 7, 8, 9, 10, 11], weight: 6.0}
+- {name: "Henan", country: CHN, province: 0, search: Henan, area_map: CN-HA, point: [34.1, 114.3], crop: WHEA, season: [11, 3, 4, 5], weight: 4.7}
+- {name: "Heilongjiang", country: CHN, province: 0, search: Heilongjiang, area_map: CN-HL, point: [46.7, 126.5], crop: MAIZ, season: [6, 7, 8, 9], weight: 3.5}
+- {name: "Western Australia", country: AUS, province: 0, search: Western Australia, area_map: AU-WA, point: [-31.8, 117.6], crop: WHEA, season: [6, 7, 8, 9, 10], weight: 1.4}
+- {name: "New South Wales", country: AUS, province: 0, search: New South Wales, area_map: AU-NSW, point: [-32.8, 147.8], crop: WHEA, season: [6, 7, 8, 9, 10], weight: 1.2}
+- {name: "Thailand", country: THA, province: 0, area_map: THA, point: [15.4, 101.5], crop: SUGC, season: [5, 6, 7, 8, 9, 10], weight: 5.0}
+- {name: "Riau (Sumatra)", country: IDN, province: 0, search: Riau, area_map: ID-RI, point: [0.6, 101.2], crop: OILP, season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], weight: 11.0}
+- {name: "Central Kalimantan", country: IDN, province: 0, search: Kalimantan Tengah, area_map: ID-KT, point: [-2.2, 112.4], crop: OILP, season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], weight: 9.0}
+- {name: "Malaysia", country: MYS, province: 0, area_map: MYS, point: [5.2, 117.9], crop: OILP, season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], weight: 24.0}

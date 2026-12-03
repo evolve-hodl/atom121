@@ -1,0 +1,38 @@
+# Types of locations.
+#   name         display in the app
+#   indicator    measurement in focus for this type (built_share, bare_share, vegetation_share, water_share, ndvi_mean)
+#   limitations  what free satellite images can NOT measure
+# Deliberately without any interpretation for prices or stocks: the app only shows measurements.
+categories:
+  port:
+    name: Port
+    indicator: built_share
+    limitations: Utilisation (ships, containers) is not visible at 30 m. That needs AIS ship data.
+  industry:
+    name: Industrial area / factory
+    indicator: built_share
+    limitations: Whether the factory is running.
+  new_district:
+    name: New district / city
+    indicator: built_share
+    limitations: Vacancy and occupancy are invisible. Night lights on the Development page help.
+  mine:
+    name: Mine / open pit
+    indicator: bare_share
+    limitations: In deserts almost everything is "bare soil". Look at water (settling ponds) and the image itself instead.
+  bitcoin_mining:
+    name: Bitcoin mining farm
+    indicator: built_share
+    limitations: Whether machines are running is not visible. Compare the company's hash rate reports.
+  agriculture:
+    name: Farmland
+    indicator: ndvi_mean
+    limitations: One image per year is not enough for harvest forecasts. Several images in the growing season are better.
+  reservoir:
+    name: Reservoir / hydropower
+    indicator: water_share
+    limitations: The water level varies with the season. Always compare the same month.
+  tank_farm:
+    name: Tank farm (oil)
+    indicator: built_share
+    limitations: 'Fill levels (shadows of floating roofs) need a resolution below 1 m. Landsat only shows new tanks. For fill levels, look at the Esri Wayback images.'

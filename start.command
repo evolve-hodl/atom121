@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Doppelklick im Finder startet die App im Browser.
+# Double-click in Finder starts the app in the browser.
 cd "$(dirname "$0")"
 if lsof -nP -iTCP:8521 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "atom121 läuft schon, öffne Browser."
+  echo "atom121 is already running, opening the browser."
   open http://localhost:8521
   exit 0
 fi

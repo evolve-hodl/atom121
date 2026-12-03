@@ -1,0 +1,1013 @@
+{
+ "as_of": "2026-12-02",
+ "markets": {
+  "corn_usa": {
+   "cutoffs": {
+    "1 August": {
+     "country": {
+      "trend": {
+       "mean_error": 4.788911294207608,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 4.051256081921285,
+       "years": 20,
+       "direction": 80.0
+      },
+      "usda": {
+       "mean_error": 2.4026760471384523,
+       "years": 20,
+       "direction": 75.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 8.576384210035007,
+       "years": 260
+      },
+      "model": {
+       "mean_error": 6.875431465340544,
+       "years": 260,
+       "direction": 69.23076923076923
+      },
+      "usda": {
+       "mean_error": 4.648607853490659,
+       "years": 260,
+       "direction": 77.3076923076923
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 155.17,
+       "model": 151.41,
+       "actual": 151.7,
+       "usda": 155.64
+      },
+      {
+       "year": 2007,
+       "trend": 157.69,
+       "model": 157.02,
+       "actual": 153.98,
+       "usda": 157.49
+      },
+      {
+       "year": 2008,
+       "trend": 159.1,
+       "model": 155.78,
+       "actual": 158.02,
+       "usda": 159.12
+      },
+      {
+       "year": 2009,
+       "trend": 160.76,
+       "model": 165.57,
+       "actual": 169.01,
+       "usda": 163.84
+      },
+      {
+       "year": 2010,
+       "trend": 165.81,
+       "model": 171.66,
+       "actual": 155.86,
+       "usda": 170.04
+      },
+      {
+       "year": 2011,
+       "trend": 164.67,
+       "model": 157.26,
+       "actual": 150.99,
+       "usda": 157.8
+      },
+      {
+       "year": 2012,
+       "trend": 163.67,
+       "model": 148.19,
+       "actual": 121.65,
+       "usda": 122.24
+      },
+      {
+       "year": 2013,
+       "trend": 164.01,
+       "model": 160.26,
+       "actual": 159.72,
+       "usda": 154.97
+      },
+      {
+       "year": 2014,
+       "trend": 164.56,
+       "model": 176.01,
+       "actual": 173.01,
+       "usda": 169.55
+      },
+      {
+       "year": 2015,
+       "trend": 171.6,
+       "model": 184.15,
+       "actual": 171.22,
+       "usda": 170.89
+      },
+      {
+       "year": 2016,
+       "trend": 172.04,
+       "model": 180.48,
+       "actual": 179.78,
+       "usda": 178.96
+      },
+      {
+       "year": 2017,
+       "trend": 174.62,
+       "model": 174.91,
+       "actual": 179.56,
+       "usda": 171.76
+      },
+      {
+       "year": 2018,
+       "trend": 177.33,
+       "model": 187.7,
+       "actual": 181.1,
+       "usda": 183.0
+      },
+      {
+       "year": 2019,
+       "trend": 181.05,
+       "model": 176.27,
+       "actual": 170.83,
+       "usda": 171.83
+      },
+      {
+       "year": 2020,
+       "trend": 181.15,
+       "model": 186.0,
+       "actual": 175.86,
+       "usda": 186.6
+      },
+      {
+       "year": 2021,
+       "trend": 182.92,
+       "model": 181.55,
+       "actual": 179.82,
+       "usda": 177.04
+      },
+      {
+       "year": 2022,
+       "trend": 183.42,
+       "model": 181.81,
+       "actual": 178.36,
+       "usda": 180.39
+      },
+      {
+       "year": 2023,
+       "trend": 185.14,
+       "model": 190.44,
+       "actual": 180.75,
+       "usda": 178.24
+      },
+      {
+       "year": 2024,
+       "trend": 183.98,
+       "model": 190.89,
+       "actual": 185.32,
+       "usda": 189.1
+      },
+      {
+       "year": 2025,
+       "trend": 187.39,
+       "model": 196.51,
+       "actual": 191.03,
+       "usda": 193.89
+      }
+     ]
+    },
+    "1 September": {
+     "country": {
+      "trend": {
+       "mean_error": 4.788911294207608,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 3.5717450002927724,
+       "years": 20,
+       "direction": 80.0
+      },
+      "usda": {
+       "mean_error": 2.4026760471384523,
+       "years": 20,
+       "direction": 75.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 8.576384210035007,
+       "years": 260
+      },
+      "model": {
+       "mean_error": 6.552870050503179,
+       "years": 260,
+       "direction": 71.53846153846153
+      },
+      "usda": {
+       "mean_error": 4.648607853490659,
+       "years": 260,
+       "direction": 77.3076923076923
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 155.17,
+       "model": 153.86,
+       "actual": 151.7,
+       "usda": 155.64
+      },
+      {
+       "year": 2007,
+       "trend": 157.69,
+       "model": 155.57,
+       "actual": 153.98,
+       "usda": 157.49
+      },
+      {
+       "year": 2008,
+       "trend": 159.1,
+       "model": 155.33,
+       "actual": 158.02,
+       "usda": 159.12
+      },
+      {
+       "year": 2009,
+       "trend": 160.76,
+       "model": 169.39,
+       "actual": 169.01,
+       "usda": 163.84
+      },
+      {
+       "year": 2010,
+       "trend": 165.81,
+       "model": 169.16,
+       "actual": 155.86,
+       "usda": 170.04
+      },
+      {
+       "year": 2011,
+       "trend": 164.67,
+       "model": 156.05,
+       "actual": 150.99,
+       "usda": 157.8
+      },
+      {
+       "year": 2012,
+       "trend": 163.67,
+       "model": 146.22,
+       "actual": 121.65,
+       "usda": 122.24
+      },
+      {
+       "year": 2013,
+       "trend": 164.01,
+       "model": 158.54,
+       "actual": 159.72,
+       "usda": 154.97
+      },
+      {
+       "year": 2014,
+       "trend": 164.56,
+       "model": 178.0,
+       "actual": 173.01,
+       "usda": 169.55
+      },
+      {
+       "year": 2015,
+       "trend": 171.6,
+       "model": 180.47,
+       "actual": 171.22,
+       "usda": 170.89
+      },
+      {
+       "year": 2016,
+       "trend": 172.04,
+       "model": 182.49,
+       "actual": 179.78,
+       "usda": 178.96
+      },
+      {
+       "year": 2017,
+       "trend": 174.62,
+       "model": 179.01,
+       "actual": 179.56,
+       "usda": 171.76
+      },
+      {
+       "year": 2018,
+       "trend": 177.33,
+       "model": 187.56,
+       "actual": 181.1,
+       "usda": 183.0
+      },
+      {
+       "year": 2019,
+       "trend": 181.05,
+       "model": 178.88,
+       "actual": 170.83,
+       "usda": 171.83
+      },
+      {
+       "year": 2020,
+       "trend": 181.15,
+       "model": 184.13,
+       "actual": 175.86,
+       "usda": 186.6
+      },
+      {
+       "year": 2021,
+       "trend": 182.92,
+       "model": 180.73,
+       "actual": 179.82,
+       "usda": 177.04
+      },
+      {
+       "year": 2022,
+       "trend": 183.42,
+       "model": 181.68,
+       "actual": 178.36,
+       "usda": 180.39
+      },
+      {
+       "year": 2023,
+       "trend": 185.14,
+       "model": 187.81,
+       "actual": 180.75,
+       "usda": 178.24
+      },
+      {
+       "year": 2024,
+       "trend": 183.98,
+       "model": 188.39,
+       "actual": 185.32,
+       "usda": 189.1
+      },
+      {
+       "year": 2025,
+       "trend": 187.39,
+       "model": 197.19,
+       "actual": 191.03,
+       "usda": 193.89
+      }
+     ]
+    }
+   }
+  },
+  "soy_usa": {
+   "cutoffs": {
+    "1 August": {
+     "country": {
+      "trend": {
+       "mean_error": 4.677661541375215,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 3.8398336089752823,
+       "years": 20,
+       "direction": 65.0
+      },
+      "usda": {
+       "mean_error": 3.135385963096725,
+       "years": 20,
+       "direction": 70.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 8.014544622622159,
+       "years": 280
+      },
+      "model": {
+       "mean_error": 7.579898572920814,
+       "years": 280,
+       "direction": 61.42857142857143
+      },
+      "usda": {
+       "mean_error": 5.969876964609275,
+       "years": 280,
+       "direction": 71.07142857142857
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 42.07,
+       "model": 40.31,
+       "actual": 43.58,
+       "usda": 40.16
+      },
+      {
+       "year": 2007,
+       "trend": 42.89,
+       "model": 43.84,
+       "actual": 42.97,
+       "usda": 42.78
+      },
+      {
+       "year": 2008,
+       "trend": 43.08,
+       "model": 44.05,
+       "actual": 40.6,
+       "usda": 41.73
+      },
+      {
+       "year": 2009,
+       "trend": 42.57,
+       "model": 44.18,
+       "actual": 44.66,
+       "usda": 42.67
+      },
+      {
+       "year": 2010,
+       "trend": 43.49,
+       "model": 45.38,
+       "actual": 45.07,
+       "usda": 45.26
+      },
+      {
+       "year": 2011,
+       "trend": 44.34,
+       "model": 43.59,
+       "actual": 42.43,
+       "usda": 42.46
+      },
+      {
+       "year": 2012,
+       "trend": 44.26,
+       "model": 40.73,
+       "actual": 39.5,
+       "usda": 36.54
+      },
+      {
+       "year": 2013,
+       "trend": 43.43,
+       "model": 42.03,
+       "actual": 43.49,
+       "usda": 43.07
+      },
+      {
+       "year": 2014,
+       "trend": 43.93,
+       "model": 46.09,
+       "actual": 48.19,
+       "usda": 45.92
+      },
+      {
+       "year": 2015,
+       "trend": 45.79,
+       "model": 46.76,
+       "actual": 49.18,
+       "usda": 47.5
+      },
+      {
+       "year": 2016,
+       "trend": 46.75,
+       "model": 49.02,
+       "actual": 53.58,
+       "usda": 49.8
+      },
+      {
+       "year": 2017,
+       "trend": 48.62,
+       "model": 49.2,
+       "actual": 49.38,
+       "usda": 50.0
+      },
+      {
+       "year": 2018,
+       "trend": 49.45,
+       "model": 52.29,
+       "actual": 52.58,
+       "usda": 52.42
+      },
+      {
+       "year": 2019,
+       "trend": 51.2,
+       "model": 49.26,
+       "actual": 48.17,
+       "usda": 48.95
+      },
+      {
+       "year": 2020,
+       "trend": 51.64,
+       "model": 53.08,
+       "actual": 50.78,
+       "usda": 54.31
+      },
+      {
+       "year": 2021,
+       "trend": 52.09,
+       "model": 51.35,
+       "actual": 51.86,
+       "usda": 50.47
+      },
+      {
+       "year": 2022,
+       "trend": 52.75,
+       "model": 53.36,
+       "actual": 50.35,
+       "usda": 52.88
+      },
+      {
+       "year": 2023,
+       "trend": 53.78,
+       "model": 54.79,
+       "actual": 51.31,
+       "usda": 51.48
+      },
+      {
+       "year": 2024,
+       "trend": 53.33,
+       "model": 55.13,
+       "actual": 51.79,
+       "usda": 54.25
+      },
+      {
+       "year": 2025,
+       "trend": 53.46,
+       "model": 55.7,
+       "actual": 54.53,
+       "usda": 54.48
+      }
+     ]
+    },
+    "1 September": {
+     "country": {
+      "trend": {
+       "mean_error": 4.677661541375215,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 3.0457448707352546,
+       "years": 20,
+       "direction": 60.0
+      },
+      "usda": {
+       "mean_error": 3.135385963096725,
+       "years": 20,
+       "direction": 70.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 8.014544622622159,
+       "years": 280
+      },
+      "model": {
+       "mean_error": 6.9379198896070955,
+       "years": 280,
+       "direction": 67.14285714285714
+      },
+      "usda": {
+       "mean_error": 5.969876964609275,
+       "years": 280,
+       "direction": 71.07142857142857
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 42.07,
+       "model": 41.84,
+       "actual": 43.58,
+       "usda": 40.16
+      },
+      {
+       "year": 2007,
+       "trend": 42.89,
+       "model": 42.8,
+       "actual": 42.97,
+       "usda": 42.78
+      },
+      {
+       "year": 2008,
+       "trend": 43.08,
+       "model": 43.57,
+       "actual": 40.6,
+       "usda": 41.73
+      },
+      {
+       "year": 2009,
+       "trend": 42.57,
+       "model": 45.8,
+       "actual": 44.66,
+       "usda": 42.67
+      },
+      {
+       "year": 2010,
+       "trend": 43.49,
+       "model": 44.62,
+       "actual": 45.07,
+       "usda": 45.26
+      },
+      {
+       "year": 2011,
+       "trend": 44.34,
+       "model": 43.23,
+       "actual": 42.43,
+       "usda": 42.46
+      },
+      {
+       "year": 2012,
+       "trend": 44.26,
+       "model": 38.42,
+       "actual": 39.5,
+       "usda": 36.54
+      },
+      {
+       "year": 2013,
+       "trend": 43.43,
+       "model": 41.07,
+       "actual": 43.49,
+       "usda": 43.07
+      },
+      {
+       "year": 2014,
+       "trend": 43.93,
+       "model": 48.11,
+       "actual": 48.19,
+       "usda": 45.92
+      },
+      {
+       "year": 2015,
+       "trend": 45.79,
+       "model": 47.23,
+       "actual": 49.18,
+       "usda": 47.5
+      },
+      {
+       "year": 2016,
+       "trend": 46.75,
+       "model": 50.27,
+       "actual": 53.58,
+       "usda": 49.8
+      },
+      {
+       "year": 2017,
+       "trend": 48.62,
+       "model": 50.26,
+       "actual": 49.38,
+       "usda": 50.0
+      },
+      {
+       "year": 2018,
+       "trend": 49.45,
+       "model": 53.23,
+       "actual": 52.58,
+       "usda": 52.42
+      },
+      {
+       "year": 2019,
+       "trend": 51.2,
+       "model": 50.04,
+       "actual": 48.17,
+       "usda": 48.95
+      },
+      {
+       "year": 2020,
+       "trend": 51.64,
+       "model": 51.65,
+       "actual": 50.78,
+       "usda": 54.31
+      },
+      {
+       "year": 2021,
+       "trend": 52.09,
+       "model": 51.7,
+       "actual": 51.86,
+       "usda": 50.47
+      },
+      {
+       "year": 2022,
+       "trend": 52.75,
+       "model": 53.09,
+       "actual": 50.35,
+       "usda": 52.88
+      },
+      {
+       "year": 2023,
+       "trend": 53.78,
+       "model": 54.1,
+       "actual": 51.31,
+       "usda": 51.48
+      },
+      {
+       "year": 2024,
+       "trend": 53.33,
+       "model": 54.16,
+       "actual": 51.79,
+       "usda": 54.25
+      },
+      {
+       "year": 2025,
+       "trend": 53.46,
+       "model": 54.94,
+       "actual": 54.53,
+       "usda": 54.48
+      }
+     ]
+    }
+   }
+  },
+  "soy_brazil": {
+   "cutoffs": {
+    "1 February": {
+     "country": {
+      "trend": {
+       "mean_error": 6.209685190605742,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 5.060010775013087,
+       "years": 20,
+       "direction": 70.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 10.445098080348703,
+       "years": 220
+      },
+      "model": {
+       "mean_error": 8.982656881168031,
+       "years": 220,
+       "direction": 68.18181818181817
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 2810.81,
+       "model": 2655.43,
+       "actual": 2375.43
+      },
+      {
+       "year": 2007,
+       "trend": 2720.85,
+       "model": 2687.43,
+       "actual": 2818.63
+      },
+      {
+       "year": 2008,
+       "trend": 2776.55,
+       "model": 2777.5,
+       "actual": 2808.2
+      },
+      {
+       "year": 2009,
+       "trend": 2837.67,
+       "model": 2749.49,
+       "actual": 2628.4
+      },
+      {
+       "year": 2010,
+       "trend": 2828.83,
+       "model": 2817.75,
+       "actual": 2951.93
+      },
+      {
+       "year": 2011,
+       "trend": 2898.78,
+       "model": 2900.74,
+       "actual": 3123.64
+      },
+      {
+       "year": 2012,
+       "trend": 2989.27,
+       "model": 2870.17,
+       "actual": 2626.41
+      },
+      {
+       "year": 2013,
+       "trend": 2939.62,
+       "model": 2883.31,
+       "actual": 2952.49
+      },
+      {
+       "year": 2014,
+       "trend": 2950.33,
+       "model": 2871.52,
+       "actual": 2873.02
+      },
+      {
+       "year": 2015,
+       "trend": 2969.81,
+       "model": 2874.32,
+       "actual": 3036.77
+      },
+      {
+       "year": 2016,
+       "trend": 3019.57,
+       "model": 3126.35,
+       "actual": 2932.48
+      },
+      {
+       "year": 2017,
+       "trend": 3067.35,
+       "model": 3126.59,
+       "actual": 3392.15
+      },
+      {
+       "year": 2018,
+       "trend": 3182.16,
+       "model": 3273.25,
+       "actual": 3397.47
+      },
+      {
+       "year": 2019,
+       "trend": 3265.67,
+       "model": 3102.76,
+       "actual": 3187.31
+      },
+      {
+       "year": 2020,
+       "trend": 3296.49,
+       "model": 3226.68,
+       "actual": 3277.32
+      },
+      {
+       "year": 2021,
+       "trend": 3339.81,
+       "model": 3363.9,
+       "actual": 3459.66
+      },
+      {
+       "year": 2022,
+       "trend": 3481.43,
+       "model": 3300.14,
+       "actual": 2928.95
+      },
+      {
+       "year": 2023,
+       "trend": 3522.14,
+       "model": 3556.13,
+       "actual": 3425.64
+      },
+      {
+       "year": 2024,
+       "trend": 3571.28,
+       "model": 3369.81,
+       "actual": 3130.85
+      },
+      {
+       "year": 2025,
+       "trend": 3529.79,
+       "model": 3513.13,
+       "actual": 3472.36
+      }
+     ]
+    },
+    "1 March": {
+     "country": {
+      "trend": {
+       "mean_error": 6.209685190605742,
+       "years": 20
+      },
+      "model": {
+       "mean_error": 4.801992756703316,
+       "years": 20,
+       "direction": 75.0
+      }
+     },
+     "states": {
+      "trend": {
+       "mean_error": 10.445098080348703,
+       "years": 220
+      },
+      "model": {
+       "mean_error": 8.62974243965972,
+       "years": 220,
+       "direction": 64.0909090909091
+      }
+     },
+     "years": [
+      {
+       "year": 2006,
+       "trend": 2810.81,
+       "model": 2651.69,
+       "actual": 2375.43
+      },
+      {
+       "year": 2007,
+       "trend": 2720.85,
+       "model": 2655.48,
+       "actual": 2818.63
+      },
+      {
+       "year": 2008,
+       "trend": 2776.55,
+       "model": 2788.83,
+       "actual": 2808.2
+      },
+      {
+       "year": 2009,
+       "trend": 2837.67,
+       "model": 2784.38,
+       "actual": 2628.4
+      },
+      {
+       "year": 2010,
+       "trend": 2828.83,
+       "model": 2770.73,
+       "actual": 2951.93
+      },
+      {
+       "year": 2011,
+       "trend": 2898.78,
+       "model": 2981.01,
+       "actual": 3123.64
+      },
+      {
+       "year": 2012,
+       "trend": 2989.27,
+       "model": 2718.61,
+       "actual": 2626.41
+      },
+      {
+       "year": 2013,
+       "trend": 2939.62,
+       "model": 2820.29,
+       "actual": 2952.49
+      },
+      {
+       "year": 2014,
+       "trend": 2950.33,
+       "model": 2832.51,
+       "actual": 2873.02
+      },
+      {
+       "year": 2015,
+       "trend": 2969.81,
+       "model": 2900.32,
+       "actual": 3036.77
+      },
+      {
+       "year": 2016,
+       "trend": 3019.57,
+       "model": 2982.64,
+       "actual": 2932.48
+      },
+      {
+       "year": 2017,
+       "trend": 3067.35,
+       "model": 3145.72,
+       "actual": 3392.15
+      },
+      {
+       "year": 2018,
+       "trend": 3182.16,
+       "model": 3277.33,
+       "actual": 3397.47
+      },
+      {
+       "year": 2019,
+       "trend": 3265.67,
+       "model": 3076.68,
+       "actual": 3187.31
+      },
+      {
+       "year": 2020,
+       "trend": 3296.49,
+       "model": 3123.46,
+       "actual": 3277.32
+      },
+      {
+       "year": 2021,
+       "trend": 3339.81,
+       "model": 3283.44,
+       "actual": 3459.66
+      },
+      {
+       "year": 2022,
+       "trend": 3481.43,
+       "model": 3148.12,
+       "actual": 2928.95
+      },
+      {
+       "year": 2023,
+       "trend": 3522.14,
+       "model": 3502.21,
+       "actual": 3425.64
+      },
+      {
+       "year": 2024,
+       "trend": 3571.28,
+       "model": 3373.62,
+       "actual": 3130.85
+      },
+      {
+       "year": 2025,
+       "trend": 3529.79,
+       "model": 3327.97,
+       "actual": 3472.36
+      }
+     ]
+    }
+   }
+  }
+ }
+}

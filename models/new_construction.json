@@ -1,0 +1,10 @@
+{
+ "steps": 600,
+ "threshold": 0.1,
+ "selection_f1": 0.362,
+ "test": {
+  "precision": 0.533,
+  "recall": 0.564,
+  "f1": 0.548
+ }
+}

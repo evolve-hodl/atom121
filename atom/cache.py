@@ -1,6 +1,6 @@
-"""Einfacher Datei-Cache, damit Bilder nur einmal aus dem Internet geladen werden.
+"""Simple file cache, so that images are only downloaded once.
 
-Gespeichert wird unter daten/cache/. Den Ordner kann man jederzeit löschen.
+Files are stored in data/cache/. The folder can be deleted at any time.
 """
 from __future__ import annotations
 
@@ -10,88 +10,88 @@ from pathlib import Path
 
 import numpy as np
 
-CACHE_ORDNER = Path(__file__).resolve().parent.parent / "daten" / "cache"
+CACHE_FOLDER = Path(__file__).resolve().parent.parent / "data" / "cache"
 
 
-def schluessel(*teile) -> str:
-    text = "_".join(str(t) for t in teile)
+def slug(*parts) -> str:
+    text = "_".join(str(t) for t in parts)
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", text)
 
 
-def _pfad(bereich: str, key: str, endung: str) -> Path:
-    ordner = CACHE_ORDNER / bereich
-    ordner.mkdir(parents=True, exist_ok=True)
-    return ordner / f"{key}.{endung}"
+def _path(section: str, key: str, suffix: str) -> Path:
+    folder = CACHE_FOLDER / section
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{key}.{suffix}"
 
 
-def bild_laden(key: str) -> dict | None:
-    pfad = _pfad("bilder", key, "npz")
-    if not pfad.exists():
+def load_image(key: str) -> dict | None:
+    path = _path("images", key, "npz")
+    if not path.exists():
         return None
-    with np.load(pfad, allow_pickle=False) as d:
+    with np.load(path, allow_pickle=False) as d:
         meta = json.loads(str(d["meta"]))
-        if meta.get("leer"):
-            return {"leer": True}
-        baender = {k[2:]: d[k] for k in d.files if k.startswith("b_")}
-    return {"baender": baender, "meta": meta}
+        if meta.get("empty"):
+            return {"empty": True}
+        bands = {k[2:]: d[k] for k in d.files if k.startswith("b_")}
+    return {"bands": bands, "meta": meta}
 
 
-def bild_speichern(key: str, bild: dict | None) -> None:
-    pfad = _pfad("bilder", key, "npz")
-    if bild is None:  # merken, dass es für dieses Jahr nichts gibt
-        np.savez_compressed(pfad, meta=json.dumps({"leer": True}))
+def save_image(key: str, image: dict | None) -> None:
+    path = _path("images", key, "npz")
+    if image is None:  # remember that there is nothing for this year
+        np.savez_compressed(path, meta=json.dumps({"empty": True}))
         return
-    arrays = {f"b_{k}": v.astype(np.float32) for k, v in bild["baender"].items()}
-    np.savez_compressed(pfad, meta=json.dumps(bild["meta"]), **arrays)
+    arrays = {f"b_{k}": v.astype(np.float32) for k, v in image["bands"].items()}
+    np.savez_compressed(path, meta=json.dumps(image["meta"]), **arrays)
 
 
-def bild_auffrischen(key: str, bild: dict, lat: float, lon: float) -> dict:
-    """Gespeichertes Bild um neu hinzugekommene Bänder ergänzen. Ohne Internet bleibt es, wie es ist."""
-    from atom.quellen import satellit
+def refresh_image(key: str, image: dict, lat: float, lon: float) -> dict:
+    """Add newly introduced bands to a stored image. Without internet it stays as it is."""
+    from atom.sources import satellite
     try:
-        if satellit.ergaenzen(bild, lat, lon):
-            bild_speichern(key, bild)
+        if satellite.complement(image, lat, lon):
+            save_image(key, image)
     except Exception as e:
         print(f"[cache] {key}: {e!r}")
-    return bild
+    return image
 
 
-def sammeln(bereich: str, key: str, aufgaben: dict, parallel: int = 4, versuche: int = 4) -> dict:
-    """Viele kleine Abrufe ausführen und jedes Ergebnis sofort merken: {Name: Funktion ohne Argumente} -> {Name: Ergebnis}.
+def collect(section: str, key: str, tasks: dict, parallel: int = 4, attempts: int = 4) -> dict:
+    """Run many small requests and store every result immediately: {name: function without arguments} -> {name: result}.
 
-    Netzfehler werden wiederholt. Klappt einer gar nicht, bleiben die anderen gespeichert und beim nächsten Mal fehlt nur er.
+    Network errors are retried. If one request fails for good, the others stay stored and only that one is missing next time.
     """
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    def mit_wiederholung(f):
-        for v in range(versuche):
+    def with_retries(f):
+        for v in range(attempts):
             try:
                 return f()
             except Exception:
-                if v == versuche - 1:
+                if v == attempts - 1:
                     raise
                 time.sleep(3 + 5 * v)
-    d = json_laden(bereich, key) or {}
-    offen = {n: f for n, f in aufgaben.items() if n not in d}
-    fehler = None
-    if offen:
+    d = load_json(section, key) or {}
+    bare = {n: f for n, f in tasks.items() if n not in d}
+    failed = None
+    if bare:
         with ThreadPoolExecutor(parallel) as pool:
-            for n, auftrag in {n: pool.submit(mit_wiederholung, f) for n, f in offen.items()}.items():
+            for n, future in {n: pool.submit(with_retries, f) for n, f in bare.items()}.items():
                 try:
-                    d[n] = auftrag.result()
-                    json_speichern(bereich, key, d)
+                    d[n] = future.result()
+                    save_json(section, key, d)
                 except Exception as e:
-                    fehler = e
-        if fehler:
-            raise RuntimeError(f"{bereich} {key}: {sum(n not in d for n in aufgaben)} von {len(aufgaben)} Abrufen fehlen") from fehler
-    return {n: d[n] for n in aufgaben}
+                    failed = e
+        if failed:
+            raise RuntimeError(f"{section} {key}: {sum(n not in d for n in tasks)} of {len(tasks)} requests missing") from failed
+    return {n: d[n] for n in tasks}
 
 
-def json_laden(bereich: str, key: str):
-    pfad = _pfad(bereich, key, "json")
-    return json.loads(pfad.read_text()) if pfad.exists() else None
+def load_json(section: str, key: str):
+    path = _path(section, key, "json")
+    return json.loads(path.read_text()) if path.exists() else None
 
 
-def json_speichern(bereich: str, key: str, daten) -> None:
-    _pfad(bereich, key, "json").write_text(json.dumps(daten, ensure_ascii=False, indent=1))
+def save_json(section: str, key: str, data) -> None:
+    _path(section, key, "json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
