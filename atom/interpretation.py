@@ -14,6 +14,7 @@ from atom.development import trend
 
 FAST = 1.0   # percent per year: from here on building area counts as growing
 HARDLY = 0.5      # below this it counts as hardly changed
+ENOUGH = {"commercial_km2": 0.1, "population": 1000}  # below this, a percentage would be chance
 LIGHT = 2.0     # percent per year for night lights
 MEDIUM_FROM = 0.60  # how often a rule must have been right in the backtest for the confidence to be "medium"
 
@@ -43,7 +44,7 @@ def measurements(b: dict) -> dict[str, dict]:
     g = b.get("buildings")
     if g is not None and len(g):
         for k, name in (("residential_km2", "Residential buildings"), ("commercial_km2", "Commercial and industrial buildings"), ("population", "Population in the area")):
-            add_item(k.removesuffix("_km2"), name, rate(g[k], 2010, 2020), "2010 to 2020", "EU (GHSL)", k != "commercial_km2" or g[k].iloc[-1] >= 0.1)
+            add_item(k.removesuffix("_km2"), name, rate(g[k], 2010, 2020), "2010 to 2020", "EU (GHSL)", g[k].iloc[-1] >= ENOUGH.get(k, 0))
     if b.get("night_lights") is not None:
         t = trend(b["night_lights"])
         if t:
@@ -101,7 +102,7 @@ def hypotheses(m: dict[str, dict]) -> list[dict]:
              f"From 2010 to 2020, commercial and industrial buildings grew while {addition}. If jobs arrive without matching housing, rents and house prices nearby could rise faster than elsewhere.",
              ["commercial", "residential", "built", "radar", "jobs_region", "industry_region", *rent],
              [k for k in ("jobs_region", "population_region", "population") if falling(k)])
-    if p("population") is not None and p("residential") is not None and p("population") > 0 and p("population") - p("residential") >= 1.0:
+    if yes("population", 0) and p("residential") is not None and p("population") > 0 and p("population") - p("residential") >= 1.0:
         add_item("population_outpaces_housing", "It is getting tighter",
              "From 2010 to 2020, the population grew faster than the area of residential buildings. Either buildings are getting taller or there is less space per person. In the second case rents could rise.",
              ["population", "residential", *rent], [k for k in ("population_region",) if falling(k)])
