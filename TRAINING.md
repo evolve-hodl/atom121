@@ -1,6 +1,6 @@
 # Planned training runs
 
-As of 3 December 2026. Nothing is running at the moment. Durations are estimates for an Apple M4, extrapolated from earlier runs.
+As of 4 December 2026. The runs take place on Kaggle in the order 1, 2, 5, 3, 4, using the notebooks in `notebooks/`. Kaggle may only be used for non-commercial purposes, so these models are marked as non-commercial. A commercial version needs the same training on other hardware. Durations are estimates for an Apple M4, extrapolated from earlier runs.
 
 | No. | Training | Purpose | Duration |
 |---|---|---|---|

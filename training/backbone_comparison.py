@@ -20,7 +20,7 @@ W = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(W / "training"))
 from land_cover_training import DW, DEVICE, STOP, evaluate, read_dw, checkpoint  # noqa: E402
 
-N, GR, STEPS = 224, 12, 3000
+N, GR, STEPS = 224, 12, int(sys.argv[2]) if __name__ == "__main__" and len(sys.argv) > 2 else 3000
 BANDS = ["BLUE", "GREEN", "RED", "NIR_BROAD", "SWIR_1", "SWIR_2"]
 
 
@@ -163,9 +163,10 @@ if __name__ == "__main__":
                 sys.exit(3)
             if i % 1000 == 0 or i == 50:
                 print(f"{i} {time.time() - t0:.0f}s loss {v.item():.3f} validation ", evaluate(matrix(net, val, m, s)) if i > 50 else "", flush=True)
+    check = evaluate(matrix(net, val, m, s))
     e = evaluate(matrix(net, (read_dw(q, "sentinel2") for q in sorted((DW / "test").glob("*.npz"))), m, s))
     print("TEST", name, e, flush=True)
     path = W / "models/backbone_comparison.json"
     every = json.loads(path.read_text()) if path.exists() else {}
-    every[name] = {"parameters_m": round(sum(p.numel() for p in net.parameters()) / 1e6, 1), "steps": STEPS, "test": json.loads(json.dumps(e, default=float))}
+    every[name] = {"parameters_m": round(sum(p.numel() for p in net.parameters()) / 1e6, 1), "steps": STEPS, "validation_correct": float(check["correct"]), "test": json.loads(json.dumps(e, default=float))}
     path.write_text(json.dumps(every, ensure_ascii=False, indent=1))

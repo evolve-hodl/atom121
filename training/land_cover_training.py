@@ -21,7 +21,7 @@ DW_TO = np.full(256, 255, np.uint8)
 DW_TO[[1, 2, 3, 4, 5, 6, 7, 8]] = [5, 0, 1, 1, 2, 1, 3, 4]
 WC_TO = np.full(256, 255, np.uint8)
 WC_TO[[10, 20, 30, 90, 95, 100, 40, 50, 60, 80]] = [0, 1, 1, 1, 1, 1, 2, 3, 4, 5]
-DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 STOP = ROOT / "data/training/runs/STOP"  # if this file exists, all runs save and stop

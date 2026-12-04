@@ -86,6 +86,7 @@ atom/interpretation.py  fixed rules that turn measurements into hypotheses
 atom/sources/           data sources (satellites, radar, night lights, buildings, statistics, shipping, climate)
 atom/analysis/          change detection and tables
 config/                 locations and location types
+notebooks/              notebooks that run the training on Kaggle
 training/               training, evaluation and backtest scripts
 models/                 measured accuracy of the models (JSON)
 ```

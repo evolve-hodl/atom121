@@ -2,6 +2,7 @@
  "unet": {
   "parameters_m": 12.8,
   "steps": 3000,
+  "validation_correct": 0.662,
   "test": {
    "correct": 0.645,
    "f1": {
@@ -19,6 +20,7 @@
  "prithvi_tiny": {
   "parameters_m": 7.1,
   "steps": 3000,
+  "validation_correct": 0.678,
   "test": {
    "correct": 0.667,
    "f1": {
@@ -36,6 +38,7 @@
  "terramind_tiny": {
   "parameters_m": 7.1,
   "steps": 3000,
+  "validation_correct": 0.732,
   "test": {
    "correct": 0.756,
    "f1": {
