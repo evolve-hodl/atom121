@@ -24,7 +24,7 @@ The weights are not part of this repository.
 | Google Open Buildings 2.5D Temporal (planned) | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
 | Umbra Open Data | CC BY 4.0 | yes, with attribution |
 | NAIP aerial imagery (USDA), display only so far | public domain according to data.gov, credit requested. Confirm with USDA for imagery from 2020 onwards | yes |
-| Chesapeake Bay Land Use/Land Cover, 1 m (USGS, doi 10.5066/P981GV1L, planned) | no access constraints in the metadata, credit requested | probably yes |
+| Chesapeake Bay land cover 2013/14, 1 m (Chesapeake Conservancy, read from the Planetary Computer) | CDLA-Permissive 1.0 as published on [LILA BC](https://lila.science/datasets/chesapeakelandcover), credit requested. Confirm before commercial use | yes |
 | OSCD | CC BY-NC-SA 4.0 | **no** |
 | OpenStreetMap | ODbL | needs checking |
 | SpaceNet 7 | labels CC BY-SA 4.0, image rights (Planet) unclear | not used |
