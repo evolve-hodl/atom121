@@ -26,19 +26,22 @@ D = ROOT / "data/training/dw"
 URL = "https://huggingface.co/datasets/fatmur/dynamicworld-expert/resolve/main/processed/"
 BAND = [1, 2, 3, 7, 8, 9]  # B02 B03 B04 B08 B11 B12
 SESSION = requests.Session()
+SESSION.mount("https://", requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=16))
 
 
 def fetch(path: str) -> bytes:
-    for i in range(5):
+    """Hugging Face allows about 3,000 requests in 5 minutes. After that, wait until the window is over."""
+    for i in range(15):
         try:
-            r = SESSION.get(URL + path, timeout=120)
+            r = SESSION.get(URL + path, timeout=(4, 120))  # give up quickly on an address that does not answer and try the next one
             if r.status_code == 200:
                 return r.content
             if r.status_code == 429:
-                time.sleep(20 * (i + 1))
+                time.sleep(30)
+                continue
         except requests.RequestException:
             pass
-        time.sleep(2 * (i + 1))
+        time.sleep(min(2 * (i + 1), 20))
     raise RuntimeError(path)
 
 
