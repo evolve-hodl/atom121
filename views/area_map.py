@@ -3,12 +3,13 @@ import datetime as dt
 import re
 from html import escape
 
+import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
 
 from atom import area_map as map_component
-from atom import crop_pipeline, cache, load, pipeline, model, point, ui, watchlist
+from atom import buildings, crop_pipeline, cache, load, pipeline, model, point, ui, watchlist
 from atom.analysis import facts, change_map
 from atom.sources import geodata, portwatch, satellite
 
@@ -32,6 +33,7 @@ def focus(new: dict, **target) -> None:
     S["focus"] = new
     S.pop("result", None)
     S.pop("image_kind", None)
+    S.pop("buildings", None)
     if target:
         fly_to(**target)
 
@@ -206,6 +208,78 @@ def reliability(e: dict) -> None:
             st.markdown("**New construction:** computed by comparing land cover, not measured separately. Check it with the before/after slider.")
 
 
+@st.cache_data(show_spinner=False, ttl=24 * 3600)
+def naip_years(lat: float, lon: float) -> list[int]:
+    try:
+        return [j for j in buildings.years(lat, lon) if j >= 2012]  # older images are hazier and the model overestimates paved areas there
+    except Exception as e:
+        print(f"[map] naip years: {e!r}")
+        return []
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def detect_buildings(lat: float, lon: float, radius_km: float, since: int, until: int) -> dict:
+    """Classify both aerial images and mark new buildings. Images go to static/geo like the satellite results."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as pool:
+        (a, days_a), (b, days_b) = pool.map(lambda j: buildings.load(lat, lon, radius_km, j), (since, until))
+    ca, cb = buildings.classify(a), buildings.classify(b)
+    both = (ca != 255) & (cb != 255)
+    ca[~both], cb[~both] = 255, 255
+    new = buildings.new_buildings(ca, cb) & both
+    ident = f"naip2_{lat}_{lon}_{radius_km}_{since}_{until}_{int((model.FOLDER / (buildings.NAME + '.pt')).stat().st_mtime)}"
+    import cv2
+    return {"since": days_a, "until": days_b, "covered": float(both.mean()) * 100,
+            "areas": {k: (buildings.areas(ca)[k], buildings.areas(cb)[k]) for k in buildings.CLASSES},
+            "new_km2": float(new.sum()) / 1e6, "new_count": int(cv2.connectedComponents(new.astype(np.uint8), connectivity=8)[0] - 1),
+            "corners": satellite.corners(lat, lon, radius_km),
+            "images": {"New buildings": point._store(buildings.colored_new(cb, new), ident + "n"),
+                       f"Land cover {until}": point._store(buildings.colored(cb), ident + "b"),
+                       f"Land cover {since}": point._store(buildings.colored(ca), ident + "a")}}
+
+
+def panel_buildings(place: dict) -> None:
+    """US only: buildings, paved areas and roads at 1 m from NAIP aerial images, and new buildings between two years."""
+    if not buildings.available():
+        return
+    found = naip_years(place["lat"], place["lon"])
+    if len(found) < 2:
+        return
+    st.subheader("Buildings from aerial images (USA)", anchor=False)
+    a, b = st.columns(2)
+    since = a.selectbox("Aerial image from", found[:-1], index=0, key="naip_since")
+    after = [j for j in found if j > since]
+    until = b.selectbox("Compare with", after, index=len(after) - 1, key="naip_until")
+    radius = min(place["radius_km"], 1.0)  # 2 x 2 km at 1 m are 4 million pixels per year, larger areas take too long
+    slug = (place["lat"], place["lon"], radius, since, until)
+    if st.button("Detect buildings", width="stretch", key="naip_go"):
+        with st.spinner("Loading two aerial images of 2 x 2 km at 1 m and detecting buildings. This takes about one to two minutes."):
+            try:
+                S["buildings"] = (slug, detect_buildings(*slug))
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                S.pop("buildings", None)
+                st.error("The aerial images are not available right now. Please try again.")
+    if "buildings" not in S or S["buildings"][0] != slug:
+        return
+    e = S["buildings"][1]
+    st.segmented_control("Show on the map", ["none", *e["images"]], default="New buildings", key="buildings_view")
+    indicator(f"{ui.num(e['new_km2'] * 1e6, ' m²', 0, False)}", f"new building area in {e['new_count']} patches between {since} and {until}")
+    st.dataframe(pd.DataFrame([{"Area in km²": k, str(since): v[0], str(until): v[1], "Change": v[1] - v[0]} for k, v in e["areas"].items()]),
+                 hide_index=True, width="stretch", column_config={str(since): st.column_config.NumberColumn(format="%.3f"), str(until): st.column_config.NumberColumn(format="%.3f"),
+                                                                  "Change": st.column_config.NumberColumn(format="%+.3f")})
+    g = buildings.accuracy()
+    st.caption(f"Aerial images from {e['since']} and {e['until']}, analysed at 1 m, {e['covered']:.0f}% of the area in both. "
+               f"In Delaware, which the model never saw, {g.get('correct', 0) * 100:.0f}% of the pixels were correct. For buildings "
+               f"{g.get('building_precision', 0) * 100:.0f}% of the reported area was right and {g.get('building_recall', 0) * 100:.0f}% was found.")
+    with st.expander("How to read this"):
+        st.markdown("New buildings (pink) are roofs that were vegetation or bare soil in the earlier image. Patches under 25 m² are left out. "
+                    "Areas per year depend on the camera and season of each flight and can differ by a few percent without real change; "
+                    "the new buildings are the more reliable signal. Bare soil is often missed. Trees over roofs count as trees. "
+                    "Trained on Kaggle, so for non-commercial use only.")
+
+
 def panel_area(place: dict, stored: bool) -> None:
     """Analyse a location: compare two satellite images and put the result on the map."""
     st.subheader(place["name"], anchor=False)
@@ -243,6 +317,7 @@ def panel_area(place: dict, stored: bool) -> None:
             limitations = RULES.get(place.get("category"), {}).get("limitations")
             if limitations:
                 st.caption(f"Not measurable: {limitations}")
+    panel_buildings(place)
     if not stored:
         with st.expander("Save as own location"), st.form("new", border=False):
             name = st.text_input("Name", place["name"] if place["name"] != "Selected point" else "")
@@ -294,6 +369,11 @@ if f["kind"] in ("place", "point") and S.get("result") and S["result"][1]:
     overlay = {"url": e["images"][kind], "corners": e["corners"], "colors": {
         "Change": [("rgb({},{},{})".format(*change_map.COLORS[k]), f"{n}: {ui.num(e['changed'][k], ' km²', 2, False)}") for k, n in change_map.COLOR_NAMES.items()],
         "Land cover": [("rgb({},{},{})".format(*change_map.LAND_COLORS[k]), n) for k, n in point.SINGLE.items()]}.get(kind)}
+view = S.get("buildings_view")
+if f["kind"] in ("place", "point") and S.get("buildings") and view and view != "none" and view in S["buildings"][1]["images"]:
+    e = S["buildings"][1]
+    names = {"New building": buildings.NEW_COLOR, "Building already there": buildings.OLD_COLOR} if view == "New buildings" else dict(zip(buildings.CLASSES, buildings.COLORS))
+    overlay = {"url": e["images"][view], "corners": e["corners"], "colors": [("rgb({},{},{})".format(*c), n) for n, c in names.items()]}
 spot = {"point": f, "port": PORTS.get(f.get("id")), "cropland": CROPLAND.get(f.get("id"))}.get(f["kind"])
 with slot:
     map_component.area_map({

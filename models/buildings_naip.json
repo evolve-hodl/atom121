@@ -1,0 +1,182 @@
+{
+ "network": "U-Net, ResNet-34, from zero",
+ "classes": [
+  "Low vegetation",
+  "Trees",
+  "Bare soil",
+  "Building",
+  "Paved area",
+  "Road",
+  "Water"
+ ],
+ "steps": 30000,
+ "best_step": 27000,
+ "validation": "407 tiles in Delaware, not used for training",
+ "correct": 0.892,
+ "f1": {
+  "Low vegetation": 0.926,
+  "Trees": 0.912,
+  "Bare soil": 0.17,
+  "Building": 0.825,
+  "Paved area": 0.707,
+  "Road": 0.791,
+  "Water": 0.875
+ },
+ "building_precision": 0.771,
+ "building_recall": 0.886,
+ "history": [
+  {
+   "step": 1000,
+   "building_f1": 0.432,
+   "paved_f1": 0.427
+  },
+  {
+   "step": 2000,
+   "building_f1": 0.563,
+   "paved_f1": 0.457
+  },
+  {
+   "step": 3000,
+   "building_f1": 0.597,
+   "paved_f1": 0.48
+  },
+  {
+   "step": 4000,
+   "building_f1": 0.606,
+   "paved_f1": 0.483
+  },
+  {
+   "step": 5000,
+   "building_f1": 0.625,
+   "paved_f1": 0.493
+  },
+  {
+   "step": 6000,
+   "building_f1": 0.631,
+   "paved_f1": 0.5
+  },
+  {
+   "step": 7000,
+   "building_f1": 0.64,
+   "paved_f1": 0.514
+  },
+  {
+   "step": 8000,
+   "building_f1": 0.646,
+   "paved_f1": 0.515
+  },
+  {
+   "step": 9000,
+   "building_f1": 0.653,
+   "paved_f1": 0.524
+  },
+  {
+   "step": 10000,
+   "building_f1": 0.653,
+   "paved_f1": 0.528
+  },
+  {
+   "step": 11000,
+   "building_f1": 0.66,
+   "paved_f1": 0.534
+  },
+  {
+   "step": 12000,
+   "building_f1": 0.661,
+   "paved_f1": 0.532
+  },
+  {
+   "step": 13000,
+   "building_f1": 0.666,
+   "paved_f1": 0.536
+  },
+  {
+   "step": 14000,
+   "building_f1": 0.668,
+   "paved_f1": 0.541
+  },
+  {
+   "step": 15000,
+   "building_f1": 0.672,
+   "paved_f1": 0.548
+  },
+  {
+   "step": 16000,
+   "building_f1": 0.674,
+   "paved_f1": 0.551
+  },
+  {
+   "step": 17000,
+   "building_f1": 0.675,
+   "paved_f1": 0.556
+  },
+  {
+   "step": 18000,
+   "building_f1": 0.676,
+   "paved_f1": 0.553
+  },
+  {
+   "step": 19000,
+   "building_f1": 0.679,
+   "paved_f1": 0.556
+  },
+  {
+   "step": 20000,
+   "building_f1": 0.68,
+   "paved_f1": 0.559
+  },
+  {
+   "step": 21000,
+   "building_f1": 0.679,
+   "paved_f1": 0.557
+  },
+  {
+   "step": 22000,
+   "building_f1": 0.682,
+   "paved_f1": 0.561
+  },
+  {
+   "step": 23000,
+   "building_f1": 0.684,
+   "paved_f1": 0.562
+  },
+  {
+   "step": 24000,
+   "building_f1": 0.685,
+   "paved_f1": 0.562
+  },
+  {
+   "step": 25000,
+   "building_f1": 0.683,
+   "paved_f1": 0.562
+  },
+  {
+   "step": 26000,
+   "building_f1": 0.683,
+   "paved_f1": 0.563
+  },
+  {
+   "step": 27000,
+   "building_f1": 0.685,
+   "paved_f1": 0.563
+  },
+  {
+   "step": 28000,
+   "building_f1": 0.684,
+   "paved_f1": 0.563
+  },
+  {
+   "step": 29000,
+   "building_f1": 0.684,
+   "paved_f1": 0.563
+  },
+  {
+   "step": 30000,
+   "building_f1": 0.685,
+   "paved_f1": 0.563
+  }
+ ],
+ "resolution_m": 1.0,
+ "trained_on": "Kaggle (non-commercial use only)",
+ "data": "NAIP 2013/14 (USDA, public domain), Chesapeake Bay land cover 2013/14 (Chesapeake Conservancy, CDLA-Permissive 1.0)"
+}

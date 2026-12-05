@@ -33,6 +33,7 @@ The script creates the Python environment on first launch and opens http://local
 ### Map layers worth knowing
 
 - **NAIP aerial imagery** for the contiguous US, Hawaii and Puerto Rico: 0.3 to 1 m resolution, 2010 to 2025, with a time slider and an infrared view.
+- **Buildings from aerial images (USA)**: click a point, pick two NAIP years and press “Detect buildings”. A model classifies 2 x 2 km at 1 m into buildings, paved areas, roads, trees, low vegetation, bare soil and water, and marks buildings that are new in the later year.
 - **Radar (Sentinel-1)**, from 2015. Sees through clouds. Buildings, metal and ships appear bright.
 - **Surface heat (Landsat 8/9)**, from 2013. Mostly shows sun-heated roofs and asphalt, only rarely waste heat.
 
@@ -46,6 +47,7 @@ Measured on locations the models had never seen:
 |---|---|
 | Land cover, Sentinel-2 (10 m, from 2017) | 80 % of pixels correct. Built-up: 85 % precision, 92 % recall |
 | Land cover, Landsat (30 m, older years) | 76 % of pixels correct |
+| Buildings on NAIP aerial images (1 m, USA) | 89 % of pixels correct in Delaware. Buildings: 77 % precision, 89 % recall (F1 0.83). Bare soil is weak (F1 0.17) |
 | New construction, Sentinel-2 | 53 % precision, 56 % recall in 9 test cities. The previous rule-based method reached 8 % and 7 % |
 
 ### Do the interpretation rules hold up?
@@ -80,6 +82,7 @@ app.py                  entry point and navigation
 views/                  the individual pages
 atom/area_map/          map component (area_map.js, naip.js, overlays.js, area_map.css)
 atom/point.py           computes change at any point
+atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses
