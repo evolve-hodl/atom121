@@ -1,0 +1,161 @@
+{
+ "backbone": "terramind_tiny",
+ "started_from_land_cover": true,
+ "classes": [
+  "No buildings",
+  "Residential",
+  "Commercial and industrial"
+ ],
+ "steps": 10000,
+ "best_step": 9500,
+ "validation": "437 windows in Spain and Southeast Asia, not used for training",
+ "f1": {
+  "No buildings": 0.946,
+  "Residential": 0.387,
+  "Commercial and industrial": 0.405
+ },
+ "use_correct_where_built": 0.871,
+ "commercial_precision": 0.48,
+ "commercial_recall": 0.35,
+ "history": [
+  {
+   "step": 500,
+   "score": 0.28200000000000003,
+   "residential_f1": 0.193,
+   "commercial_f1": 0.371
+  },
+  {
+   "step": 1000,
+   "score": 0.39549999999999996,
+   "residential_f1": 0.347,
+   "commercial_f1": 0.444
+  },
+  {
+   "step": 1500,
+   "score": 0.417,
+   "residential_f1": 0.351,
+   "commercial_f1": 0.483
+  },
+  {
+   "step": 2000,
+   "score": 0.433,
+   "residential_f1": 0.363,
+   "commercial_f1": 0.503
+  },
+  {
+   "step": 2500,
+   "score": 0.448,
+   "residential_f1": 0.386,
+   "commercial_f1": 0.51
+  },
+  {
+   "step": 3000,
+   "score": 0.4515,
+   "residential_f1": 0.387,
+   "commercial_f1": 0.516
+  },
+  {
+   "step": 3500,
+   "score": 0.46,
+   "residential_f1": 0.398,
+   "commercial_f1": 0.522
+  },
+  {
+   "step": 4000,
+   "score": 0.4615,
+   "residential_f1": 0.404,
+   "commercial_f1": 0.519
+  },
+  {
+   "step": 4500,
+   "score": 0.4645,
+   "residential_f1": 0.404,
+   "commercial_f1": 0.525
+  },
+  {
+   "step": 5000,
+   "score": 0.46499999999999997,
+   "residential_f1": 0.407,
+   "commercial_f1": 0.523
+  },
+  {
+   "step": 5500,
+   "score": 0.4685,
+   "residential_f1": 0.414,
+   "commercial_f1": 0.523
+  },
+  {
+   "step": 6000,
+   "score": 0.47050000000000003,
+   "residential_f1": 0.417,
+   "commercial_f1": 0.524
+  },
+  {
+   "step": 6500,
+   "score": 0.472,
+   "residential_f1": 0.419,
+   "commercial_f1": 0.525
+  },
+  {
+   "step": 7000,
+   "score": 0.471,
+   "residential_f1": 0.417,
+   "commercial_f1": 0.525
+  },
+  {
+   "step": 7500,
+   "score": 0.472,
+   "residential_f1": 0.419,
+   "commercial_f1": 0.525
+  },
+  {
+   "step": 8000,
+   "score": 0.47250000000000003,
+   "residential_f1": 0.419,
+   "commercial_f1": 0.526
+  },
+  {
+   "step": 8500,
+   "score": 0.473,
+   "residential_f1": 0.421,
+   "commercial_f1": 0.525
+  },
+  {
+   "step": 9000,
+   "score": 0.474,
+   "residential_f1": 0.421,
+   "commercial_f1": 0.527
+  },
+  {
+   "step": 9500,
+   "score": 0.475,
+   "residential_f1": 0.423,
+   "commercial_f1": 0.527
+  },
+  {
+   "step": 10000,
+   "score": 0.47450000000000003,
+   "residential_f1": 0.422,
+   "commercial_f1": 0.527
+  }
+ ],
+ "mean": [
+  0.15033170580863953,
+  0.17181970179080963,
+  0.18539099395275116,
+  0.3083234131336212,
+  0.24248839914798737,
+  0.18576480448246002
+ ],
+ "std": [
+  0.21411070227622986,
+  0.20389729738235474,
+  0.213413804769516,
+  0.18719179928302765,
+  0.1434261053800583,
+  0.1334311068058014
+ ],
+ "trained_on": "Kaggle (non-commercial use only)",
+ "data": "GHSL BUILT-C 2018 (European Union, CC BY 4.0), Sentinel-2 (Copernicus)",
+ "starting_weights": "TerraMind 1.0 (Apache 2.0)"
+}
