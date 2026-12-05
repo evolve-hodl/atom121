@@ -1,6 +1,7 @@
 """Training data for new construction: Sentinel-2 and radar images of 2018 and 2023, with Google's yearly building maps as the target.
 
-  new_buildings_data.py [windows] [minutes]     stops after that many windows or minutes, finished ones are kept
+  new_buildings_data.py [windows] [minutes] [test windows]
+      stops when there are that many training windows and test windows, or after that many minutes. Finished ones are kept.
 
 Open Buildings 2.5D Temporal (Google, used under CC BY 4.0) gives a building probability per year for Africa, South and Southeast Asia and
 Latin America. It is a model result itself, so only clear cases count: new = no building in 2018 and a building in 2023. Unclear pixels are ignored.
@@ -37,7 +38,8 @@ D = ROOT / "data/training/new_buildings"
 BUCKET = "https://storage.googleapis.com/open-buildings-temporal-data/"
 LIST = "https://storage.googleapis.com/storage/v1/b/open-buildings-temporal-data/o"
 YEARS = (2018, 2023)
-TEST_COUNTRIES = {"Kenya", "Peru", "Thailand", "Nigeria", "Colombia"}
+# Many cities in these countries are cloudy or lack the building map, so there are ten of them, and the test has its own quota
+TEST_COUNTRIES = {"Kenya", "Peru", "Thailand", "Nigeria", "Colombia", "Tanzania", "Ecuador", "Bolivia", "Cambodia", "Uganda"}
 TILE, SIZE = 1250, 512  # pixels of 10 m: one map tile, one window
 RADIUS = SIZE * 10 / 2000
 NEW, NONE = 0.35, 0.12  # building probability averaged over 10 m: from here on "building", below "no building"
@@ -179,25 +181,26 @@ def window(lat: float, lon: float, country: str, seed: int) -> str:
 if __name__ == "__main__":
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 900
     minutes = float(sys.argv[2]) if len(sys.argv) > 2 else 1e9
+    test_count = int(sys.argv[3]) if len(sys.argv) > 3 else 80
     for part in ("train", "test"):
         (D / part).mkdir(parents=True, exist_ok=True)
     t0, z = time.time(), np.random.default_rng(5)
     todo = cities(z)
-    # test countries are spread over the first rounds, so that they are there even if time runs out
+    # three places per city: the city itself, then about 12 km to the side, where cities grow
+    todo = [(la + north, lo + east, c) for north, east in ((0, 0), (0.11, 0.02), (-0.03, -0.12)) for la, lo, c in todo]
     test, train = [c for c in todo if c[2] in TEST_COUNTRIES], [c for c in todo if c[2] not in TEST_COUNTRIES]
-    first_round = len(todo)
-    todo = []
-    while train or test:
-        todo += test[:6] + train[:30]
-        test, train = test[6:], train[30:]
-    # second and third round: the same cities, about 12 km to the side, where they grow
-    for north, east in ((0.11, 0.02), (-0.03, -0.12)):
-        todo += [(la + north, lo + east, c) for la, lo, c in todo[:first_round]]
-    print(len(todo), "places in and around cities,", sum(map(len, manifests().values())), "building maps", flush=True)
-    stats, done = {}, 0
+    have = {p: len(list((D / p).glob("*.npz"))) for p in ("train", "test")}
+    want = {"train": count, "test": test_count}
+    print(len(train), "training places,", len(test), "test places,", sum(map(len, manifests().values())), "building maps, already there:", have, flush=True)
+    stats, no = {}, 0
     with ThreadPoolExecutor(int(os.environ.get("ATOM_THREADS", 24))) as pool:
-        for start in range(0, len(todo), 36):
-            running = [pool.submit(lambda c=c, q=start + k: retry(lambda: window(*c, q), 3)) for k, c in enumerate(todo[start:start + 36])]
+        while (train and have["train"] < want["train"]) or (test and have["test"] < want["test"]):
+            # each round takes from both lists, so that the test fills up alongside, and skips a list whose quota is reached
+            batch = [(c, "test") for c in test[:12]] if have["test"] < want["test"] else []
+            batch += [(c, "train") for c in train[:36 - len(batch)]] if have["train"] < want["train"] else []
+            test, train = test[12:] if have["test"] < want["test"] else test, train[36:] if have["train"] < want["train"] else train
+            running = {pool.submit(lambda c=c, q=no + k: retry(lambda: window(*c, q), 3)): part for k, (c, part) in enumerate(batch)}
+            no += len(batch)
             for f in as_completed(running):
                 if f.cancelled():
                     continue
@@ -210,11 +213,11 @@ if __name__ == "__main__":
                     r = type(e).__name__
                     print("  ", repr(e)[:110], flush=True)
                 stats[r] = stats.get(r, 0) + 1
-                done += r.startswith("new") or r == "there"
-            print(f"{done} windows after {(time.time() - t0) / 60:.0f} min", stats, flush=True)
-            if done >= count or time.time() - t0 > minutes * 60:
+                have[running[f]] += r.startswith("new")
+            print(f"{have} after {(time.time() - t0) / 60:.0f} min", stats, flush=True)
+            if time.time() - t0 > minutes * 60:
                 break
     n = {p: len(list((D / p).glob("*.npz"))) for p in ("train", "test")}
     print("done", n, flush=True)
-    if not n["train"] or not n["test"]:
-        sys.exit("Too few windows. Run this script again, finished ones are kept.")
+    if n["test"] < min(40, test_count) or not n["train"]:
+        sys.exit("Too few windows, above all for the test. Run this script again, finished ones are kept.")
