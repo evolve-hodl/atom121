@@ -40,6 +40,8 @@ def accuracy() -> dict:
     a = {p.stem: json.loads(p.read_text()) for p in FOLDER.glob("*.json")}
     if second_version("sentinel2") and "land_cover_sentinel2_v2" in a:
         a.setdefault("land_cover", {})["sentinel2"] = a["land_cover_sentinel2_v2"]
+    if "built_use_sentinel2" in a:
+        a["built_use"] = a["built_use_sentinel2"]
     return a
 
 
@@ -123,6 +125,20 @@ def probability(image: dict) -> np.ndarray:
             p = (n(x).softmax(1) + n(x.flip(3)).softmax(1).flip(3)) / 2
             image["_p"] = p[0, :, :h, :w].cpu().numpy()
     return image["_p"]
+
+
+BUILT_USE = ["No buildings", "Residential", "Commercial and industrial"]
+
+
+def built_use_available() -> bool:
+    return (FOLDER / "built_use_sentinel2.ts").exists() and (FOLDER / "built_use_sentinel2.json").exists()
+
+
+def built_use(image: dict) -> np.ndarray:
+    """Probabilities (3, height, width) for no buildings, residential, commercial and industrial. Sentinel-2 only."""
+    if "_u" not in image:
+        image["_u"] = _in_tiles("built_use_sentinel2", stacked(image))
+    return image["_u"]
 
 
 def classes(image: dict, ground: str = "normal") -> dict:

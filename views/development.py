@@ -45,6 +45,15 @@ def time_series_panels(b: dict) -> None:
             st.subheader("Buildings: residential and commercial", anchor=False)
             ui.lines({"Residential": (g["residential_km2"], ui.BLUE), "Commercial and industrial": (g["commercial_km2"], ui.ORANGE)}, " km²", 260, True, decimals=2)
             st.caption("EU data (GHSL), building footprints without roads. The EU extrapolated the 2020 value. More recent years are not available split by residential and commercial.")
+        u = b.get("use")
+        if u is not None and not u.empty:
+            g2 = model.accuracy().get("built_use", {})
+            st.subheader("Residential and commercial zones, own model", anchor=False)
+            ui.lines({"Residential": (u["residential_km2"], ui.BLUE), "Commercial and industrial": (u["commercial_km2"], ui.ORANGE)}, " km²", 260, True, decimals=1)
+            st.caption("Own model on Sentinel-2, 10 m, one image per year, also after 2020. It measures zones including yards, parking and roads, so the values are larger than the EU building footprints. "
+                       f"In two regions it never saw, it found {g2.get('commercial_recall', 0) * 100:.0f}% of the commercial areas and {g2.get('commercial_precision', 0) * 100:.0f}% of what it reported was correct. "
+                       "Across the 20 test locations its commercial area follows the EU value for 2020 (correlation 0.80), but the share of commercial land is often too high, and mines can be taken for housing. Use the trend, not the absolute value. Trained on Kaggle, non-commercial use only.")
+        if g is not None:
             st.subheader("Population in the area", anchor=False)
             ui.lines({"Population": (g["population"], ui.TEAL)}, "", 220, True, decimals=0)
             st.caption("EU estimate (GHSL) from censuses, distributed over buildings.")

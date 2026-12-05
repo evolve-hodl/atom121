@@ -52,6 +52,46 @@ def class_map(place: dict, year: int, read_only: bool = False) -> tuple[np.ndarr
         return d["area_map"], str(d["day"])
 
 
+def _use_path(place: dict, year: int) -> Path:
+    return _path(place, year).with_name(_path(place, year).stem + "_use.npz")
+
+
+def use_map(place: dict, year: int, read_only: bool = False) -> np.ndarray | None:
+    """Per pixel 0 no buildings, 1 residential, 2 commercial and industrial (model from training 3), 255 = hidden.
+    The same image as the land cover map of that year is used, so both can be compared pixel by pixel."""
+    path = _use_path(place, year)
+    if not path.exists():
+        if read_only or not model.built_use_available():
+            return None
+        image = satellite.load_image_for(place["lat"], place["lon"], year, place["half_width_km"], "sentinel2", min_valid=0.97)
+        if image is None:
+            return None
+        valid = ~np.isnan(model.stacked(image)).any(0)
+        np.savez_compressed(path, use_map=np.where(valid, model.built_use(image).argmax(0), EMPTY).astype(np.uint8), day=image["meta"]["date"])
+    with np.load(path) as d:
+        return d["use_map"]
+
+
+def use_areas(place: dict, read_only: bool = False) -> pd.DataFrame:
+    """Residential and commercial zone area per year in km², only pixels visible in all years."""
+    years = range(FIRST_YEAR, dt.date.today().year + 1)
+
+    def safe(j):
+        try:
+            return use_map(place, j, read_only)
+        except Exception as e:
+            print(f"[development] use {place['name']} {j}: {e!r}", flush=True)
+            return None
+    with ThreadPoolExecutor(1 if read_only else 3) as pool:
+        every = {j: k for j, k in zip(years, pool.map(safe, years)) if k is not None and (k != EMPTY).mean() >= MIN_VISIBLE}
+    if not every:
+        return pd.DataFrame()
+    stacked = np.stack(list(every.values()))
+    present = (stacked != EMPTY).all(0)
+    km2 = (2 * place["half_width_km"]) ** 2
+    return pd.DataFrame({"residential_km2": (stacked[:, present] == 1).mean(1) * km2, "commercial_km2": (stacked[:, present] == 2).mean(1) * km2}, index=list(every))
+
+
 def areas(place: dict, read_only: bool = False) -> pd.DataFrame:
     """Area per class and year in km². Only pixels visible in all years used are counted."""
     years = range(FIRST_YEAR, dt.date.today().year + 1)
@@ -112,7 +152,7 @@ def weather_years(place: dict) -> pd.DataFrame:
 def report(place: dict, read_only: bool = False) -> dict:
     """All series of a location. If one source fails, only that one is missing."""
     output = {"place": place, "missing": []}
-    for name, load in (("areas", lambda: areas(place, read_only)), ("buildings", lambda: ghsl.series(place)), ("night_lights", lambda: night_lights.series(place)), ("official", lambda: official_stats.for_place(place)),
+    for name, load in (("areas", lambda: areas(place, read_only)), ("buildings", lambda: ghsl.series(place)), ("use", lambda: use_areas(place, read_only)), ("night_lights", lambda: night_lights.series(place)), ("official", lambda: official_stats.for_place(place)),
                         ("radar", lambda: radar.radar_series(place)), ("heat", lambda: radar.heat_series(place)), ("weather", lambda: weather_years(place))):
         try:
             output[name] = load()
@@ -146,6 +186,11 @@ if __name__ == "__main__":
             if not bare:
                 break
             time.sleep(60)
+        sys.exit()
+    if "use" in sys.argv:  # residential and commercial zones with the model from training 3
+        for o in test_locations():
+            u = use_areas(o)
+            print(o["name"], u.round(2).to_dict("index") if len(u) else "none", flush=True)
         sys.exit()
     if "buildings" in sys.argv:  # only the slow EU data, can run alongside
         for o in test_locations():

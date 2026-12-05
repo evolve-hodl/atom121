@@ -48,6 +48,7 @@ Measured on locations the models had never seen:
 | Land cover, Sentinel-2 (10 m, from 2017) | 80 % of pixels correct. Built-up: 85 % precision, 92 % recall |
 | Land cover, Landsat (30 m, older years) | 76 % of pixels correct |
 | Buildings on NAIP aerial images (1 m, USA) | 89 % of pixels correct in Delaware. Buildings: 77 % precision, 89 % recall (F1 0.83). Bare soil is weak (F1 0.17) |
+| Residential vs commercial zones, Sentinel-2 | Where buildings stand, 87 % of pixels get the right use. Commercial: 48 % precision, 35 % recall (Spain, Southeast Asia). Commercial area follows the EU value for 2020 at the 20 test locations (correlation 0.80) |
 | New construction, Sentinel-2 | 53 % precision, 56 % recall in 9 test cities. The previous rule-based method reached 8 % and 7 % |
 
 ### Do the interpretation rules hold up?
