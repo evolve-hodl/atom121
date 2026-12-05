@@ -12,3 +12,4 @@ __pycache__/
 *.npz
 .env
 .streamlit/secrets.toml
+*.ts

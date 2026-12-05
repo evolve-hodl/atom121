@@ -23,7 +23,7 @@ def load(place: dict, as_of: int) -> dict:
 
 
 def stored(place: dict) -> int:
-    return len(list((cache.CACHE_FOLDER / "development").glob(cache.slug(round(place["lat"], 4), round(place["lon"], 4), place["half_width_km"]) + "_*.npz")))
+    return sum(development._path(place, y).exists() for y in range(development.FIRST_YEAR, pd.Timestamp.now().year + 1))
 
 
 def time_series_panels(b: dict) -> None:

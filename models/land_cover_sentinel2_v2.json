@@ -1,0 +1,158 @@
+{
+ "backbone": "terramind_tiny",
+ "steps": 24000,
+ "best_step": 9000,
+ "validation": "399 places, drawn by experts",
+ "correct": 0.803,
+ "f1": {
+  "Forest": 0.839,
+  "Grass and shrub": 0.664,
+  "Cropland": 0.817,
+  "Built-up": 0.881,
+  "Bare soil": 0.608,
+  "Water": 0.943
+ },
+ "built_precision": 0.847,
+ "built_recall": 0.917,
+ "history": [
+  {
+   "step": 1000,
+   "correct": 0.705,
+   "built_f1": 0.86
+  },
+  {
+   "step": 2000,
+   "correct": 0.74,
+   "built_f1": 0.895
+  },
+  {
+   "step": 3000,
+   "correct": 0.764,
+   "built_f1": 0.888
+  },
+  {
+   "step": 4000,
+   "correct": 0.764,
+   "built_f1": 0.898
+  },
+  {
+   "step": 5000,
+   "correct": 0.758,
+   "built_f1": 0.896
+  },
+  {
+   "step": 6000,
+   "correct": 0.778,
+   "built_f1": 0.899
+  },
+  {
+   "step": 7000,
+   "correct": 0.781,
+   "built_f1": 0.903
+  },
+  {
+   "step": 8000,
+   "correct": 0.771,
+   "built_f1": 0.905
+  },
+  {
+   "step": 9000,
+   "correct": 0.786,
+   "built_f1": 0.907
+  },
+  {
+   "step": 10000,
+   "correct": 0.78,
+   "built_f1": 0.903
+  },
+  {
+   "step": 11000,
+   "correct": 0.77,
+   "built_f1": 0.902
+  },
+  {
+   "step": 12000,
+   "correct": 0.773,
+   "built_f1": 0.901
+  },
+  {
+   "step": 13000,
+   "correct": 0.782,
+   "built_f1": 0.908
+  },
+  {
+   "step": 14000,
+   "correct": 0.78,
+   "built_f1": 0.906
+  },
+  {
+   "step": 15000,
+   "correct": 0.782,
+   "built_f1": 0.905
+  },
+  {
+   "step": 16000,
+   "correct": 0.777,
+   "built_f1": 0.906
+  },
+  {
+   "step": 17000,
+   "correct": 0.773,
+   "built_f1": 0.906
+  },
+  {
+   "step": 18000,
+   "correct": 0.783,
+   "built_f1": 0.907
+  },
+  {
+   "step": 19000,
+   "correct": 0.784,
+   "built_f1": 0.907
+  },
+  {
+   "step": 20000,
+   "correct": 0.779,
+   "built_f1": 0.908
+  },
+  {
+   "step": 21000,
+   "correct": 0.78,
+   "built_f1": 0.908
+  },
+  {
+   "step": 22000,
+   "correct": 0.78,
+   "built_f1": 0.909
+  },
+  {
+   "step": 23000,
+   "correct": 0.779,
+   "built_f1": 0.908
+  },
+  {
+   "step": 24000,
+   "correct": 0.779,
+   "built_f1": 0.908
+  }
+ ],
+ "mean": [
+  0.15033170580863953,
+  0.17181970179080963,
+  0.18539099395275116,
+  0.3083234131336212,
+  0.24248839914798737,
+  0.18576480448246002
+ ],
+ "std": [
+  0.21411070227622986,
+  0.20389729738235474,
+  0.213413804769516,
+  0.18719179928302765,
+  0.1434261053800583,
+  0.1334311068058014
+ ],
+ "trained_on": "Kaggle (non-commercial use only)",
+ "data": "Dynamic World Expert (CC BY 4.0)",
+ "starting_weights": "TerraMind 1.0 (Apache 2.0)"
+}

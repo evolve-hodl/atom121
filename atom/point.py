@@ -116,7 +116,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
         rgb = indices.true_color(image["bands"])
         return np.dstack([rgb, np.where(np.isnan(image["bands"]["red"]), 0, 255).astype(np.uint8)])
 
-    as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted(model.FOLDER.glob("*.pt")))  # new model, new image
+    as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted([*model.FOLDER.glob("*.pt"), *model.FOLDER.glob("*.ts")]))  # new model, new image
     ident = "_".join([as_of] + [str(place[k]) for k in ("lat", "lon", "radius_km", "ground")] + [b["meta"]["id"] for b in alt + new])
     images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()]), ident + "v")}
     if kb["model"]:

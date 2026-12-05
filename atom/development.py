@@ -33,7 +33,7 @@ def test_locations() -> list[dict]:
 def _path(place: dict, year: int) -> Path:
     folder = cache.CACHE_FOLDER / "development"
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"{cache.slug(round(place['lat'], 4), round(place['lon'], 4), place['half_width_km'], year)}{satellite.cache_suffix('sentinel2', year)}.npz"
+    return folder / f"{cache.slug(round(place['lat'], 4), round(place['lon'], 4), place['half_width_km'], year)}{satellite.cache_suffix('sentinel2', year)}{model.land_cover_tag('sentinel2')}.npz"
 
 
 def class_map(place: dict, year: int, read_only: bool = False) -> tuple[np.ndarray, str] | None:

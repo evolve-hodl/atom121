@@ -22,12 +22,25 @@ _lock = threading.Lock()  # Streamlit works with several threads, the GPU only w
 
 
 def available(sensor: str) -> bool:
-    return (FOLDER / f"land_cover_{sensor}.pt").exists()
+    return (FOLDER / f"land_cover_{sensor}.pt").exists() or second_version(sensor)
+
+
+def second_version(sensor: str) -> bool:
+    """The newer land cover model (TerraMind). Exported by training/export_for_app.py, so far for Sentinel-2 only."""
+    return (FOLDER / f"land_cover_{sensor}_v2.ts").exists()
+
+
+def land_cover_tag(sensor: str) -> str:
+    """Part of the name of stored results, so that a new model does not reuse those of the old one."""
+    return "_v2" if second_version(sensor) else ""
 
 
 def accuracy() -> dict:
     """Measured accuracy of all models."""
-    return {p.stem: json.loads(p.read_text()) for p in FOLDER.glob("*.json")}
+    a = {p.stem: json.loads(p.read_text()) for p in FOLDER.glob("*.json")}
+    if second_version("sentinel2") and "land_cover_sentinel2_v2" in a:
+        a.setdefault("land_cover", {})["sentinel2"] = a["land_cover_sentinel2_v2"]
+    return a
 
 
 def _device():
@@ -66,8 +79,40 @@ def _pad_edges(b: np.ndarray):
     return np.pad(b, ((0, 0), (0, (-h) % 32), (0, (-w) % 32)), mode="reflect")[None]
 
 
+@lru_cache
+def _exported(name: str):
+    """Network exported for the app plus the mean and standard deviation it was trained with."""
+    import torch
+    d = json.loads((FOLDER / f"{name}.json").read_text())
+    net = torch.jit.load(str(FOLDER / f"{name}.ts"), map_location="cpu").to(_device()).eval()
+    return net, *(np.array(d[k], np.float32)[:, None, None] for k in ("mean", "std"))
+
+
+def _in_tiles(name: str, bands: np.ndarray, size: int = 224, step: int = 148) -> np.ndarray:
+    """Apply an exported network to an image of any size, in overlapping tiles whose results are averaged."""
+    import torch
+    net, mean, std = _exported(name)
+    x = np.nan_to_num((np.clip(bands.astype(np.float32), -0.05, 1.2) - mean) / std, nan=0.0)
+    h, w = x.shape[1:]
+    x = np.pad(x, ((0, 0), (0, max(size - h, 0)), (0, max(size - w, 0))), mode="reflect")
+    H, W = x.shape[1:]
+    corners = [(i, j) for i in sorted({*range(0, H - size, step), H - size}) for j in sorted({*range(0, W - size, step), W - size})]
+    total, count = None, np.zeros((H, W), np.float32)
+    with _lock, torch.no_grad():
+        for k in range(0, len(corners), 16):
+            part = corners[k:k + 16]
+            o = net(torch.from_numpy(np.stack([x[:, i:i + size, j:j + size] for i, j in part])).to(_device())).softmax(1).cpu().numpy()
+            total = np.zeros((o.shape[1], H, W), np.float32) if total is None else total
+            for (i, j), v in zip(part, o):
+                total[:, i:i + size, j:j + size] += v
+                count[i:i + size, j:j + size] += 1
+    return (total / count)[:, :h, :w]
+
+
 def probability(image: dict) -> np.ndarray:
-    """Class probabilities (6, height, width), averaged over two reflections."""
+    """Class probabilities (6, height, width)."""
+    if "_p" not in image and second_version(image["meta"]["sensor"]):
+        image["_p"] = _in_tiles(f"land_cover_{image['meta']['sensor']}_v2", stacked(image))
     if "_p" not in image:
         import torch
         b = scale_reflectance(stacked(image))

@@ -52,5 +52,23 @@
    "built_precision": 0.854,
    "built_recall": 0.839
   }
+ },
+ "terramind_small": {
+  "parameters_m": 23.4,
+  "steps": 3000,
+  "validation_correct": 0.664,
+  "test": {
+   "correct": 0.652,
+   "f1": {
+    "Forest": 0.78,
+    "Grass and shrub": 0.476,
+    "Cropland": 0.532,
+    "Built-up": 0.647,
+    "Bare soil": 0.503,
+    "Water": 0.926
+   },
+   "built_precision": 0.659,
+   "built_recall": 0.636
+  }
  }
 }
