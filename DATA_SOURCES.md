@@ -9,6 +9,7 @@ The weights are not part of this repository.
 | File | Starting weights | Training data | Commercial use |
 |---|---|---|---|
 | `land_cover_sentinel2.pt`, `land_cover_landsat.pt` | ResNet-18 pretrained on ImageNet (code MIT/Apache) | Dynamic World Expert, ESA WorldCover 2021, Sentinel-2, Landsat | unclear, ImageNet itself is for research only |
+| `land_cover_sentinel2_v2.pt` (current Sentinel-2 model) | TerraMind 1.0 tiny (Apache 2.0) | Dynamic World Expert | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `new_construction_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
 | `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
@@ -21,10 +22,12 @@ The weights are not part of this repository.
 | Landsat (USGS) | public domain | yes |
 | Dynamic World Expert (Tait et al. 2021) | CC BY 4.0 | yes, with attribution |
 | ESA WorldCover 2021 | CC BY 4.0 | yes, with attribution |
-| Google Open Buildings 2.5D Temporal (planned) | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
+| Google Open Buildings 2.5D Temporal | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
 | Umbra Open Data | CC BY 4.0 | yes, with attribution |
 | NAIP aerial imagery (USDA), display only so far | public domain according to data.gov, credit requested. Confirm with USDA for imagery from 2020 onwards | yes |
 | Chesapeake Bay land cover 2013/14, 1 m (Chesapeake Conservancy, read from the Planetary Computer) | CDLA-Permissive 1.0 as published on [LILA BC](https://lila.science/datasets/chesapeakelandcover), credit requested. Confirm before commercial use | yes |
+| GHSL BUILT-C 2018, residential and non-residential (European Union) | CC BY 4.0 | yes, with attribution |
+| Sentinel-1 RTC (Copernicus, processed for the Planetary Computer) | CC BY 4.0 | yes, with attribution |
 | OSCD | CC BY-NC-SA 4.0 | **no** |
 | OpenStreetMap | ODbL | needs checking |
 | SpaceNet 7 | labels CC BY-SA 4.0, image rights (Planet) unclear | not used |

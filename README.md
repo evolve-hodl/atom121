@@ -16,7 +16,7 @@ cd atom121
 
 The script creates the Python environment on first launch and opens http://localhost:8521.
 
-**Not included in this repository:** the trained model weights (`models/*.pt`, about 75 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
+**Not included in this repository:** the trained model weights (`models/*.pt` and `models/*.ts`, about 120 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
 
 ## Pages
 
@@ -44,7 +44,7 @@ Measured on locations the models had never seen:
 
 | Model | Result |
 |---|---|
-| Land cover, Sentinel-2 (10 m, from 2017) | 80 % of pixels correct. Built-up: 92 % precision, 82 % recall |
+| Land cover, Sentinel-2 (10 m, from 2017) | 80 % of pixels correct. Built-up: 85 % precision, 92 % recall |
 | Land cover, Landsat (30 m, older years) | 76 % of pixels correct |
 | New construction, Sentinel-2 | 53 % precision, 56 % recall in 9 test cities. The previous rule-based method reached 8 % and 7 % |
 
