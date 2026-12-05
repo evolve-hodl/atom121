@@ -2,8 +2,9 @@
 
   built_use_data.py [windows per region] [minutes]     stops after that time, finished windows are kept
 
-The map (GHSL BUILT-C FUN, 10 m, CC BY 4.0) has 0 = no buildings, 1 = residential, 2 = non-residential. The EU derived it from images,
-so it is an estimate itself. Each region is a square of 1,000 km. Two regions on other continents are only used for the test.
+The map (GHSL BUILT-C MSZ, 10 m, CC BY 4.0) marks open areas, residential and non-residential buildings inside settlements. The EU derived
+it from images, so it is an estimate itself. Stored labels: 0 = no buildings, 1 = residential, 2 = non-residential, 255 = unknown.
+(The simpler FUN map does not work here: its class 1 also covers fields and forest.) Each region is a square of 1,000 km. Two regions on other continents are only used for the test.
 Windows near the app's own locations are left out, so that the app can be checked there independently.
 """
 import sys
@@ -25,7 +26,10 @@ from atom.development import test_locations  # noqa: E402
 from atom.sources import ghsl, satellite as s  # noqa: E402
 
 D = ROOT / "data/training/built_use"
-NAME = "GHS_BUILT_C_FUN_E2018_GLOBE_R2023A_54009_10"
+NAME = "GHS_BUILT_C_MSZ_E2018_GLOBE_R2023A_54009_10"
+TO = np.full(256, 255, np.uint8)
+TO[[0, 1, 2, 3, 4, 5]] = 0  # outside settlements, open areas with little to much vegetation, water, roads
+TO[11:16], TO[21:26] = 1, 2  # buildings in five height classes
 # a place inside each region, only to find the right square
 REGIONS = {"train": [("Germany", 50.1, 8.7), ("Texas", 32.8, -96.8), ("Poland", 52.2, 21.0), ("East China", 31.3, 120.6), ("Mexico", 20.6, -100.4), ("India, north", 28.5, 77.2), ("US Midwest", 41.8, -87.9), ("Brazil", -23.5, -46.8)],
            "test": [("Spain", 40.4, -3.7), ("Vietnam and Thailand", 13.7, 100.7)]}
@@ -73,13 +77,13 @@ def region_map(lat: float, lon: float) -> Path:
 def windows(tif: Path, count: int, z) -> list[tuple[float, float]]:
     """Centres of windows with buildings. Those with many commercial buildings are drawn more often."""
     with rasterio.open(tif) as d:
-        a = d.read(1, out_shape=(d.height // COARSE, d.width // COARSE), resampling=Resampling.nearest)
+        a = TO[d.read(1, out_shape=(d.height // COARSE, d.width // COARSE), resampling=Resampling.nearest)]
         geo, crs = d.transform, d.crs
     n = SIZE // COARSE
     h, w = a.shape[0] // n, a.shape[1] // n
     b = a[:h * n, :w * n].reshape(h, n, w, n).swapaxes(1, 2).reshape(h, w, n * n)
     living, work = (b == 1).mean(-1), (b == 2).mean(-1)
-    ok = np.argwhere((living + work > 0.08) & (b != 255).all(-1))
+    ok = np.argwhere((living + work > 0.04) & ((b != 255).mean(-1) > 0.95))
     if not len(ok):
         return []
     p = 0.05 + work[tuple(ok.T)]
@@ -102,7 +106,7 @@ def window(part: str, tif: Path, lat: float, lon: float) -> str:
             break
     if not image or image["meta"]["valid_share"] <= 0.9:
         return "clouds"
-    label = s._read_window_area(str(tif), s.bbox_around_point(lat, lon, RADIUS), (SIZE, SIZE), Resampling.nearest)
+    label = TO[s._read_window_area(str(tif), s.bbox_around_point(lat, lon, RADIUS), (SIZE, SIZE), Resampling.nearest)]
     bands = np.stack([image["bands"][b] for b in ("blue", "green", "red", "nir", "swir", "swir2")]).astype(np.float16)
     tmp = path.with_suffix(".part")
     with open(tmp, "wb") as f:
