@@ -169,10 +169,12 @@ if not hyps:
 for hyp in hyps:
     t = hyp["target"]
     with st.container(border=True):
-        st.markdown(f'<div class="a-header"><span>Hypothesis</span><span>Target {escape(str(t["date"]))}</span>'
+        st.markdown(f'<div class="a-header"><span>{"Reported" if hyp.get("reported") else "Hypothesis"}</span><span>Target {escape(str(t["date"]))}</span>'
                     f'<span>{"in " + str(hyp["months_left"]) + " months" if hyp["months_left"] >= 0 else str(-hyp["months_left"]) + " months ago"}</span></div>'
                     f'<div class="a-statement">{escape(hyp["text"])}</div>'
                     f'<div class="a-text">Stated: {escape(t["event"])} (<a href="{escape(t["source_url"])}">source</a>)</div>', unsafe_allow_html=True)
+        if hyp.get("reported"):
+            continue
         if rel:
             p = rel["primary"]
             st.caption(f"Measured reliability of this rule: in {p['cases']} past projects it called “on track” or “behind” correctly in {p['hits']} cases "
