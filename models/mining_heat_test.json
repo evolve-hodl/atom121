@@ -1,0 +1,197 @@
+{
+ "sites": {
+  "Riot Rockdale": {
+   "scenes": 124,
+   "all": {
+    "n": 124,
+    "mean": -0.8439439342867944,
+    "sd": 1.6719392434059406,
+    "ci90": [
+     -1.0909317624502703,
+     -0.5969561061233185
+    ]
+   },
+   "summer": {
+    "n": 52,
+    "mean": -0.7610165522648737,
+    "sd": 1.2473239559672293,
+    "ci90": [
+     -1.045556661502683,
+     -0.47647644302706443
+    ]
+   },
+   "winter": {
+    "n": 16,
+    "mean": -0.7334915399551392,
+    "sd": 1.4491950195589722,
+    "ci90": [
+     -1.3294729917487667,
+     -0.13751008816151178
+    ]
+   },
+   "curtailed": {
+    "months": [
+     "2023-08"
+    ],
+    "scenes": [
+     {
+      "date": "2023-08-03",
+      "diff_c": -1.26,
+      "time_utc": "17:02"
+     },
+     {
+      "date": "2023-08-11",
+      "diff_c": -0.97,
+      "time_utc": "17:02"
+     },
+     {
+      "date": "2023-08-19",
+      "diff_c": -2.05,
+      "time_utc": "17:02"
+     },
+     {
+      "date": "2023-08-27",
+      "diff_c": -1.76,
+      "time_utc": "17:03"
+     }
+    ],
+    "curtailed": {
+     "n": 4,
+     "mean": -1.5105600357055664,
+     "sd": 0.48697361179593607,
+     "ci90": [
+      -1.9110958314077238,
+      -1.110024240003409
+     ]
+    },
+    "other_summer": {
+     "n": 48,
+     "mean": -0.6985545953114828,
+     "sd": 1.273299501516291,
+     "ci90": [
+      -1.0008808421573052,
+      -0.39622834846566024
+     ]
+    },
+    "difference_c": -0.8120054403940836,
+    "z_vs_scene_spread": -0.637717551469327,
+    "p_permutation": 0.21353932303384832
+   }
+  },
+  "Riot Corsicana": {
+   "scenes": 193,
+   "all": {
+    "n": 193,
+    "mean": 1.0894759733210573,
+    "sd": 1.0591399084452255,
+    "ci90": [
+     0.9640635440382384,
+     1.2148884026038762
+    ]
+   },
+   "summer": {
+    "n": 71,
+    "mean": 1.9690891856878576,
+    "sd": 1.0614420099827155,
+    "ci90": [
+     1.7618685507093554,
+     2.1763098206663596
+    ]
+   },
+   "winter": {
+    "n": 44,
+    "mean": 0.2745963255451484,
+    "sd": 0.37511626463714975,
+    "ci90": [
+     0.18157008737637617,
+     0.36762256371392066
+    ]
+   },
+   "before_after": {
+    "operating_from": "2024-04",
+    "before_summer": {
+     "n": 18,
+     "mean": 1.5044659508599176,
+     "sd": 1.2186956319153248,
+     "ci90": [
+      1.0319408273944375,
+      1.9769910743253978
+     ]
+    },
+    "after_summer": {
+     "n": 38,
+     "mean": 1.8711366151508533,
+     "sd": 0.7019512239426023,
+     "ci90": [
+      1.6838179563408777,
+      2.0584552739608286
+     ]
+    },
+    "difference_c": 0.36667066429093564,
+    "p_permutation": 0.16174191290435477
+   }
+  },
+  "IREN Childress": {
+   "scenes": 131,
+   "all": {
+    "n": 131,
+    "mean": -0.33963808576569304,
+    "sd": 0.6023379202473244,
+    "ci90": [
+     -0.4262086921496345,
+     -0.25306747938175156
+    ]
+   },
+   "summer": {
+    "n": 49,
+    "mean": -0.3330944606236049,
+    "sd": 0.7051058299427074,
+    "ci90": [
+     -0.49879433066014117,
+     -0.16739459058706868
+    ]
+   },
+   "winter": {
+    "n": 27,
+    "mean": -0.23539328575134277,
+    "sd": 0.4856426617990923,
+    "ci90": [
+     -0.3891382327179631,
+     -0.08164833878472244
+    ]
+   }
+  },
+  "MARA Garden City": {
+   "scenes": 239,
+   "all": {
+    "n": 239,
+    "mean": -0.39735625777783257,
+    "sd": 0.7906688888910498,
+    "ci90": [
+     -0.48148833318157297,
+     -0.31322418237409216
+    ]
+   },
+   "summer": {
+    "n": 89,
+    "mean": -0.6759785641445203,
+    "sd": 0.7740056878517219,
+    "ci90": [
+     -0.8109416660092912,
+     -0.5410154622797494
+    ]
+   },
+   "winter": {
+    "n": 55,
+    "mean": -0.22149568904529918,
+    "sd": 0.5923489195015144,
+    "ci90": [
+     -0.3528856423044374,
+     -0.0901057357861609
+    ]
+   }
+  }
+ },
+ "method": "Landsat 8/9 surface temperature (thermal band 100 m, delivered at 30 m), overpass around 10:30 local time. Per clear scene: mean of the site box minus the median of a ring 1 to 3 km outside the box. Curtailment months are compared with the other summer months (June to September) of the same site, 2021 to 2026.",
+ "answer": "Rockdale in August 2023 (heavy curtailment): 4 clear scenes, site-minus-ring -1.5 \u00b0C against -0.7 \u00b0C in the other summer scenes (48), difference -0.8 \u00b0C, not distinguishable from the usual spread (permutation p = 0.21). Corsicana before and after the farm started (summer scenes): +1.5 \u00b0C before, +1.9 \u00b0C after (difference +0.4 \u00b0C, p = 0.16). Summer average, site minus surroundings: Riot Rockdale -0.8 \u00b0C, Riot Corsicana +2.0 \u00b0C, IREN Childress -0.3 \u00b0C, MARA Garden City -0.7 \u00b0C. Farms of several hundred MW are not warmer than their surroundings at this hour, some are cooler. Landsat passes around 10:30 local time, while ERCOT curtailment mostly happens in the afternoon and evening peak, and the 100 m thermal pixels mix hall roofs, gravel and grass. Sun-heated roofs dominate the signal. Answer: no. At these four farms Landsat shows neither the waste heat of running machines nor switching on and off in a way that stands out from the usual spread between scenes."
+}

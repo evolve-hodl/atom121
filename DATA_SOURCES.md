@@ -55,6 +55,24 @@ Considered but not used:
 - **WorldPop:** covers the same need as GHSL.
 - **GISCO region boundaries:** commercial use is restricted, so region codes are entered by hand in `config/test_locations.yaml`.
 
+## Miner sites (`config/mining_sites.yaml`, page "Miner sites")
+
+No model is trained for this part. The existing land cover model is applied to Sentinel-2.
+
+| Data | Used for | Licence |
+|---|---|---|
+| Sentinel-1 RTC (Copernicus, processed for the Planetary Computer) | monthly strong-backscatter area per site | CC BY 4.0 |
+| Sentinel-2 L2A (Copernicus) | monthly built-up or bare area, thumbnails | free, attribution |
+| Landsat 8/9 Collection 2 surface temperature (USGS) | site minus surroundings, per scene | public domain |
+| Company press releases, SEC filings, earnings calls | stated targets, reported completions and delays, curtailment months. Each entry links its source | quoted as facts with a link, no text copied |
+| Texas TDLR project filings (state register) | street addresses of three Texas sites | public record |
+| US Census Bureau geocoder | address to coordinate | public domain |
+| OpenStreetMap / Nominatim | two site locations | ODbL, credit OpenStreetMap contributors |
+| Google Maps place pins (looked up by hand, not downloaded) | coordinates of nine sites, each checked on Sentinel-2 where marked `verified: true` | only the coordinate is used |
+| Public data centre lists (Epoch AI data centre list, Baxtel, a data centre tracker) | addresses and campus coordinates of several sites | only the address or coordinate is used, the source is named in `location_source` |
+
+The street addresses and coordinates are of company campuses, not of people.
+
 ## Display only
 
 Esri imagery and the OpenStreetMap place search are included for private use. A commercial product would have to replace or license them.

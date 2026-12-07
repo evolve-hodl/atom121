@@ -1,0 +1,411 @@
+# Campuses of listed Bitcoin miners, with a focus on sites built or converted for AI/HPC data centres 2023-2026.
+#
+# Fields
+#   lat, lon      centre of the measured box. radius_km = half the side of the square box (default 1.0)
+#   use           bitcoin | ai_hpc | mixed (what the site is used for or being converted to, as stated by the company)
+#   capacity_mw   power capacity as stated by the company (gross unless noted). Not measured
+#   verified      true = the coordinate was checked on recent Sentinel-2 imagery (halls, substation or construction
+#                 visible inside the box). false = only an address or map pin, nothing clearly identifiable in the box
+#   location_source  where the coordinate came from
+#   milestones    kind: announced_target (a date the company said something would happen, `announced` = when it said so)
+#                       reported_done (the company reported it happened) | reported_delay (the company moved the date)
+#                 date may be YYYY-MM-DD, YYYY-MM, YYYY-Qn or YYYY-Hn
+#   curtailment   months with reported curtailment (used only by the heat test)
+#
+# `announced` dates of targets are the date of the cited release where it was found, otherwise the month it was first
+# reported (approximate). The backtest only uses imagery from before the outcome was announced.
+#
+# Facts come from company press releases, filings and earnings materials (links below). Coordinates are campus
+# locations, not personal data. Checked December 2026.
+
+sites:
+- name: Riot Rockdale
+  operator: Riot Platforms
+  ticker: RIOT
+  lat: 30.5734
+  lon: -97.0771
+  radius_km: 1.0
+  use: mixed
+  capacity_mw: 700
+  verified: true
+  location_source: Google Maps place "Riot Platforms, Inc.", halls visible on Sentinel-2 2026-07-09 (former Alcoa smelter site)
+  milestones:
+  - {date: 2026-05, announced: 2026-01-16, event: "AMD lease: first 5 MW in January 2026, full 25 MW of critical IT by May 2026", kind: announced_target,
+     source_url: "https://www.sec.gov/Archives/edgar/data/1167419/000110465926004551/riot-20260116xex99d1.htm"}
+  - {date: 2026-06-30, announced: 2026-08-10, event: "Final 20 MW delivered to AMD, full 25 MW commissioned on time", kind: reported_done,
+     source_url: "https://www.riotplatforms.com/riot-platforms-reports-second-quarter-2026-financial-results-and-strategic-highlights/"}
+  - {date: 2026-11, announced: 2026-08-10, event: "Second AMD block: first 10 MW expected November 2026, remaining 15 MW May 2027", kind: announced_target,
+     source_url: "https://www.riotplatforms.com/riot-platforms-reports-second-quarter-2026-financial-results-and-strategic-highlights/"}
+  - {date: 2027-12, announced: 2026-11-04, event: "AI lab lease: initial 96 MW of IT expected December 2027", kind: announced_target,
+     source_url: "https://www.riotplatforms.com/riot-platforms-reports-third-quarter-2026-financial-results-and-strategic-highlights/"}
+  curtailment:
+  - {month: 2023-08, note: "Record USD 31.7m power and demand response credits, power use cut by more than 95 % during peak demand",
+     source_url: "https://www.globenewswire.com/news-release/2023/09/06/2738473/0/en/Riot-Announces-August-2023-Production-and-Operations-Updates.html"}
+  - {month: 2023-07, note: "About USD 7.8m power credits (partial curtailment)",
+     source_url: "https://www.globenewswire.com/news-release/2023/08/03/2718127/0/en/Riot-Announces-July-2023-Production-and-Operations-Updates.html"}
+
+- name: Riot Corsicana
+  operator: Riot Platforms
+  ticker: RIOT
+  lat: 31.9645
+  lon: -96.5112
+  radius_km: 1.0
+  use: mixed
+  capacity_mw: 1000
+  verified: true
+  location_source: US Census geocoder for 6980 FM 709 S (Texas TDLR filing), halls visible on Sentinel-2 2026-11-16
+  milestones:
+  - {date: 2024-04-18, announced: 2024-04-18, event: "Substation energized, powers the initial 400 MW phase", kind: reported_done,
+     source_url: "https://markets.financialcontent.com/clarkebroadcasting.mymotherlode/article/gnwcq-2024-4-18-riot-energizes-new-corsicana-facility-in-navarro-county-texas"}
+  - {date: 2026-05-13, announced: 2026-05-13, event: "Registered build-out of a 335,428 sq ft two-storey data centre (state accessibility filing)", kind: reported_done,
+     source_url: "https://www.tdlr.texas.gov/TABS/Search/Project/TABS2026020144"}
+
+- name: IREN Childress
+  operator: IREN
+  ticker: IREN
+  lat: 34.3891
+  lon: -100.0454
+  radius_km: 1.5
+  use: mixed
+  capacity_mw: 750
+  verified: true
+  location_source: Baxtel campus coordinates, rows of mining halls visible on Sentinel-2 2026-11-12
+  milestones:
+  - {date: 2024-12, announced: 2024-11-26, event: "31 EH/s installed by end of December 2024 after Childress Phase 3", kind: announced_target,
+     source_url: "https://www.barchart.com/story/news/29857003/iren-limited-energizes-childress-phase-3-substation-boosting-mining-capacity-to-28-ehs-with-a-target-of-31-ehs-this-month"}
+  - {date: 2024-12-23, announced: 2024-12-23, event: "31 EH/s year-end target achieved", kind: reported_done,
+     source_url: "https://www.globenewswire.com/news-release/2024/12/23/3001087/0/en/iren-achieves-31-eh-s-year-end-target.html"}
+  - {date: 2025-Q4, announced: 2025-07-01, event: "Horizon 1, 50 MW liquid-cooled AI data centre, set for delivery Q4 2025", kind: announced_target,
+     source_url: "https://www.theblock.co/news/business/2025-07-01-iren-hashrate-miner-360513"}
+  - {date: 2026-08, announced: 2026-08-17, event: "Horizon 1 delivered to and accepted by Microsoft", kind: reported_done,
+     source_url: "https://theblock.co/news/business/2026-08-17-iren-delivers-first-four-ai-cloud-deployments-microsoft-under-9-7-billion-deal-412016"}
+
+- name: IREN Sweetwater 1
+  operator: IREN
+  ticker: IREN
+  lat: 32.6310
+  lon: -100.5520
+  radius_km: 1.2
+  use: ai_hpc
+  capacity_mw: 1400
+  verified: true
+  location_source: county pin from a public data centre tracker, large construction site visible on Sentinel-2 2026-08-24
+  milestones:
+  - {date: 2026-04, announced: 2025-08-06, event: "Sweetwater 1 (1.4 GW) energization scheduled for April 2026", kind: announced_target,
+     source_url: "https://www.nasdaq.com/press-release/iren-july-2025-monthly-update-2025-08-06"}
+  - {date: 2026-05-01, announced: 2026-05-01, event: "Sweetwater 1 substation energized (company: on schedule)", kind: reported_done,
+     source_url: "https://www.globenewswire.com/news-release/2026/05/01/3286213/0/en/index.html"}
+
+- name: IREN Prince George
+  operator: IREN
+  ticker: IREN
+  lat: 53.9110
+  lon: -122.7064
+  radius_km: 0.6
+  use: mixed
+  capacity_mw: 50
+  verified: false
+  location_source: Google Maps place "IREN - Prince George"
+  milestones: []
+
+- name: TeraWulf Lake Mariner
+  operator: TeraWulf
+  ticker: WULF
+  lat: 43.3540
+  lon: -78.6020
+  radius_km: 1.0
+  use: mixed
+  capacity_mw: 750
+  verified: true
+  location_source: US Census geocoder for 7725 Lake Rd, Barker NY, moved 0.6 km north onto the halls next to the Somerset power plant (Sentinel-2 2026-07-13)
+  milestones:
+  - {date: 2025-Q3, announced: 2024-10-02, event: "Over 70 MW for Core42, released in phases between Q1 and Q3 2025", kind: announced_target,
+     source_url: "https://investors.terawulf.com/news-events/press-releases/detail/99/"}
+  - {date: 2026-H2, announced: 2026-02-26, event: "CB-3 for Fluidstack, delivery targeted second half 2026", kind: announced_target,
+     source_url: "https://www.barchart.com/story/news/453189/terawulf-reports-fourth-quarter-and-full-year-2025-results"}
+  - {date: 2026-07, announced: 2026-08-12, event: "CB-3 completed and delivered in July, 102 MW of revenue-generating critical IT", kind: reported_done,
+     source_url: "https://www.fool.com/earnings/call-transcripts/2026/08/12/terawulf-wulf-q2-2026-earnings-call-transcript/"}
+  - {date: 2026-09, announced: 2026-08-12, event: "Initial data hall at CB-4 scheduled for energization in late September", kind: announced_target,
+     source_url: "https://www.fool.com/earnings/call-transcripts/2026/08/12/terawulf-wulf-q2-2026-earnings-call-transcript/"}
+
+- name: TeraWulf Abernathy
+  operator: TeraWulf (joint venture with Fluidstack)
+  ticker: WULF
+  lat: 33.8762
+  lon: -101.8518
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 168
+  verified: true
+  location_source: US Census geocoder for 1414 FM 54 (address from a public data centre list), halls under construction visible on Sentinel-2 2026-11-30
+  milestones:
+  - {date: 2026-H2, announced: 2025-10-28, event: "168 MW critical IT joint venture, delivery second half 2026", kind: announced_target,
+     source_url: "https://www.barchart.com/story/news/35725892/terawulf-expands-strategic-partnership-with-fluidstack-through-new-168-mw-ai-compute-joint-venture"}
+
+- name: Galaxy Helios
+  operator: Galaxy Digital
+  ticker: GLXY
+  lat: 33.7806
+  lon: -100.8671
+  radius_km: 1.2
+  use: ai_hpc
+  capacity_mw: 800
+  verified: true
+  location_source: US Census geocoder for 984 County Road 112, Afton TX (address from a public data centre list), halls visible on Sentinel-2 2026-06-17
+  milestones:
+  - {date: 2026-H1, announced: 2025-05-13, event: "Phase I for CoreWeave (133 MW critical IT), rent from first half 2026", kind: announced_target,
+     source_url: "https://www.galaxy.com/newsroom/q126-unwrapped"}
+  - {date: 2026-07-06, announced: 2026-07-06, event: "Phase I complete, 133 MW critical IT delivered on schedule", kind: reported_done,
+     source_url: "https://www.galaxy.com/newsroom/galaxy-completes-phase-i-of-its-helios-data-center-campus"}
+  - {date: 2027-H1, announced: 2026-07-06, event: "Phase II (260 MW critical IT) data hall deliveries to start", kind: announced_target,
+     source_url: "https://www.galaxy.com/newsroom/galaxy-completes-phase-i-of-its-helios-data-center-campus"}
+
+- name: Applied Digital Polaris Forge 1 (Ellendale)
+  operator: Applied Digital
+  ticker: APLD
+  lat: 46.0200
+  lon: -98.5730
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 400
+  verified: true
+  location_source: US Census geocoder for 9685 87th Ave SE plus OpenStreetMap landuse "Applied Digital / Ellendale Data Center", moved onto the halls (Sentinel-2 2026-10-01)
+  milestones:
+  - {date: 2025-Q4, announced: 2025-06-02, event: "Building 1 for CoreWeave, first phase ready for service in Q4 2025 (the completion release calls the date on time)", kind: announced_target,
+     source_url: "https://www.globenewswire.com/news-release/2025/10/27/3174518/0/en/index.html"}
+  - {date: 2025-10-27, announced: 2025-10-27, event: "Building 1 phase 1 ready for service", kind: reported_done,
+     source_url: "https://www.globenewswire.com/news-release/2025/10/27/3174518/0/en/index.html"}
+  - {date: 2026-H1, announced: 2025-11-25, event: "Building 2, first 75 MW phase, mid-2026", kind: announced_target,
+     source_url: "https://www.nasdaq.com/press-release/applied-digital-completes-phase-ii-ready-service-polaris-forge-1-fully-energizing"}
+  - {date: 2026-07, announced: 2026-07-15, event: "Building 2 phase 1 (75 MW) ready for service on schedule", kind: reported_done,
+     source_url: "https://convergedigest.com/applied-digital-brings-75-mw-phase-online/"}
+  - {date: 2026-10-02, announced: 2026-10-05, event: "Building 2 phase 2 ready for service, 250 MW critical IT operating", kind: reported_done,
+     source_url: "https://www.barchart.com/story/news/3082511/applied-digital-delivers-second-building-at-polaris-forge-1"}
+
+- name: Applied Digital Polaris Forge 2 (Harwood)
+  operator: Applied Digital
+  ticker: APLD
+  lat: 46.9658
+  lon: -96.8559
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 280
+  verified: true
+  location_source: Baxtel campus coordinates, halls visible on Sentinel-2 2026-05-26
+  milestones:
+  - {date: 2026-10, announced: 2025-10-14, event: "First building for a 200 MW hyperscaler lease, delivery from October 2026", kind: announced_target,
+     source_url: "https://www.benzinga.com/trading-ideas/movers/25/10/48354016/applied-digitals-polaris-forge-2-campus-secures-15-year-5-billion-contract"}
+  - {date: 2026-12-02, announced: 2026-12-02, event: "First 25 MW data hall ready for service (company: on schedule)", kind: reported_done,
+     source_url: "https://www.valleynewslive.com/2026/12/02/applied-digital-says-first-25-mw-harwood-data-center-is-ready-service/"}
+
+- name: Applied Digital Jamestown
+  operator: Applied Digital
+  ticker: APLD
+  lat: 47.0271
+  lon: -98.6797
+  radius_km: 0.6
+  use: bitcoin
+  capacity_mw: 106
+  verified: true
+  location_source: Google Maps place "Applied Digital JMS Datacenter", small hall complex visible on Sentinel-2 2026-10-21
+  milestones: []
+
+- name: Hut 8 River Bend
+  operator: Hut 8
+  ticker: HUT
+  lat: 30.7143
+  lon: -91.3150
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 330
+  verified: true
+  location_source: plus code PM7P+P3 St. Francisville (public data centre list), decoded by hand; earthworks visible on Sentinel-2 2026-05-14
+  milestones:
+  - {date: 2027-Q2, announced: 2025-12-17, event: "First data hall (245 MW IT phase for Fluidstack/Anthropic) expected Q2 2027", kind: announced_target,
+     source_url: "https://www.opportunitylouisiana.gov/news/hut-8-selects-southeast-louisiana-as-site-of-10-billion-artificial-intelligence-data-center"}
+
+- name: Core Scientific Denton
+  operator: Core Scientific
+  ticker: CORZ
+  lat: 33.2230
+  lon: -97.1880
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 300
+  verified: true
+  location_source: address 8171 Jim Christal Rd (public data centre list), OpenStreetMap road; large halls visible on Sentinel-2 2026-08-16. Industrial park, the box also holds other buildings
+  milestones:
+  - {date: 2025-12-16, announced: 2025-12-16, event: "CoreWeave pushed back completion of the 260 MW cluster by several months (weather, design changes)", kind: reported_delay,
+     source_url: "https://theenergymag.com/news/2025-12-16/coreweave-core-ai-delay"}
+  - {date: 2027-Q1, announced: 2026-03-02, event: "Full 590 MW CoreWeave contract (all sites) by early 2027", kind: announced_target,
+     source_url: "https://www.aol.com/finance/core-scientific-corz-q4-2025-231526939.html"}
+
+- name: Core Scientific Muskogee
+  operator: Core Scientific
+  ticker: CORZ
+  lat: 35.6962
+  lon: -95.3857
+  radius_km: 0.8
+  use: ai_hpc
+  capacity_mw: 100
+  verified: true
+  location_source: Google Maps place "Core Scientific Data Center", a large building under construction visible on Sentinel-2 2026-10-07
+  milestones:
+  - {date: 2026, announced: 2024-11-18, event: "100 MW HPC data centre (about 70 MW critical IT) at Port Muskogee, operations in 2026", kind: announced_target,
+     source_url: "https://www.okcommerce.gov/core-scientific-and-port-muskogee-break-ground-on-100-mw-hpc-data-center/"}
+
+- name: Core Scientific Marble
+  operator: Core Scientific
+  ticker: CORZ
+  lat: 35.1850
+  lon: -83.9141
+  radius_km: 0.7
+  use: ai_hpc
+  capacity_mw: 104
+  verified: true
+  location_source: US Census geocoder for 155 Palmer Ln, Marble NC (public data centre list), buildings visible on Sentinel-2 2026-10-27
+  milestones: []
+
+- name: Cipher Odessa
+  operator: Cipher Digital (formerly Cipher Mining)
+  ticker: CIFR
+  lat: 31.8442
+  lon: -102.3184
+  radius_km: 0.8
+  use: bitcoin
+  capacity_mw: 207
+  verified: false
+  location_source: Google Maps place "Odessa Mining" (website ciphermining.com), 2901 Navasota Dr. Industrial area next to a power plant, mining halls not clearly identifiable at 10 m
+  milestones: []
+
+- name: Cipher Black Pearl
+  operator: Cipher Digital (formerly Cipher Mining)
+  ticker: CIFR
+  lat: 31.6945
+  lon: -103.0829
+  radius_km: 1.0
+  use: mixed
+  capacity_mw: 300
+  verified: false
+  location_source: Google Maps for 11786 County Road 209, Wink TX (Texas TDLR filing). Google marks the pin as imprecise and no campus is visible in the box on Sentinel-2 2026-07-03, so the measurements for this site are not usable yet
+  milestones:
+  - {date: 2025-Q2, announced: 2025-02-25, event: "Black Pearl Phase I (150 MW) on track to energize in Q2 2025", kind: announced_target,
+     source_url: "https://ciphermining.gcs-web.com/news-releases/news-release-details/cipher-mining-provides-fourth-quarter-and-full-year-2024"}
+  - {date: 2025-06-23, announced: 2025-06-23, event: "300 MW site energized, hashing started at Phase I", kind: reported_done,
+     source_url: "https://www.nasdaq.com/press-release/cipher-mining-commences-bitcoin-mining-black-pearl-data-center-2025-06-23"}
+
+- name: Cipher Barber Lake
+  operator: Cipher Digital (formerly Cipher Mining)
+  ticker: CIFR
+  lat: 32.3968
+  lon: -100.9120
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 300
+  verified: true
+  location_source: Google Maps for 951 County Road 204, Colorado City TX (Texas TDLR filing), graded pads and halls visible on Sentinel-2 2026-08-24
+  milestones:
+  - {date: 2026-09-30, announced: 2025-09-25, event: "Initial 168 MW for Fluidstack by September 2026, further 39 MW by January 2027", kind: announced_target,
+     source_url: "https://www.globenewswire.com/news-release/2025/09/25/3156107/0/de/Cipher-Mining-Signs-168-MW-10-Year-AI-Hosting-Agreement-with-Fluidstack.html"}
+  - {date: 2026-09-25, announced: 2026-09-25, event: "Lease amendment: data halls now delivered from Q4 2026 to Q1 2027 (design changes)", kind: reported_delay,
+     source_url: "https://datacenterdynamics.com/en/news/cipher-extends-barber-lake-data-center-lease-commitments-to-20-years"}
+  - {date: 2027-Q1, announced: 2026-09-25, event: "Last data hall expected Q1 2027", kind: announced_target,
+     source_url: "https://datacenterdynamics.com/en/news/cipher-extends-barber-lake-data-center-lease-commitments-to-20-years"}
+
+- name: Cipher Stingray
+  operator: Cipher Digital (formerly Cipher Mining)
+  ticker: CIFR
+  lat: 32.3639
+  lon: -102.9800
+  radius_km: 0.8
+  use: ai_hpc
+  capacity_mw: null
+  verified: true
+  location_source: Google Maps place "Cipher Stingray LLC", graded pads and new buildings visible on Sentinel-2 2026-07-03
+  milestones: []
+
+- name: MARA Garden City
+  operator: MARA Holdings
+  ticker: MARA
+  lat: 31.7469
+  lon: -101.4630
+  radius_km: 0.8
+  use: bitcoin
+  capacity_mw: 200
+  verified: true
+  location_source: US Census geocoder for 12022 Ranch Rd 33 (public data centre list), halls visible on Sentinel-2 2026-05-31
+  milestones: []
+
+- name: Bitfarms Panther Creek
+  operator: Bitfarms
+  ticker: BITF
+  lat: 40.8556
+  lon: -75.8780
+  radius_km: 1.0
+  use: ai_hpc
+  capacity_mw: 350
+  verified: true
+  location_source: OpenStreetMap "Panther Creek Energy Facility", power plant visible on Sentinel-2 2026-11-20
+  milestones:
+  - {date: 2026-12, announced: 2025-10-16, event: "Phase 1 of the HPC/AI campus energized by end of 2026", kind: announced_target,
+     source_url: "https://finviz.com/news/189231/bitfarms-converts-macquarie-debt-facility-to-300m-project-financing-and-draws-additional-50m-to-accelerate-hpcai-development-at-panther-creek-campus"}
+
+- name: Bitdeer Tydal
+  operator: Bitdeer
+  ticker: BTDR
+  lat: 63.0323
+  lon: 11.6868
+  radius_km: 0.6
+  use: mixed
+  capacity_mw: 225
+  verified: true
+  location_source: Google Maps place "Tydal Datacenter", buildings visible on Sentinel-2 2026-07-23
+  milestones:
+  - {date: 2025-06, announced: 2025-02-10, event: "175 MW expansion fully energized no later than mid-2025", kind: announced_target,
+     source_url: "https://www.fintechfutures.com/press-releases/bitdeer-announces-january-2025-production-and-operations-update"}
+  - {date: 2025-07, announced: 2025-08-13, event: "126 MW online, full timeline moved to end of Q3 2025", kind: reported_delay,
+     source_url: "https://www.globenewswire.com/news-release/2025/08/13/3132539/0/en/bitdeer-announces-july-2025-production-and-operations-update.html"}
+  - {date: 2025-10, announced: 2025-11-10, event: "175 MW hydro-cooling site completed and fully energized", kind: reported_done,
+     source_url: "https://www.globenewswire.com/news-release/2025/11/10/3184395/0/en/bitdeer-announces-october-2025-production-and-operations-update.html"}
+
+- name: CleanSpark Sandersville
+  operator: CleanSpark
+  ticker: CLSK
+  lat: 33.0002
+  lon: -82.8328
+  radius_km: 0.8
+  use: bitcoin
+  capacity_mw: 150
+  verified: true
+  location_source: Google Maps place "CleanSpark", halls visible on Sentinel-2 2026-04-10
+  milestones:
+  - {date: 2024-03-11, announced: 2024-03-11, event: "Sandersville 150 MW expansion: first 100 MW online", kind: reported_done,
+     source_url: "https://www.prnewswire.com/news-releases/cleanspark-exceeds-14-ehs-as-sandersville-expansion-comes-online-302062730.html"}
+
+- name: HIVE Yguazu
+  operator: HIVE Digital Technologies
+  ticker: HIVE
+  lat: -25.4853
+  lon: -55.0120
+  radius_km: 1.0
+  use: bitcoin
+  capacity_mw: 300
+  verified: true
+  location_source: Google Maps place "HIVE Digital", halls visible on Sentinel-2 2026-04-02
+  milestones:
+  - {date: 2025-05-09, announced: 2025-05-09, event: "First 100 MW phase completed and energized", kind: reported_done,
+     source_url: "https://www.intelligentcio.com/latam/2025/05/09/hive-digital-technologies-announces-100-completion-of-first-100-mw-infrastructure-in-paraguay/"}
+  - {date: 2025-09, announced: 2025-09-08, event: "Phase 2 completed, 200 MW", kind: reported_done,
+     source_url: "https://en.cryptonomist.ch/2025/09/08/hive-digital-brings-yguazu-to-18-eh-s-200-mw-hydroelectric-and-1-of-the-global-hashrate/"}
+
+- name: Core Scientific Dalton
+  operator: Core Scientific
+  ticker: CORZ
+  lat: 34.7135
+  lon: -84.9522
+  radius_km: 0.6
+  use: ai_hpc
+  capacity_mw: null
+  verified: false
+  location_source: US Census geocoder for 2205 Industrial South Rd, Dalton GA (address of "CoreWeave Dalton 1 & 2" in a public data centre list). Dense industrial area, the campus is not clearly identifiable
+  milestones: []

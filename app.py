@@ -26,5 +26,6 @@ st.navigation([
     st.Page("views/watchlist.py", title="Watchlist", icon=":material/visibility:"),
     st.Page("views/place.py", title="Location details", icon=":material/location_on:"),
     st.Page("views/mining.py", title="Bitcoin network", icon=":material/memory:"),
+    st.Page("views/miner_sites.py", title="Miner sites", icon=":material/factory:"),
     st.Page("views/settings.py", title="Edit locations", icon=":material/edit_location_alt:"),
 ], position="top").run()

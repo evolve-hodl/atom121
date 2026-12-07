@@ -28,6 +28,7 @@ The script creates the Python environment on first launch and opens http://local
 | Watchlist | Your own locations: last 12 months and since 2000 |
 | Location details | Time series, before/after, high-resolution imagery |
 | Bitcoin network | Hash rate and difficulty |
+| Miner sites | 25 campuses of listed Bitcoin miners, many being converted to AI data centres: monthly radar, built-up area and surface heat next to the companies' stated targets |
 | Edit locations | Add, change and delete locations |
 
 ### Map layers worth knowing
@@ -64,6 +65,34 @@ The rules in `atom/interpretation.py` were fixed first and then checked against 
 
 Most rules are no better than guessing, and the first one was mostly wrong for rents. The app shows these results next to every hypothesis.
 
+## Miner sites
+
+`config/mining_sites.yaml` lists 25 campuses of listed Bitcoin miners (Riot, IREN, TeraWulf, Galaxy, Applied Digital, Hut 8, Core Scientific, Cipher, MARA, Bitfarms, Bitdeer, CleanSpark, HIVE), with stated capacity and dated milestones from press releases and filings, each with a link. 21 of the 25 coordinates were checked on recent Sentinel-2 imagery (halls, substation or construction inside the box). The other 4 are marked `verified: false` and the page warns about them.
+
+`atom/mining_monitor.py` builds a monthly series per site, with no training involved:
+
+- **Radar** (Sentinel-1, from 2019): area brighter than -5 dB inside the box, a proxy for new metal halls. One image per month from a fixed orbit, read at 20 m.
+- **Built-up or bare area** (Sentinel-2, from 2023): clearest image of the month, existing land cover model. Read at 20 m to save bandwidth.
+- **Heat** (Landsat 8/9, from 2019): site mean minus a ring 1 to 3 km outside, per scene.
+
+A rolling median gives the trend, and the usual month-to-month noise is a robust standard deviation around it. “Visible construction” means growth of at least 2x that noise over 12 months. The page shows the series with the milestones and a hypothesis per open target, labelled as such, with the backtest result next to it.
+
+Both tests are in `atom/mining_tests.py`, with results in `models/mining_heat_test.json` and `models/mining_backtest.json`:
+
+| Test | Result |
+|---|---|
+| Heat: does Landsat show farms switching off? Riot Rockdale in August 2023 (Riot reported cutting power by more than 95 % at peak) against all other summer scenes 2021 to 2026, plus Riot Corsicana, IREN Childress and MARA Garden City | **No.** Rockdale's 4 clear August 2023 scenes were 0.8 °C cooler relative to surroundings than the other 48 summer scenes, but that is within the usual spread (p = 0.21). Corsicana was warmer than its surroundings before the farm existed, too. Three of the four farms are on average *cooler* than their surroundings at the 10:30 overpass. Curtailment mostly happens in the afternoon peak, and sun-heated roofs dominate the 100 m thermal pixels |
+| Backtest: using only imagery from before each company announcement, would the rule have called 11 stated schedules (8 met, 3 late) correctly? | **9 of 11 correct** (82 %, 90 % interval 57 to 94 %). Always saying “on track” scores 8 of 11 (73 %), so the difference can be chance (p = 0.39). It caught 1 of the 3 delays (Bitdeer Tydal). It missed IREN Horizon 1 and Cipher Barber Lake, where heavy construction was visible although the dates slipped |
+
+In short: the series show clearly when a campus is being built (for example IREN Sweetwater from early 2025), but visible construction says little about whether a stated date will hold. The schedule hypothesis is therefore a description of what is visible, not a forecast. Sentinel-1 cannot see fit-out work inside finished halls, which is where several delays happened.
+
+Refresh all sites without the user interface (takes hours on a slow connection, can be stopped and resumed):
+
+```bash
+.venv/bin/python -m atom.mining_monitor
+.venv/bin/python -m atom.mining_tests
+```
+
 ## Known limitations
 
 - One image per year in the long-term series. Seasons, drought and snow can look like change.
@@ -87,6 +116,8 @@ atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses
+atom/mining_monitor.py  monthly radar, built-up and heat series for miner campuses, compared with stated milestones
+atom/mining_tests.py    heat test and schedule backtest for the miner sites (no training)
 atom/sources/           data sources (satellites, radar, night lights, buildings, statistics, shipping, climate)
 atom/analysis/          change detection and tables
 config/                 locations and location types

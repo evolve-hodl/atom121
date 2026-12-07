@@ -1,0 +1,154 @@
+{
+ "rule": "Using only imagery from the months before the earlier of the stated date and the outcome announcement: \u201con track\u201d if the radar strong-backscatter area or the Sentinel-2 built-up-or-bare area grew by at least 2x its usual month-to-month noise over the 12 months before, otherwise \u201cbehind\u201d.",
+ "threshold_z": 2.0,
+ "cases": [
+  {
+   "site": "IREN Childress",
+   "target": "2024-12",
+   "outcome": "on_track",
+   "outcome_announced": "2024-12-23",
+   "what": "31 EH/s after Phase 3",
+   "imagery_until": "2024-11",
+   "z_radar": 31.98,
+   "z_optical": -0.92,
+   "z_recent_3m": 11.24,
+   "prediction": "on_track"
+  },
+  {
+   "site": "IREN Childress",
+   "target": "2025-Q4",
+   "outcome": "behind",
+   "outcome_announced": "2026-08-17",
+   "what": "Horizon 1 for Microsoft, accepted Aug 2026",
+   "imagery_until": "2025-11",
+   "z_radar": 39.16,
+   "z_optical": 5.93,
+   "z_recent_3m": 11.56,
+   "prediction": "on_track"
+  },
+  {
+   "site": "IREN Sweetwater 1",
+   "target": "2026-04",
+   "outcome": "on_track",
+   "outcome_announced": "2026-05-01",
+   "what": "Substation energized 1 May 2026",
+   "imagery_until": "2026-03",
+   "z_radar": 17.13,
+   "z_optical": 70.69,
+   "z_recent_3m": 54.14,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Applied Digital Polaris Forge 1 (Ellendale)",
+   "target": "2025-Q4",
+   "outcome": "on_track",
+   "outcome_announced": "2025-10-27",
+   "what": "Building 1 phase 1",
+   "imagery_until": "2025-09",
+   "z_radar": 9.51,
+   "z_optical": 3.25,
+   "z_recent_3m": 0.83,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Applied Digital Polaris Forge 1 (Ellendale)",
+   "target": "2026-H1",
+   "outcome": "on_track",
+   "outcome_announced": "2026-07-15",
+   "what": "Building 2 phase 1",
+   "imagery_until": "2026-05",
+   "z_radar": 0.41,
+   "z_optical": 4.68,
+   "z_recent_3m": 3.33,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Applied Digital Polaris Forge 2 (Harwood)",
+   "target": "2026-10",
+   "outcome": "on_track",
+   "outcome_announced": "2026-12-02",
+   "what": "First 25 MW hall",
+   "imagery_until": "2026-09",
+   "z_radar": 15.35,
+   "z_optical": 5.47,
+   "z_recent_3m": 4.48,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Galaxy Helios",
+   "target": "2026-H1",
+   "outcome": "on_track",
+   "outcome_announced": "2026-07-06",
+   "what": "Phase I, 133 MW",
+   "imagery_until": "2026-05",
+   "z_radar": 20.53,
+   "z_optical": 12.72,
+   "z_recent_3m": 0.65,
+   "prediction": "on_track"
+  },
+  {
+   "site": "TeraWulf Lake Mariner",
+   "target": "2026-H2",
+   "outcome": "on_track",
+   "outcome_announced": "2026-08-12",
+   "what": "CB-3 for Fluidstack",
+   "imagery_until": "2026-07",
+   "z_radar": 8.07,
+   "z_optical": 4.36,
+   "z_recent_3m": 2.36,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Riot Rockdale",
+   "target": "2026-05",
+   "outcome": "on_track",
+   "outcome_announced": "2026-08-10",
+   "what": "25 MW for AMD (retrofit inside existing buildings)",
+   "imagery_until": "2026-04",
+   "z_radar": 0.62,
+   "z_optical": 2.85,
+   "z_recent_3m": 0.8,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Cipher Barber Lake",
+   "target": "2026-09-30",
+   "outcome": "behind",
+   "outcome_announced": "2026-09-25",
+   "what": "Initial 168 MW, moved to Q4 2026 to Q1 2027",
+   "imagery_until": "2026-08",
+   "z_radar": 58.46,
+   "z_optical": 0.86,
+   "z_recent_3m": 22.73,
+   "prediction": "on_track"
+  },
+  {
+   "site": "Bitdeer Tydal",
+   "target": "2025-06",
+   "outcome": "behind",
+   "outcome_announced": "2025-08-13",
+   "what": "175 MW expansion, moved to Q3 2025",
+   "imagery_until": "2025-05",
+   "z_radar": -1.42,
+   "z_optical": -0.01,
+   "z_recent_3m": 0.02,
+   "prediction": "behind"
+  }
+ ],
+ "primary": {
+  "cases": 11,
+  "hits": 9,
+  "hit_rate": 0.8181818181818182,
+  "ci90": [
+   0.572833943903486,
+   0.9378903543522086
+  ],
+  "baseline_always_on_track": 0.7272727272727273,
+  "p_not_better_than_baseline": 0.38715973274926124,
+  "behind_cases": 3,
+  "behind_caught": 1,
+  "verdict": "Slightly better than always saying \u201con track\u201d, but with this few cases the difference can be chance."
+ },
+ "not_scored": [],
+ "note": "Small sample from one period of rapid build-outs. Most stated schedules in it were met, so a rule that always says \u201con track\u201d already scores high. A finished shell stops growing while fit-out continues inside, which radar cannot see."
+}
