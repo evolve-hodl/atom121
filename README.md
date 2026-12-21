@@ -14,7 +14,7 @@ cd atom121
 ./start.command
 ```
 
-The script creates the Python environment on first launch and opens http://localhost:8521.
+The script creates the Python environment on first launch and opens http://localhost:8522.
 
 **Not included in this repository:** the trained model weights (`models/*.pt` and `models/*.ts`, about 120 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
 
@@ -22,23 +22,24 @@ The script creates the Python environment on first launch and opens http://local
 
 | Page | What it does |
 |---|---|
-| Map | Start page. Click any location to compute changes, compare imagery with a before/after slider, and switch on layers for ports, straits, shipping routes, crop regions, radar and surface heat |
-| Trade and climate | Time series for sea trade, straits and ocean temperature, each with its usual variation |
-| Development | 20 test locations plus your own: built-up area, residential and commercial buildings, population, night lights, radar, heat, weather and official statistics, followed by clearly separated hypotheses |
-| Watchlist | Your own locations: last 12 months and since 2000 |
-| Location details | Time series, before/after, high-resolution imagery |
-| Bitcoin network | Hash rate and difficulty |
-| Miner sites | 25 campuses of listed Bitcoin miners, many being converted to AI data centres: monthly radar, built-up area and surface heat next to the companies' stated targets |
-| Edit locations | Add, change and delete locations |
+| Map | Start page. All findings, largest change first, next to a world map. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
+| Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
+| Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
+| Reliability | How often the measurements and the hypotheses were right |
 
-### Map layers worth knowing
+Colour always means change: magenta for more, blue for less, compared with the reference named next to the number. Hypotheses come from fixed rules and are labelled as such.
 
-- **NAIP aerial imagery** for the contiguous US, Hawaii and Puerto Rico: 0.3 to 1 m resolution, 2010 to 2025, with a time slider and an infrared view.
-- **Buildings from aerial images (USA)**: click a point, pick two NAIP years and press “Detect buildings”. A model classifies 2 x 2 km at 1 m into buildings, paved areas, roads, trees, low vegetation, bare soil and water, and marks buildings that are new in the later year.
-- **Radar (Sentinel-1)**, from 2015. Sees through clouds. Buildings, metal and ships appear bright.
-- **Surface heat (Landsat 8/9)**, from 2013. Mostly shows sun-heated roofs and asphalt, only rarely waste heat.
+### Before and after images
 
-Tiles are loaded on demand for the visible area only.
+- **Satellite, up to date**: Sentinel-2 mosaics at 10 m, one per year since 2017 plus the last three months. Shows current construction sites.
+- **Aerial, sharp but older**: Esri Wayback. The year is the release of the map, not the capture date.
+- **US aerial, exact dates**: NAIP at 0.3 to 1 m.
+
+The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
+
+### Previous interface
+
+The Streamlit interface is still included. `./start_classic.command` opens it on http://localhost:8521.
 
 ## How accurate is it?
 
@@ -108,9 +109,11 @@ Refresh all sites without the user interface (takes hours on a slow connection, 
 ## Project layout
 
 ```
-app.py                  entry point and navigation
-views/                  the individual pages
-atom/area_map/          map component (area_map.js, naip.js, overlays.js, area_map.css)
+server.py               local web server and API (Starlette, reachable from this computer only)
+web/                    the interface: plain HTML, CSS and JavaScript modules, no build step
+atom/findings.py        turns all measurements into ranked findings with hypotheses and next checks
+app.py, views/          previous Streamlit interface
+atom/area_map/          map component of the previous interface
 atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models

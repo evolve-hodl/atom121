@@ -1,4 +1,6 @@
 streamlit
+starlette
+uvicorn
 pystac-client
 planetary-computer
 rasterio

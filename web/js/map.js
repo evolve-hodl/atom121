@@ -1,0 +1,263 @@
+// The map: findings as dots, before/after swipe, coloured result images, optional layers.
+import { el, colorOf, day, fmt, api, MORE, LESS } from "./util.js";
+
+const IMAGERY = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const NAMES = "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+const PLANETARY = "https://planetarycomputer.microsoft.com/api/";
+const EMPTY = { type: "FeatureCollection", features: [] };
+const NASA = { night_lights: "Lights at night", no2: "Air pollution (NO₂)", sea: "Sea temperature against usual", daily_image: "Yesterday's image, with clouds" };
+const OVERLAYS = {
+  radar: { name: "Radar", since: 2015, collection: "sentinel-1-rtc", source: "Copernicus Sentinel-1", tiles: "collection=sentinel-1-rtc&assets=vv&rescale=0,0.45&colormap_name=gray&nodata=-32768", text: "Bright: buildings, metal, ships. Dark: water and smooth ground." },
+  heat: { name: "Surface heat", since: 2013, collection: "landsat-c2-l2", source: "USGS Landsat", filter: { op: "and", args: [{ op: "<", args: [{ property: "eo:cloud_cover" }, 10] }, { op: "in", args: [{ property: "platform" }, ["landsat-8", "landsat-9"]] }] },
+    tiles: "collection=landsat-c2-l2&assets=lwir11&rescale=39200,52400&colormap_name=inferno&nodata=0", text: "Summer mornings, 10 °C dark to 55 °C bright. Mostly sun on roofs and asphalt." },
+};
+const raster = (url, max, attribution, size = 256) => ({ type: "raster", tiles: [url], tileSize: size, maxzoom: max, attribution });
+const diverging = field => ["case", ["==", ["typeof", ["get", field]], "number"], ["interpolate", ["linear"], ["get", field], -40, LESS, -8, "#b9d8e6", 0, "#eef1f3", 8, "#efc3d8", 40, MORE], "#cfd6da"];
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// One mosaic per year on Microsoft's Planetary Computer. The service forgets it after a day.
+const mosaics = new Map();
+function mosaic(collection, range, filter) {
+  const key = collection + range, old = mosaics.get(key);
+  if (old && Date.now() - old.since < 12 * 3600e3) return old.id;
+  const id = fetch(PLANETARY + "data/v1/mosaic/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ collections: [collection], datetime: range, "filter-lang": "cql2-json", ...(filter ? { filter } : {}) }) })
+    .then(r => { if (!r.ok) throw new Error("mosaic " + r.status); return r.json(); }).then(d => d.searchid);
+  mosaics.set(key, { since: Date.now(), id }); id.catch(() => mosaics.delete(key));
+  return id;
+}
+async function naip(lon, lat) {
+  const r = await fetch(PLANETARY + "stac/v1/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ collections: ["naip"], intersects: { type: "Point", coordinates: [lon, lat] }, limit: 100, fields: { include: ["properties.datetime"], exclude: ["assets", "links"] } }) });
+  if (!r.ok) throw new Error("naip " + r.status);
+  const years = new Map();
+  for (const f of (await r.json()).features) { const d = f.properties.datetime.slice(0, 10); if (!years.has(d.slice(0, 4)) || years.get(d.slice(0, 4)) < d) years.set(d.slice(0, 4), d); }
+  return Promise.all([...years].sort().map(async ([y, date]) => ({ date, exact: true, url: `${PLANETARY}data/v1/mosaic/${await mosaic("naip", `${y}-01-01T00:00:00Z/${y}-12-31T23:59:59Z`)}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3` })));
+}
+
+// Sentinel-2: 10 m per pixel but up to date everywhere. One dry-season image per year plus the last three months.
+const clear = { op: "<", args: [{ property: "eo:cloud_cover" }, 10] };
+function recent(lat) {
+  const now = new Date(), iso = d => d.toISOString().slice(0, 10), year = now.getUTCFullYear(), out = [];
+  const add = (from, to, name, date) => out.push({ date, name, max: 14, source: "Copernicus Sentinel-2", load: () => mosaic("sentinel-2-l2a", `${from}T00:00:00Z/${to}T00:00:00Z`, clear).then(id => `${PLANETARY}data/v1/mosaic/${id}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?collection=sentinel-2-l2a&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0`) });
+  for (let y = 2017; y < year; y++)  // the season with the fewest clouds
+    if (lat > 27 || (lat <= 0 && lat > -23)) add(`${y}-06-01`, `${y}-10-01`, lat > 27 ? `Summer ${y}` : `Mid ${y}`, `${y}-06-01`);
+    else if (lat > 0) add(`${y - 1}-11-15`, `${y}-04-15`, `Early ${y}`, `${y}-01-01`);
+    else add(`${y}-01-01`, `${y}-04-01`, `Early ${y}`, `${y}-01-01`);
+  const back = new Date(now - 92 * 864e5);
+  add(iso(back), iso(now), "Last 3 months", iso(now));
+  return out;
+}
+
+async function covers(url, lon, lat) {
+  const n = 2 ** 12, s = Math.sin(lat * Math.PI / 180), x = Math.floor((lon + 180) / 360 * n), y = Math.floor((.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+  try { const r = await fetch(url.replace("{z}", 12).replace("{x}", x).replace("{y}", y)); return r.ok && (await r.blob()).size > 6000; } catch { return true; }
+}
+
+export class MapView {
+  constructor(root, info, on) {
+    Object.assign(this, { root, info, on, findings: [], labels: [], divider: .5, swipe: null, layers: new Set(["names"]), background: "imagery", metric: "import", overlayKind: "", overlayYear: new Date().getFullYear() });
+    this.surface = el("div.map"); this.before = el("div.map.before", { inert: true });
+    this.handle = el("div.handle", { tabindex: 0, role: "slider", "aria-label": "Divider between the earlier and the later image", "aria-valuemin": 0, "aria-valuemax": 100 }, el("span", { "aria-hidden": "true" }));
+    this.dateA = el("div.date.a"); this.dateB = el("div.date.b");
+    this.bar = el("div.bar", { hidden: true }); this.legend = el("div.legend", { hidden: true });
+    this.menu = el("details.menu");
+    root.append(this.surface, this.before, this.handle, this.dateA, this.dateB, this.legend, this.bar, this.menu);
+    this.map = new maplibregl.Map({ container: this.surface, center: [18, 24], zoom: this.worldZoom(), minZoom: .6, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
+      style: { version: 8, sources: { imagery: raster(IMAGERY, 18, "Imagery: Esri, Maxar, Earthstar Geographics") }, layers: [{ id: "ground", type: "background", paint: { "background-color": "#dce5ea" } },
+        { id: "imagery", type: "raster", source: "imagery", paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0, 6.5, 1] } }] } });
+    this.map.touchZoomRotate.disableRotation();
+    this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    this.map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
+    this.map.once("idle", () => { const a = root.querySelector(".maplibregl-ctrl-attrib"); a?.removeAttribute("open"); a?.classList.remove("maplibregl-compact-show"); });
+    this.ready = new Promise(r => this.map.once("style.load", () => { this.addLayers(); r(); }));
+    this.map.on("move", () => { this.follow(); this.placeLabels(); });
+    this.map.on("click", e => this.click(e));
+    this.map.on("mousemove", e => this.hover(e));
+    this.map.on("mouseout", () => this.hint?.remove());
+    new ResizeObserver(() => { this.map.resize(); this.second?.resize(); this.split(this.divider); }).observe(root);
+    const drag = e => this.split((e.clientX - root.getBoundingClientRect().left) / root.clientWidth);
+    this.handle.onpointerdown = e => { e.preventDefault(); this.handle.focus(); this.handle.setPointerCapture(e.pointerId); this.handle.onpointermove = drag; };
+    this.handle.onpointerup = this.handle.onpointercancel = () => { this.handle.onpointermove = null; };
+    this.handle.onkeydown = e => { const d = { ArrowLeft: -.04, ArrowRight: .04 }[e.key]; if (d) { e.preventDefault(); this.split(this.divider + d); } };
+    this.buildMenu();
+  }
+  worldZoom() { return Math.max(.9, Math.log2(this.root.clientWidth / 512) + .05); }
+
+  addLayers() {
+    const m = this.map, v = "?v=" + this.info.version, src = n => this.info.layers.includes(n) ? `/static/geo/${n}.geojson${v}` : EMPTY;
+    m.addSource("names", raster(NAMES, 18, "Names: Esri"));
+    for (const n of ["countries", "routes", "ports"]) m.addSource(n, { type: "geojson", data: src(n) });
+    for (const n of ["findings", "box", "point"]) m.addSource(n, { type: "geojson", data: EMPTY });
+    const hidden = { visibility: "none" };
+    // From far away a plain map keeps the findings readable, the images fade in on the way down
+    m.addLayer({ id: "land", type: "fill", source: "countries", maxzoom: 7, paint: { "fill-color": "#fbfcfc" } }, "imagery");
+    m.addLayer({ id: "borders", type: "line", source: "countries", maxzoom: 7, paint: { "line-color": "#c6d0d6", "line-width": .7 } }, "imagery");
+    m.addLayer({ id: "countries", type: "fill", source: "countries", maxzoom: 7, layout: hidden, paint: { "fill-color": diverging("import"), "fill-opacity": .8, "fill-outline-color": "#fff" } });
+    m.addLayer({ id: "routes", type: "line", source: "routes", maxzoom: 9, layout: hidden, paint: { "line-color": "#10222e", "line-opacity": .35, "line-width": .8 } });
+    m.addLayer({ id: "names", type: "raster", source: "names", paint: { "raster-saturation": ["interpolate", ["linear"], ["zoom"], 5, -1, 8, 0], "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 6.5, .9] } });
+    m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": diverging("change"), "circle-stroke-color": "#10222e", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
+    m.addLayer({ id: "box-under", type: "line", source: "box", paint: { "line-color": "#10222e", "line-width": 4.5, "line-opacity": .45 } });
+    m.addLayer({ id: "box", type: "line", source: "box", paint: { "line-color": "#fff", "line-width": 2 } });
+    m.addLayer({ id: "point", type: "circle", source: "point", paint: { "circle-radius": 9, "circle-color": "rgba(255,255,255,.15)", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+    const r = f => ["+", ["*", ["get", "r"], f], ["case", ["get", "active"], 3, 0]];
+    m.addLayer({ id: "findings", type: "circle", source: "findings", layout: { "circle-sort-key": ["get", "score"] }, paint: { "circle-color": ["get", "color"], "circle-opacity": ["case", ["get", "changed"], .92, .0], "circle-stroke-color": ["case", ["get", "changed"], "#fff", "#46565f"], "circle-stroke-width": ["case", ["get", "changed"], 1.8, 1.4],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, r(.8), 6, r(1.3)] } });
+  }
+
+  // --- Findings ---
+  show(findings, activeId) {
+    this.findings = findings; this.activeId = activeId;
+    this.ready.then(() => {
+      const hide = f => f.id === activeId && f.half_km;  // the square marks it already
+      this.map.getSource("findings").setData({ type: "FeatureCollection", features: findings.filter(f => !hide(f)).map(f => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] },
+        properties: { id: f.id, score: f.score, color: colorOf(f.direction), changed: f.direction !== "none", active: f.id === activeId, r: f.direction === "none" ? 3.5 : 5 + Math.min(f.score, 100) / 100 * 9 } })) });
+      this.labels.forEach(l => l.remove()); this.labels = [];
+      if (!activeId) for (const f of findings.filter(f => f.direction !== "none").slice(0, 30)) {
+        const l = el("button.label", { onclick: () => this.on.select(f.id), tabindex: -1 }, el("span", f.name.replace(/ \(.*\)/, "").split(",")[0]), el("b", { style: `color:${colorOf(f.direction)}` }, f.value));
+        l.f = f; this.root.append(l); this.labels.push(l);
+      }
+      this.placeLabels();
+    });
+  }
+  // Strongest first, a label that would cover another one stays hidden
+  placeLabels() {
+    const taken = [], W = this.root.clientWidth, H = this.root.clientHeight;
+    for (const l of this.labels) {
+      const p = this.map.project([l.f.lon, l.f.lat]), w = l.w ??= l.offsetWidth, h = 24, r = 9 + l.f.score / 11;
+      const left = p.x + r + w > W - 8, x = left ? p.x - r - w : p.x + r, y = p.y - h / 2, b = [x - 4, y - 3, x + w + 4, y + h + 3];
+      const ok = p.x > 0 && p.y > 0 && p.x < W && p.y < H && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      l.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; l.classList.toggle("off", !ok);
+      if (ok) taken.push(b, [p.x - 8, p.y - 8, p.x + 8, p.y + 8]);
+    }
+  }
+  fly(lon, lat, zoom) { this.map.flyTo({ center: [lon, lat], zoom, duration: calm() ? 0 : 1600, essential: false }); }
+  world() { this.fly(18, 24, this.worldZoom()); }
+  mark(square, point) {
+    this.ready.then(() => {
+      const [lat, lon, half] = square || [], dy = half / 110.57, dx = half / (111.32 * Math.cos(lat * Math.PI / 180));
+      this.map.getSource("box").setData(square ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]] } } : EMPTY);
+      this.map.getSource("point").setData(point ? { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: point } } : EMPTY);
+    });
+  }
+  hits(e) {
+    if (!this.map.getLayer("findings")) return [];
+    const r = 7, layers = ["findings", "ports", "countries"].filter(l => this.map.getLayoutProperty(l, "visibility") !== "none");
+    return this.map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers });
+  }
+  click(e) {
+    const h = this.hits(e), f = h.find(x => x.layer.id === "findings"), p = h.find(x => x.layer.id === "ports"), at = e.lngLat.wrap();
+    if (f) return this.on.select(f.properties.id);
+    if (p) { const [lon, lat] = p.geometry.coordinates; return this.on.point(lat, lon, p.properties.name + " port"); }
+    this.on.point(+at.lat.toFixed(5), +at.lng.toFixed(5), "");
+  }
+  hover(e) {
+    const h = this.hits(e)[0]; this.map.getCanvas().style.cursor = h ? "pointer" : "";
+    this.hint?.remove();
+    if (!h) return;
+    const p = h.properties, f = h.layer.id === "findings" && this.findings.find(x => x.id === p.id), v = p[h.layer.id === "ports" ? "change" : this.metric];
+    const text = f ? el("div", el("b", f.name), el("div", f.headline)) : el("div", el("b", p.name), el("div", v == null || v === "null" ? "Too little traffic for a comparison" : `${fmt(+v, 0, true)}% against a year ago`));
+    this.hint = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, maxWidth: "260px" }).setLngLat(e.lngLat).setDOMContent(text).addTo(this.map);
+  }
+
+  // --- Before and after ---
+  tiles(map, id, t, before) {
+    if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id);
+    if (!t) return;
+    map.addSource(id, raster(t.url, t.max || 18, t.source ? "Imagery: " + t.source : t.exact ? "Imagery: USDA NAIP" : t.url.includes("nasa") ? "NASA GIBS" : "Imagery: Esri Wayback"));
+    map.addLayer({ id, type: "raster", source: id }, before && map.getLayer(before) ? before : undefined);
+  }
+  // Offers imagery of different years at this place. `from`: year to start with, null hides the bar
+  imagery(from, lon, lat, start_with = "world") {
+    const no = this.imageryNo = (this.imageryNo || 0) + 1;
+    this.stopSwipe(); this.bar.hidden = from == null;
+    if (from == null) return;
+    const lists = { world: this.info.imagery, recent: recent(lat) }, label = v => v.name || (v.exact ? day(v.date) : v.date.slice(0, 4)), pick = (list, y) => Math.max(0, list.findLastIndex(v => +v.date.slice(0, 4) <= y));
+    const a = el("select", { "aria-label": "Earlier image" }), b = el("select", { "aria-label": "Later image" }), kind = el("select", { "aria-label": "Image source" }, el("option", { value: "recent" }, "Satellite, up to date (10 m)"), el("option", { value: "world" }, "Aerial, sharp but older"));
+    const button = el("button.primary", { type: "button", onclick: () => this.swipe ? this.stopSwipe() : start() }), note = el("p");
+    kind.value = start_with;
+    const NOTE = { recent: "Sentinel-2, 10 m per pixel. Current, but single buildings are only just visible.", world: "Years show when the map was published. The photo itself can be one to three years older.", naip: "Exact flight dates. US government imagery (NAIP)." };
+    const fill = () => { for (const [s, i] of [[a, pick(lists[kind.value], from)], [b, lists[kind.value].length - 1]]) { s.replaceChildren(...lists[kind.value].map((v, n) => el("option", { value: n }, label(v)))); s.value = i; } };
+    const sync = this.syncBar = () => { button.textContent = this.swipe ? "Hide comparison" : "Compare before and after"; a.hidden = b.hidden = kind.hidden = note.hidden = !this.swipe; };
+    const start = async () => {
+      a.hidden = b.hidden = kind.hidden = note.hidden = false;
+      const mine = this.swipeNo = (this.swipeNo || 0) + 1, which = kind.value, list = lists[which]; note.textContent = "Loading images";
+      const late = () => mine !== this.swipeNo || no !== this.imageryNo;
+      try {
+        for (const s of [a, b]) for (let tries = 0; list[s.value].load; tries++) {
+          const v = list[s.value]; v.url = await v.load();
+          if (late()) return;
+          if (s === b || tries > 3 || +s.value + 1 >= +b.value || await covers(v.url, lon, lat)) break;
+          s.value = +s.value + 1;  // no clear image that year: take the next one
+        }
+      } catch { if (mine === this.swipeNo && no === this.imageryNo) { note.textContent = "This image service is not responding right now. Choose another source."; } return; }
+      if (mine !== this.swipeNo || no !== this.imageryNo) return;
+      this.startSwipe(list[a.value], list[b.value], label); sync();
+      Promise.all([this.map, this.second].filter(Boolean).map(m => new Promise(r => { m.once("idle", r); setTimeout(r, 25000); }))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) note.textContent = NOTE[which]; });
+    };
+    a.onchange = b.onchange = start; kind.onchange = () => { fill(); start(); };
+    this.bar.replaceChildren(button, el("div.choice", a, b, kind), note);
+    if (!lists.world.length) { kind.value = "recent"; kind.lastChild.remove(); }
+    fill(); start();
+    if (lat > 17 && lat < 50 && lon > -161 && lon < -65) naip(lon, lat).then(y => { if (no !== this.imageryNo || y.length < 2) return; lists.naip = y; kind.append(el("option", { value: "naip" }, "US aerial, exact dates")); }).catch(e => console.warn(e));
+  }
+  startSwipe(a, b, label) {
+    this.swipe = [a, b]; this.root.classList.add("swiping");
+    this.dateA.textContent = label(a); this.dateB.textContent = label(b);
+    this.ready.then(() => {
+      if (!this.swipe) return;
+      this.tiles(this.map, "later", b, "countries");
+      if (!this.second) {
+        this.second = new maplibregl.Map({ container: this.before, interactive: false, attributionControl: false, center: this.map.getCenter(), zoom: this.map.getZoom(), maxZoom: 18, style: { version: 8, sources: {}, layers: [{ id: "ground", type: "background", paint: { "background-color": "#dce5ea" } }] } });
+        this.secondReady = new Promise(r => this.second.once("style.load", r));
+      }
+      this.second.resize(); this.follow(); this.split(this.divider);
+      this.secondReady.then(() => { if (this.swipe) this.tiles(this.second, "earlier", this.swipe[0]); });
+    });
+  }
+  stopSwipe() { this.swipe = null; this.swipeNo = (this.swipeNo || 0) + 1; this.root.classList.remove("swiping"); if (this.map.getLayer("later")) this.tiles(this.map, "later", null); this.syncBar?.(); }
+  follow() { if (this.swipe && this.second) this.second.jumpTo({ center: this.map.getCenter(), zoom: this.map.getZoom() }); }
+  split(x) {
+    this.divider = Math.min(.96, Math.max(.04, x)); const p = this.divider * 100;
+    this.handle.style.left = p + "%"; this.handle.setAttribute("aria-valuenow", Math.round(p));
+    this.before.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+    this.dateA.style.right = `calc(${100 - p}% + 28px)`; this.dateB.style.left = `calc(${p}% + 28px)`;
+  }
+
+  // --- Coloured result images ---
+  overlay(o) {
+    this.ready.then(() => {
+      const m = this.map;
+      if (m.getLayer("result")) m.removeLayer("result"); if (m.getSource("result")) m.removeSource("result");
+      this.legend.hidden = !o;
+      if (!o) return;
+      m.addSource("result", { type: "image", url: o.url, coordinates: o.corners });
+      m.addLayer({ id: "result", type: "raster", source: "result", paint: { "raster-resampling": "nearest", "raster-fade-duration": 0, "raster-opacity": o.opacity ?? .9 } }, "names");
+      this.legend.hidden = !o.legend;
+      if (o.legend) this.legend.replaceChildren(el("b", o.title), ...o.legend.map(l => el("div", el("i", { style: `background:${l.color}` }), l.label, l.km2 != null ? el("span", `${fmt(l.km2, l.km2 < 10 ? 1 : 0)} km²`) : null)));
+    });
+  }
+
+  // --- Extra layers ---
+  buildMenu() {
+    const check = (id, name) => { const i = el("input", { type: "checkbox" }); i.checked = this.layers.has(id); i.onchange = () => { i.checked ? this.layers.add(id) : this.layers.delete(id); this.applyLayers(); }; return el("label.check", i, name); };
+    const select = (name, options, value, change) => { const s = el("select", options.map(([v, n]) => el("option", { value: v }, n))); s.value = value; s.onchange = () => change(s.value); return el("label.field", el("span", name), s); };
+    const year = el("input", { type: "range", min: 2015, max: this.overlayYear, value: this.overlayYear, "aria-label": "Year" }), yearText = el("span", String(this.overlayYear)), yearField = el("label.field", { hidden: true }, el("span", "Year ", yearText), year), about = el("p.quiet");
+    const show = async () => {
+      const o = OVERLAYS[this.overlayKind]; yearField.hidden = !o; about.textContent = o ? o.text + " Visible once you zoom in." : "";
+      const no = this.overlayNo = (this.overlayNo || 0) + 1;
+      let t = null;
+      if (o) { const y = Math.max(o.since, this.overlayYear); try { t = { ...raster(`${PLANETARY}data/v1/mosaic/${await mosaic(o.collection, `${y}-05-01T00:00:00Z/${y}-09-30T23:59:59Z`, o.filter)}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.png?${o.tiles}`, 15, o.source), minzoom: 8 }; } catch { about.textContent = "The image service is not responding right now."; } }
+      if (no !== this.overlayNo) return;
+      if (this.map.getLayer("extra")) this.map.removeLayer("extra"); if (this.map.getSource("extra")) this.map.removeSource("extra");
+      if (t) { this.map.addSource("extra", t); this.map.addLayer({ id: "extra", type: "raster", source: "extra", paint: { "raster-opacity": .85 } }, "countries"); }
+    };
+    year.oninput = () => { yearText.textContent = year.value; }; year.onchange = () => { this.overlayYear = +year.value; show(); };
+    this.menu.append(el("summary", "Layers"), el("div.sheet",
+      check("names", "Names and borders"), check("ports", "All ports, against a year ago"), check("routes", "Shipping routes"), check("countries", "Sea trade by country"),
+      select("Trade shown", Object.entries(this.info.metrics), this.metric, v => { this.metric = v; this.map.setPaintProperty("countries", "fill-color", diverging(v)); this.layers.add("countries"); this.menu.querySelectorAll("input[type=checkbox]")[3].checked = true; this.applyLayers(); }),
+      select("Background", [["imagery", "Aerial images"], ...Object.keys(this.info.nasa).filter(k => this.info.nasa[k]?.days?.length).map(k => [k, NASA[k]])], "imagery", v => { const n = this.info.nasa[v]; this.tiles(this.map, "nasa", n ? { url: n.days.at(-1).url, max: n.max } : null, "countries"); }),
+      select("Satellite layer", [["", "None"], ...Object.entries(OVERLAYS).map(([k, o]) => [k, o.name])], "", v => { this.overlayKind = v; show(); }), yearField, about,
+      el("p.scale", el("span", "−40%"), el("i"), el("span", "+40%"))));
+    document.addEventListener("pointerdown", e => { if (!this.menu.contains(e.target)) this.menu.open = false; });
+  }
+  applyLayers() { this.ready.then(() => { for (const l of ["names", "ports", "routes", "countries"]) this.map.setLayoutProperty(l, "visibility", this.layers.has(l) ? "visible" : "none"); }); }
+}
