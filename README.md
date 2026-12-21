@@ -27,7 +27,7 @@ The script creates the Python environment on first launch and opens http://local
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
 | Reliability | How often the measurements and the hypotheses were right |
 
-Colour always means change: magenta for more, blue for less, compared with the reference named next to the number. Hypotheses come from fixed rules and are labelled as such.
+Colour always means change: magenta for more, blue for less, compared with the reference named next to the number. Grey means that the measurement cannot tell, for example ship signals in the Gulf, the Red Sea and the Black Sea, where many ships sail without one. Counts from other sources are kept with their dates in `config/shipping_context.yaml`. Hypotheses come from fixed rules and are labelled as such.
 
 ### Before and after images
 

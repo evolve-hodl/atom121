@@ -1,5 +1,5 @@
 // The map: findings as dots, before/after swipe, coloured result images, optional layers.
-import { el, colorOf, day, fmt, api, MORE, LESS } from "./util.js";
+import { el, colorOf, day, fmt, api, MORE, LESS, STILL } from "./util.js";
 
 const IMAGERY = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const NAMES = "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
@@ -13,6 +13,10 @@ const OVERLAYS = {
 };
 const raster = (url, max, attribution, size = 256) => ({ type: "raster", tiles: [url], tileSize: size, maxzoom: max, attribution });
 const diverging = field => ["case", ["==", ["typeof", ["get", field]], "number"], ["interpolate", ["linear"], ["get", field], -40, LESS, -8, "#b9d8e6", 0, "#eef1f3", 8, "#efc3d8", 40, MORE], "#cfd6da"];
+// Where many ships sail without a signal, a change in the signals is no change in traffic: grey instead of a colour
+const ring = ([w, s, e, n]) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
+const portColor = areas => ["case", ["within", { type: "MultiPolygon", coordinates: areas.map(ring) }], STILL, diverging("change")];
+const tradeColor = (metric, countries) => ["case", ["in", ["get", "name"], ["literal", countries]], STILL, diverging(metric)];
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // One mosaic per year on Microsoft's Planetary Computer. The service forgets it after a day.
@@ -91,10 +95,10 @@ export class MapView {
     // From far away a plain map keeps the findings readable, the images fade in on the way down
     m.addLayer({ id: "land", type: "fill", source: "countries", maxzoom: 7, paint: { "fill-color": "#fbfcfc" } }, "imagery");
     m.addLayer({ id: "borders", type: "line", source: "countries", maxzoom: 7, paint: { "line-color": "#c6d0d6", "line-width": .7 } }, "imagery");
-    m.addLayer({ id: "countries", type: "fill", source: "countries", maxzoom: 7, layout: hidden, paint: { "fill-color": diverging("import"), "fill-opacity": .8, "fill-outline-color": "#fff" } });
+    m.addLayer({ id: "countries", type: "fill", source: "countries", maxzoom: 7, layout: hidden, paint: { "fill-color": tradeColor("import", this.info.silent_countries), "fill-opacity": .8, "fill-outline-color": "#fff" } });
     m.addLayer({ id: "routes", type: "line", source: "routes", maxzoom: 9, layout: hidden, paint: { "line-color": "#10222e", "line-opacity": .35, "line-width": .8 } });
     m.addLayer({ id: "names", type: "raster", source: "names", paint: { "raster-saturation": ["interpolate", ["linear"], ["zoom"], 5, -1, 8, 0], "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 6.5, .9] } });
-    m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": diverging("change"), "circle-stroke-color": "#10222e", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
+    m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": portColor(this.info.silent_areas), "circle-stroke-color": "#10222e", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
     m.addLayer({ id: "box-under", type: "line", source: "box", paint: { "line-color": "#10222e", "line-width": 4.5, "line-opacity": .45 } });
     m.addLayer({ id: "box", type: "line", source: "box", paint: { "line-color": "#fff", "line-width": 2 } });
     m.addLayer({ id: "point", type: "circle", source: "point", paint: { "circle-radius": 9, "circle-color": "rgba(255,255,255,.15)", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
@@ -154,7 +158,8 @@ export class MapView {
     this.hint?.remove();
     if (!h) return;
     const p = h.properties, f = h.layer.id === "findings" && this.findings.find(x => x.id === p.id), v = p[h.layer.id === "ports" ? "change" : this.metric];
-    const text = f ? el("div", el("b", f.name), el("div", f.headline)) : el("div", el("b", p.name), el("div", v == null || v === "null" ? "Too little traffic for a comparison" : `${fmt(+v, 0, true)}% against a year ago`));
+    const { lng, lat } = e.lngLat, silent = !f && (h.layer.id === "ports" ? this.info.silent_areas.some(([w, s, x, n]) => lng >= w && lng <= x && lat >= s && lat <= n) : this.info.silent_countries.includes(p.name));
+    const text = f ? el("div", el("b", f.name), el("div", f.headline)) : el("div", el("b", p.name), el("div", v == null || v === "null" ? "Too little traffic for a comparison" : `${fmt(+v, 0, true)}% ship signals against a year ago`), silent ? el("div", "Many ships here sail without a signal, so the real change is unknown.") : null);
     this.hint = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, maxWidth: "260px" }).setLngLat(e.lngLat).setDOMContent(text).addTo(this.map);
   }
 
@@ -253,10 +258,10 @@ export class MapView {
     year.oninput = () => { yearText.textContent = year.value; }; year.onchange = () => { this.overlayYear = +year.value; show(); };
     this.menu.append(el("summary", "Layers"), el("div.sheet",
       check("names", "Names and borders"), check("ports", "All ports, against a year ago"), check("routes", "Shipping routes"), check("countries", "Sea trade by country"),
-      select("Trade shown", Object.entries(this.info.metrics), this.metric, v => { this.metric = v; this.map.setPaintProperty("countries", "fill-color", diverging(v)); this.layers.add("countries"); this.menu.querySelectorAll("input[type=checkbox]")[3].checked = true; this.applyLayers(); }),
+      select("Trade shown", Object.entries(this.info.metrics), this.metric, v => { this.metric = v; this.map.setPaintProperty("countries", "fill-color", tradeColor(v, this.info.silent_countries)); this.layers.add("countries"); this.menu.querySelectorAll("input[type=checkbox]")[3].checked = true; this.applyLayers(); }),
       select("Background", [["imagery", "Aerial images"], ...Object.keys(this.info.nasa).filter(k => this.info.nasa[k]?.days?.length).map(k => [k, NASA[k]])], "imagery", v => { const n = this.info.nasa[v]; this.tiles(this.map, "nasa", n ? { url: n.days.at(-1).url, max: n.max } : null, "countries"); }),
       select("Satellite layer", [["", "None"], ...Object.entries(OVERLAYS).map(([k, o]) => [k, o.name])], "", v => { this.overlayKind = v; show(); }), yearField, about,
-      el("p.scale", el("span", "−40%"), el("i"), el("span", "+40%"))));
+      el("p.scale", el("span", "−40%"), el("i"), el("span", "+40%")), el("p.quiet", "Grey: many ships sail without a signal, change unknown.")));
     document.addEventListener("pointerdown", e => { if (!this.menu.contains(e.target)) this.menu.open = false; });
   }
   applyLayers() { this.ready.then(() => { for (const l of ["names", "ports", "routes", "countries"]) this.map.setLayoutProperty(l, "visibility", this.layers.has(l) ? "visible" : "none"); }); }

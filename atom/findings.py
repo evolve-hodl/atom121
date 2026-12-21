@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from atom import cache, crop_pipeline, development, interpretation, mining_monitor as mm, model, pipeline, watchlist
 from atom.analysis import facts
@@ -34,6 +35,10 @@ USE = {"bitcoin": "Bitcoin mining", "ai_hpc": "AI data centre", "mixed": "Bitcoi
 KIND = {"industry": "Industry", "logistics": "Logistics", "residential_area": "Residential area", "port": "Port", "mine": "Mine", "region": "City and region"}
 GULF = (47.5, 23.4, 56.4, 30.6)        # lon and lat of the ports behind the Strait of Hormuz
 BLACK_SEA = (27.3, 40.9, 42.0, 47.4)   # and of those behind the Bosporus
+RED_SEA = (32.2, 11.0, 44.0, 30.2)
+# Conflict areas where many ships sail without a signal or the signal is disturbed. Signal counts say little there.
+SILENT_AREAS = [GULF, (55.5, 24.0, 58.5, 27.3), RED_SEA, BLACK_SEA]
+SILENT_COUNTRIES = ["Bahrain", "Djibouti", "Eritrea", "Iran", "Iraq", "Israel", "Kuwait", "Oman", "Qatar", "Russia", "Saudi Arabia", "Sudan", "Ukraine", "United Arab Emirates", "Yemen"]
 
 
 # ---------------------------------------------------------------- small helpers
@@ -61,7 +66,7 @@ def spark(s: pd.Series, count: int = 36) -> list:
 
 
 def finding(theme: str, name: str, lat: float, lon: float, **more) -> dict:
-    """Common shape. direction: up, down or none. score only sorts the list."""
+    """Common shape. direction: up, down, none or unclear (measured, but the measurement cannot tell). score only sorts the list."""
     return {"id": ident(theme, name), "theme": theme, "name": name, "lat": lat, "lon": lon, "sub": "", "half_km": None, "zoom": 12.5,
             "headline": "", "value": "", "unit_note": "", "direction": "none", "score": 0.0, "note": "", "spark": [], "summary": "",
             "charts": [], "readings": [], "checks": [], "measurements": [], "limits": [], "as_of": "", "related": [], **more}
@@ -320,6 +325,14 @@ def places() -> list[dict]:
 AIS = "Only ships with their signal switched on are counted. In conflict areas many sail without it, so real traffic is higher than shown."
 
 
+def _in(box: tuple, lat: float, lon: float) -> bool:
+    return box[0] <= lon <= box[2] and box[1] <= lat <= box[3]
+
+
+def silent(lat: float, lon: float) -> bool:
+    return any(_in(b, lat, lon) for b in SILENT_AREAS)
+
+
 def _strait_chart(ident_: str, name: str) -> tuple[list, list]:
     if ident_ not in portwatch.STRAITS:  # the source limits requests, so only the main straits have a history
         return [], []
@@ -330,11 +343,11 @@ def _strait_chart(ident_: str, name: str) -> tuple[list, list]:
         print(f"[findings] strait {name}: {e!r}", flush=True)
         return [], []
     s = s[s.index >= "2022-06-01"].iloc[::-1].iloc[::7].iloc[::-1]
-    return [{"title": f"Ships per day, {name}", "unit": "ships", "decimals": 0, "note": "28-day average, IMF PortWatch.", "band": None, "marks": [], "reference": {"value": round(usual, 1), "label": "2023 average"}, "series": [{"name": "Ships per day", "role": "main", "points": points(s, 1)}]}], spark(s)
+    return [{"title": f"Ships with a signal per day, {name}", "unit": "ships", "decimals": 0, "note": "28-day average, IMF PortWatch.", "band": None, "marks": [], "reference": {"value": round(usual, 1), "label": "2023 average"}, "series": [{"name": "Ships with a signal", "role": "main", "points": points(s, 1)}]}], spark(s)
 
 
 def _port_rows(ports: list[dict]) -> list[dict]:
-    return [{"name": p["name"], "value": f"{number(p['change'], 0, True)}%", "period": f"{p['before']} to {p['current']} ships in 28 days", "clear": abs(p["change"]) >= 25, "strength": p["country"], "source": "IMF PortWatch"} for p in ports]
+    return [{"name": p["name"], "value": f"{number(p['change'], 0, True)}%", "period": f"{p['before']} to {p['current']} ships in 28 days", "clear": abs(p["change"]) >= 25, "strength": "signals only" if silent(p["lat"], p["lon"]) else p["country"], "source": "IMF PortWatch"} for p in ports]
 
 
 def shipping() -> list[dict]:
@@ -344,46 +357,56 @@ def shipping() -> list[dict]:
     by_name = {m["name"]: m for m in straits.values()}
     ch = lambda n: by_name[n]["change"] if n in by_name and by_name[n]["change"] is not None else 0.0
     out, used = [], set()
+    context = yaml.safe_load((watchlist.CONFIG / "shipping_context.yaml").read_text(encoding="utf-8")) or {}
 
     def strait(name: str, headline: str, summary: str, readings: list, checks: list, score: float, title: str | None = None, more: list = (), extra_ports: list = ()):
         m = by_name[name]
         charts, line = _strait_chart(m["id"], name)
         for other in more:
             charts += _strait_chart(by_name[other]["id"], other)[0]
-        rows = [{"name": n, "value": f"{number(ch(n), 0, True)}%", "period": f"{number(by_name[n]['before'])} to {number(by_name[n]['current'])} ships per day", "clear": abs(ch(n)) >= 15, "strength": "against 2023", "source": "IMF PortWatch"} for n in (name, *more)]
+        rows = [{"name": n, "value": f"{number(ch(n), 0, True)}%", "period": f"{number(by_name[n]['before'])} to {number(by_name[n]['current'])} ships per day", "clear": abs(ch(n)) >= 15, "strength": "signals only, against 2023" if silent(by_name[n]["lat"], by_name[n]["lon"]) else "against 2023", "source": "IMF PortWatch"} for n in (name, *more)]
         out.append(finding("shipping", title or name, m["lat"], m["lon"], sub="Strait" if not title else f"Shipping, {name}", zoom=5.0, headline=headline, value=f"{number(m['change'], 0, True)}%", unit_note="against 2023",
-                           direction="up" if m["change"] > 0 else "down", score=score, note=f"{number(m['current'])} ships a day, {number(m['before'])} in 2023", spark=line, summary=summary, charts=charts, readings=readings, checks=checks,
+                           direction="up" if m["change"] > 0 else "down", change=m["change"], score=score, note=f"{number(m['current'])} ships a day, {number(m['before'])} in 2023", spark=line, summary=summary, charts=charts, readings=readings, checks=checks,
                            measurements=rows + _port_rows(list(extra_ports)), limits=[AIS, "The comparison period is January to October 2023, before the crises in the Red Sea and at Hormuz."], as_of=until))
         used.update((name, *more))
 
     changed = [p for p in ports.values() if p["change"] is not None]
-    inside = lambda box: sorted((p for p in changed if box[0] <= p["lon"] <= box[2] and box[1] <= p["lat"] <= box[3] and p["before"] >= 60), key=lambda p: -p["before"])
-    gulf, black_sea = inside(GULF), inside(BLACK_SEA)
-    untested = "This reading combines two measurements. It has not been tested against the past."
-    if ch("Strait of Hormuz") <= -40:
-        falling = [p for p in gulf if p["change"] <= -25]
-        strait("Strait of Hormuz", f"Almost no visible ship traffic: {number(-ch('Strait of Hormuz'))}% below 2023" if ch("Strait of Hormuz") <= -85 else f"Ship traffic {number(-ch('Strait of Hormuz'))}% below 2023",
-               f"{len(falling)} of {len(gulf)} larger ports behind the strait also report clearly fewer ships than a year ago. " + ("The drop in the ports supports the drop in the strait." if gulf and len(falling) > len(gulf) / 2 else "The ports only partly confirm it."),
-               [reading("Gulf exports could be reaching the market by other routes or not at all", "The strait and the ports behind it fell together. If ships had only switched off their signals in the strait, ports further inside should look closer to normal.", untested,
-                        [AIS, "Signal jamming in the region also hides ships that are in port."])],
-               ["Compare with tanker counts at Fujairah and Yanbu, which lie outside the strait.", "Check official export figures of Gulf producers. They lag by one to two months.", "Look at the port images on the map: ships at berth are visible in aerial images."],
-               97, extra_ports=gulf[:10])
-        used.update(p["id"] for p in gulf)
-    if ch("Bab el-Mandeb") <= -25 and ch("Cape of Good Hope") >= 15:
-        strait("Bab el-Mandeb", f"Ships still avoid the Red Sea: {number(-ch('Bab el-Mandeb'))}% fewer here, {number(ch('Cape of Good Hope'))}% more around Africa",
-               f"Bab el-Mandeb and the Suez Canal ({number(ch('Suez Canal'), 0, True)}%) lost traffic while the Cape of Good Hope gained. The three series fit together as one detour.",
+    inside = lambda box: sorted((p for p in changed if _in(box, p["lat"], p["lon"]) and p["before"] >= 60), key=lambda p: -p["before"])
+    untested = "This reading combines several measurements. It has not been tested against the past."
+
+    def hidden(name: str, headline: str, summary: str, text: str, against: list, checks: list, box: tuple, title: str | None = None, more: list = ()):
+        """A count that cannot be told apart from ships sailing without a signal. Never shown as more or less traffic."""
+        near = inside(box)
+        strait(name, headline, summary, [reading("The size of the real drop is unknown", text, untested, against)], checks, 30, title=title, more=more, extra_ports=near[:10])
+        used.update(p["id"] for p in near)
+        out[-1].update(direction="unclear", value="Unclear", unit_note=f"signals {number(ch(name), 0, True)}%", note=f"{number(by_name[name]['current'])} ships a day with a signal, {number(by_name[name]['before'])} in 2023",
+                       other_counts=context.get(name, []))
+
+    if ch("Strait of Hormuz") <= -25:
+        hidden("Strait of Hormuz", f"Ship signals down {number(-ch('Strait of Hormuz'))}%, real traffic unknown",
+               f"PortWatch sees {number(by_name['Strait of Hormuz']['current'])} ships a day with their signal on, {number(by_name['Strait of Hormuz']['before'])} in 2023. That is not the real traffic: many ships cross with the signal switched off.",
+               "Both are likely: fewer ships cross, and many of those that do are invisible to this source. The ports behind the strait do not settle it, because ships there can be silent too.",
+               ["Counts that include silent ships and estimates of oil volumes show clearly more traffic than the signals."],
+               ["Read the other counts below and look for newer ones from the same sources.", "Check official export figures of Gulf producers. They lag by one to two months.", "Look at the port images on the map: ships at berth are visible from above even without a signal."], GULF)
+    if ch("Bab el-Mandeb") <= -25:
+        hidden("Bab el-Mandeb", f"Fewer ship signals in the Red Sea, {number(-ch('Bab el-Mandeb'))}% below 2023",
+               f"The Suez Canal shows {number(-ch('Suez Canal'))}% fewer signals than in 2023, the Cape of Good Hope {number(ch('Cape of Good Hope'))}% more. A detour is real, but its present size cannot be read from signals.",
+               "More ships around Africa support a detour. How many still avoid the Red Sea is open, because ships in this conflict area also sail without a signal.",
+               ["The canal's own count can grow while the signals hardly move."],
+               ["Compare with the monthly count of the Suez Canal Authority.", "Compare with published container freight rates for Asia to Europe."], RED_SEA, title="Red Sea", more=("Suez Canal",))
+    if ch("Bosporus") <= -25:
+        hidden("Bosporus", f"{number(-ch('Bosporus'))}% fewer ship signals than in 2023, cause open",
+               "The Bosporus is the only way out of the Black Sea, where ships are attacked and signals are disturbed. Fewer signals can mean fewer ships or more silent ones.",
+               "If the drop is real, less grain, oil and metal leaves the Black Sea. If ships only went silent, trade is unchanged. The signals alone cannot decide this.",
+               ["Before the signals fell in summer 2026, the official Turkish count was already higher than the count from signals."],
+               ["Look for the official Turkish passage count for the third quarter of 2026.", "Compare with official grain and crude export figures. They lag by one to two months."], BLACK_SEA)
+        used.add("Kerch Strait")
+    if ch("Cape of Good Hope") >= 15:
+        strait("Cape of Good Hope", f"{number(ch('Cape of Good Hope'))}% more ships take the way around Africa than in 2023",
+               "This route lies outside the conflict areas, so its count is more dependable than the one in the Red Sea.",
                [reading("Longer routes tie up ships", "The way around Africa takes roughly one to two weeks longer between Asia and Northern Europe. The same trade then needs more ships, which can keep freight capacity scarce.", untested,
                         ["New ships delivered since 2023 may already cover the longer routes.", "The Cape also gains from trade that never used the canal."])],
-               ["Watch the Suez curve first: carriers return there before the Cape traffic falls.", "Compare with published container freight rates for Asia to Europe."],
-               82, title="Red Sea detour", more=("Suez Canal", "Cape of Good Hope"))
-    if ch("Bosporus") <= -25:
-        falling = [p for p in black_sea if p["change"] <= -25]
-        strait("Bosporus", f"{number(-ch('Bosporus'))}% fewer ships than in 2023 on the only way out of the Black Sea",
-               f"{len(falling)} of {len(black_sea)} larger ports around the Black Sea report clearly fewer ships than a year ago" + (f", most of all {' and '.join(p['name'] for p in sorted(falling, key=lambda p: p['change'])[:2])}." if falling else "."),
-               [reading("Less grain, oil and metal could be leaving the Black Sea by ship", "The Bosporus is the only exit. Fewer passages mean less cargo, or the same cargo on fewer and larger ships.", untested, ["Fewer but larger ships would carry the same cargo.", "Ports that drop to almost zero can also be a gap in the signals: interference is common in this war zone."])],
-               ["Compare with official grain and crude export figures. They lag by one to two months.", "Open the port area on the map: ships at berth are visible in aerial images even without a signal."], 72, extra_ports=black_sea[:10])
-        used.update(p["id"] for p in black_sea)
-        used.add("Kerch Strait")
+               ["Watch the Suez Canal count: when carriers return there, the Cape traffic should fall.", "Compare with published container freight rates for Asia to Europe."], 62)
     texts = {"Panama Canal": ("Capacity or demand on the canal is below 2023", "The canal depends on lake water, which limits the number of slots in dry years. Lower traffic can also mean that shippers chose another route.", ["Larger ships can carry the same cargo with fewer passages."])}
     for name, m in by_name.items():
         if name in used or m["change"] is None or m["before"] < 8:
@@ -400,7 +423,7 @@ def shipping() -> list[dict]:
         if not big:
             out[-1]["direction"] = "none"
     # Single ports with a large swing that no strait explains
-    rest = sorted((p for p in changed if p["id"] not in used and p["before"] >= 120 and abs(p["change"]) >= 45), key=lambda p: -abs(p["change"]) * math.sqrt(p["before"]))
+    rest = sorted((p for p in changed if p["id"] not in used and not silent(p["lat"], p["lon"]) and p["before"] >= 120 and abs(p["change"]) >= 45), key=lambda p: -abs(p["change"]) * math.sqrt(p["before"]))
     for p in rest[:12]:
         near = sorted((q for q in changed if q["country"] == p["country"] and q["id"] != p["id"]), key=lambda q: -q["before"])[:6]
         same = [q for q in near if q["change"] * p["change"] > 0 and abs(q["change"]) >= 15]
@@ -412,7 +435,7 @@ def shipping() -> list[dict]:
             title, text = "Probably a wider effect, not just this port", "Several ports of the country moved together. That points to trade, weather or sanctions rather than to the port itself."
         else:
             title, text = "Probably specific to this port", "Other ports of the country did not follow. Typical reasons are maintenance, a strike, a new terminal or ships that moved to a neighbouring port."
-        out.append(finding("shipping", p["name"], p["lat"], p["lon"], sub=f"Port, {p['country']}", zoom=12.3, headline=("Hardly any ship calls recorded any more" if gone else f"{number(abs(p['change']))}% {'fewer' if p['change'] < 0 else 'more'} ship calls than a year ago"),
+        out.append(finding("shipping", p["name"], p["lat"], p["lon"], sub=f"Port, {p['country']}", zoom=12.3, headline=("Hardly any ship signals recorded any more" if gone else f"{number(abs(p['change']))}% {'fewer' if p['change'] < 0 else 'more'} ship calls recorded than a year ago"),
                            value=f"{number(p['change'], 0, True)}%", unit_note="in a year", direction="up" if p["change"] > 0 else "down", score=min(12 + 0.35 * abs(p["change"]), 48) - (18 if jump else 0), note=f"{p['current']} ships in 28 days, {p['before']} a year ago",
                            summary=(f"{len(same)} of the {len(near)} largest other ports in {p['country']} moved clearly in the same direction." if near else "There is no second port in this country to compare with."),
                            readings=[reading(title, text, "This reading has not been tested against the past.", ["Gaps in the ship signals can cause jumps this large."])] if near else [],

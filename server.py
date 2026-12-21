@@ -104,7 +104,7 @@ async def api_compare(request: Request) -> JSONResponse:
         countries = [c for c in geodata.read("countries").values() if c.get("import") is not None and (c.get("import_t") or 0) >= 300_000]
         return {"campuses": findings.load("campuses"), "places": [{k: v for k, v in f.items() if k != "charts"} for f in findings.load("places")],
                 "shipping": [{k: v for k, v in f.items() if k != "charts"} for f in findings.load("shipping")], "crops": [{k: v for k, v in f.items() if k != "charts"} for f in findings.load("crops")],
-                "countries": sorted(countries, key=lambda c: -c["import_t"])[:16], "unsure": geodata.UNSURE}
+                "countries": sorted(countries, key=lambda c: -c["import_t"])[:16], "unsure": geodata.UNSURE, "silent_countries": findings.SILENT_COUNTRIES}
     return JSONResponse(await run_in_threadpool(collect))
 
 
@@ -140,7 +140,7 @@ async def api_map(request: Request) -> JSONResponse:
         imagery = [{"date": v["date"], "url": v["url"].replace("{level}", "{z}").replace("{row}", "{y}").replace("{col}", "{x}")} for v in per_year.values()]
         info = geodata.TARGET / "info.json"
         d = json.loads(info.read_text()) if info.exists() else {}
-        return {"imagery": imagery, "nasa": d.get("nasa", {}), "version": d.get("version", 0), "until": d.get("until", ""), "metrics": geodata.METRICS,
+        return {"imagery": imagery, "nasa": d.get("nasa", {}), "version": d.get("version", 0), "until": d.get("until", ""), "silent_areas": findings.SILENT_AREAS, "silent_countries": findings.SILENT_COUNTRIES, "metrics": geodata.METRICS,
                 "layers": [p.stem for p in geodata.TARGET.glob("*.geojson")], "first_year": 1985, "last_year": satellite.available_years("landsat", 1985)[-1],
                 "categories": {k: v["name"] for k, v in watchlist.load_rules().items()}, "naip_buildings": buildings.available()}
     return JSONResponse(await run_in_threadpool(collect))

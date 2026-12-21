@@ -1,0 +1,17 @@
+# What other sources counted in waters where many ships sail without a signal.
+# Every entry keeps its date: it describes that day or period, not today. Add newer entries on top.
+Strait of Hormuz:
+  - text: "Windward counted 24 passages on 27 September 2026, 14 of them by ships without a signal. PortWatch, the source used here, recorded 1 that day."
+    source: hormuz.now, citing Windward and IMF PortWatch
+    url: https://hormuz.now/faq
+  - text: "Kpler estimated oil flows out of the Gulf at 8.3 million barrels a day in the week to 11 November 2026, about 48% of the level before the war. Preliminary."
+    source: hormuz.now, citing Kpler
+    url: https://hormuz.now/faq
+Bab el-Mandeb:
+  - text: "The Suez Canal Authority counted 1,490 ships in October 2026, 32% more than a year before and the busiest month since October 2023."
+    source: Egypt Today
+    url: https://www.egypttoday.com/Article/1/150437/Suez-Canal-records-highest-monthly-vessel-traffic-since-Red-Sea
+Bosporus:
+  - text: "Turkish authorities counted 19,277 ships in the first half of 2026, about 107 a day and nearly as many as a year before (19,381). No official count for the months after June was found."
+    source: Daily Sabah, citing the Directorate General of Maritime Affairs
+    url: https://www.dailysabah.com/business/transportation/over-40000-ships-transit-turkish-straits-in-1st-half-of-2026

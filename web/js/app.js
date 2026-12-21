@@ -70,6 +70,7 @@ async function openFinding(id) {
     f.checks.length ? section("What to check next", el("ul.checks", f.checks.map(c => el("li", c)))) : null,
     plan(f),
     related.length ? section("Related", el("div.findings.small", related.map(row))) : null,
+    f.other_counts?.length ? section("What other sources counted", el("ul.plain", f.other_counts.map(o => el("li", o.text, " ", el("a", { href: o.url, target: "_blank", rel: "noopener" }, o.source))))) : null,
     others.length ? section(f.theme === "shipping" ? "The other routes" : "More measurements over time", others.map(c => chart(c, "none"))) : null,
     f.measurements.length ? section("All numbers", measurementTable(f.measurements)) : null,
     f.limits.length ? section("What this cannot show", el("ul.plain", f.limits.map(t => el("li", t)))) : null,

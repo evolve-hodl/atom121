@@ -1,5 +1,5 @@
 // All observed places side by side.
-import { el, svg, api, fmt, day, stated, time, colorOf, MORE, LESS, INK } from "./util.js";
+import { el, svg, api, fmt, day, stated, time, colorOf, MORE, LESS, STILL, INK } from "./util.js";
 import { chart, markShape, sparkline } from "./charts.js";
 
 const STATE = { passed: 0, soon: 1, later: 2, delayed: 3, done: 4, none: 5 };
@@ -43,16 +43,16 @@ function places(list) {
     el("p.source", "Own land cover model on Sentinel-2. “Agree” means that night lights and radar show the same direction."));
 }
 
-function diverging(list, value, label, detail, link, limit = 100) {
-  return el("div.ranks", list.map(f => { const v = value(f), w = Math.min(Math.abs(v), limit) / limit * 50; return el(link ? "a" : "div.item", link ? { href: open(f) } : {}, el("span", label(f)), el("div.track", el("i", { style: `width:${w}%;${v < 0 ? "right:50%" : "left:50%"};background:${v < 0 ? LESS : MORE}` })), el("b", `${fmt(v, 0, true)}%`), el("span.quiet", detail(f))); }));
+function diverging(list, value, label, detail, link, unclear = () => false, limit = 100) {
+  return el("div.ranks", list.map(f => { const v = value(f), w = Math.min(Math.abs(v), limit) / limit * 50; return el(link ? "a" : "div.item", link ? { href: open(f) } : {}, el("span", label(f)), el("div.track", el("i", { style: `width:${w}%;${v < 0 ? "right:50%" : "left:50%"};background:${unclear(f) ? STILL : v < 0 ? LESS : MORE}` })), el("b", `${fmt(v, 0, true)}%`), el("span.quiet", detail(f))); }));
 }
 
 function shipping(d) {
-  const pc = f => parseFloat(f.value.replace("−", "-")), straits = d.shipping.filter(f => /^Strait|^Shipping/.test(f.sub)).sort((a, b) => pc(a) - pc(b));
-  return el("section", el("h2", "Shipping: which routes lost or gained traffic?"), el("p.lead", "Ships per day in the last 28 days, against the average of January to October 2023, before the crises in the Red Sea and at Hormuz."),
-    diverging(straits, pc, f => f.name, f => f.note, true),
-    d.countries.length ? [el("h3", "Seaborne imports by country, against a year ago"), diverging(d.countries, c => c.import, c => c.name, c => `${fmt(c.import_t / 1e6, 1)} million tonnes a day` + (Math.abs(c.import) > d.unsure ? ", possibly a gap in the signals" : ""), false)] : null,
-    el("p.source", "IMF PortWatch, from ship signals. In conflict areas many ships sail without a signal."));
+  const pc = f => f.change, straits = d.shipping.filter(f => /^Strait|^Shipping/.test(f.sub)).sort((a, b) => pc(a) - pc(b));
+  return el("section", el("h2", "Shipping: where did the number of ship signals change?"), el("p.lead", "Ships with their signal on, per day in the last 28 days, against January to October 2023. Grey bars lie in conflict areas: many ships are silent there, so the real change is unknown."),
+    diverging(straits, pc, f => f.name, f => f.note, true, f => f.direction === "unclear"),
+    d.countries.length ? [el("h3", "Seaborne imports by country, against a year ago"), diverging(d.countries, c => c.import, c => c.name, c => `${fmt(c.import_t / 1e6, 1)} million tonnes a day` + (d.silent_countries.includes(c.name) ? ", many silent ships" : Math.abs(c.import) > d.unsure ? ", possibly a gap in the signals" : ""), false, c => d.silent_countries.includes(c.name))] : null,
+    el("p.source", "IMF PortWatch, from ship signals. Ships that switch it off are not counted."));
 }
 
 function crops(list) {
