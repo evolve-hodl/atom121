@@ -338,7 +338,8 @@ def _place(place: dict) -> dict | None:
     out = finding("places", title, place["lat"], place["lon"], sub=f"{KIND.get(place['kind'], place['kind'])}, {2 * place['half_width_km']:.0f} × {2 * place['half_width_km']:.0f} km", half_km=place["half_width_km"], zoom=12.2,
                   headline=head, value=value, unit_note=f"since {since}", direction=direction, score=min(score, 95), note=(f"{len(agree) + 1} of {len(signals) + 1} satellites agree" if direction != "none" and signals else "Within the usual variation"),
                   spark=spark(f["built"]), summary=summary, charts=charts, readings=readings, checks=list(dict.fromkeys(checks))[:4], measurements=measured, as_of=str(f["day"].iloc[-1])[:10],
-                  limits=["One image per year: drought, snow and season can look like change.", "Official figures cover the whole county, region or country, not this square."])
+                  limits=["One image per year: drought, snow and season can look like change.", "Official figures cover the whole county, region or country, not this square."]
+                  + (["EU building data (GHSL) could not be loaded this time, so housing, commercial buildings and population are missing here, not zero."] if "buildings" in b.get("missing", []) else []))
     out["growth"] = True
     out["per_year"] = round(m["built"]["percent"], 1) if "built" in m else None
     return out
