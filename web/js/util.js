@@ -53,10 +53,76 @@ export const time = v => typeof v === "number" ? Date.UTC(v, 6, 1) : Date.parse(
 
 // Like replaceChildren, but leaves out what is missing
 export const fill = (node, ...children) => node.replaceChildren(...children.flat(3).filter(c => c != null && c !== false));
+// Keeps a number and its unit on one line
+export const tied = t => t.replace(/(\d) (?=(ha|km²|m²|°C)(\W|$))/g, "$1\u00a0");
 export const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function toast(text) {
-  const t = document.querySelector(".toast");
-  t.textContent = text; t.hidden = false;
-  clearTimeout(t.timer); t.timer = setTimeout(() => { t.hidden = true; }, 6000);
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+// Waits for an animation, but never longer than ms: in a background tab animations stand still
+const done = (a, ms) => Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, ms))]);
+
+const PATHS = { chevron: "m4 6 4 4 4-4", close: "m4 4 8 8m0-8-8 8", layers: "M8 2.2 14 5.4 8 8.6 2 5.4zM2.6 8.6 8 11.4l5.4-2.8M2.6 11.4 8 14.2l5.4-2.8", check: "m3.5 8.4 3 3 6-6.6" };
+export const icon = (name, cls = "") => svg("svg", { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "icon " + cls }, svg("path", { d: PATHS[name], pathLength: name === "check" ? 1 : null }));
+
+// New content comes in softly. Short, because it happens on every click.
+export function enter(node) {
+  if (!calm()) node.animate([{ opacity: 0, filter: "blur(4px)", translate: "0 5px" }, { opacity: 1, filter: "blur(0)", translate: "0 0" }], { duration: 190, easing: EASE });
+  return node;
+}
+export const shake = node => { if (!calm()) node.animate({ translate: [0, -6, 5, -3, 2, 0].map(x => x + "px 0") }, { duration: 320, easing: "ease-out" }); };
+
+// One choice out of a few: [[value, name, full name]]
+export function segments(label, options, value, pick) {
+  const buttons = options.map(([v, n, full]) => el("button", { type: "button", "data-v": v, title: full, onclick: () => { if (v !== box.value) { box.classList.add("moving"); box.set(v); pick(v); } } }, n)), box = el("div.segments", { role: "group", "aria-label": label }, buttons);
+  const place = () => { const b = buttons.find(b => b.dataset.v === box.value); if (b?.offsetWidth) { box.style.setProperty("--left", b.offsetLeft - 4 + "px"); box.style.setProperty("--right", box.clientWidth - b.offsetLeft - b.offsetWidth - 4 + "px"); box.style.setProperty("--up", b.offsetTop - 4 + "px"); box.style.setProperty("--down", box.clientHeight - b.offsetTop - b.offsetHeight - 4 + "px"); } };
+  box.set = v => { box.value = v; for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.v === v)); place(); };
+  box.set(value);
+  const watch = new ResizeObserver(place); watch.observe(box); buttons.forEach(b => watch.observe(b));
+  return box;
+}
+
+// Grey shapes in the size of what is coming, only shown when it takes a moment
+const bone = (w, h) => el("div.bone", { style: `width:${w};height:${h}px` });
+export const bones = kind => el("div.bones", { role: "status", "aria-label": "Loading" }, kind === "list" ? [bone("55%", 30), bone("92%", 16), bone("100%", 40), Array.from({ length: 6 }, () => el("div.pair", el("div.bones", bone("45%", 13), bone("95%", 17), bone("60%", 13)), bone("100%", 42)))]
+  : kind === "page" ? [bone("30%", 38), bone("60%", 18), el("div", { style: "height:36px" }), bone("50%", 26), Array.from({ length: 9 }, () => bone("100%", 30))]
+  : [bone("40%", 34), bone("35%", 18), bone("90%", 30), bone("65%", 30), bone("100%", 62), bone("100%", 178)]);
+export function later(show, ms = 180) { const t = setTimeout(show, ms); return () => clearTimeout(t); }
+
+// A running job: what happens, and how long it has been running
+export function busy(title, text) {
+  const start = Date.now(), clock = el("span", { "aria-hidden": "true" }, "0:00"), box = el("div.busy", el("b", el("span.wait", title), clock), el("p", text));
+  const t = setInterval(() => { if (!box.isConnected) return clearInterval(t); const s = Math.round((Date.now() - start) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
+  return box;
+}
+
+export function toast(text, ok = false) {
+  const box = document.querySelector("#messages"), t = el(ok ? "div.toast" : "div.toast.plainly", ok ? icon("check") : null, text);
+  box.replaceChildren(t);
+  if (!calm()) t.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 300, easing: EASE });
+  setTimeout(async () => {
+    if (t.isConnected && !calm()) await done(t.animate({ opacity: 0, transform: "translateY(8px)" }, { duration: 150, easing: "ease-in", fill: "forwards" }), 250);
+    t.remove();
+  }, ok ? 4000 : 7000);
+}
+
+export function ask(title, text, yes) {
+  return new Promise(resolve => {
+    const d = el("dialog", { "aria-label": title }, el("h2", title), el("p", text), el("div", el("button.secondary", { type: "button", onclick: () => d.close() }, "Keep it"), el("button.danger", { type: "button", onclick: () => d.close("yes") }, yes)));
+    d.addEventListener("close", () => { d.remove(); resolve(d.returnValue === "yes"); });
+    d.addEventListener("click", e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } });
+    document.body.append(d); d.showModal();
+  });
+}
+
+// Empties a field. The words dissolve, the field can be used at once.
+export function clearField(input) {
+  const text = input.value;
+  input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus();
+  if (!text || calm()) return;
+  const cs = getComputedStyle(input), ghost = el("div.ghost", { "aria-hidden": "true" }, text.split(/(?<=\s)/).map(w => el("span", w)));
+  Object.assign(ghost.style, { left: input.offsetLeft + "px", top: input.offsetTop + "px", width: input.offsetWidth + "px", height: input.offsetHeight + "px", paddingLeft: parseFloat(cs.paddingLeft) + 1 + "px", font: cs.font, color: cs.color });
+  ghost.style.lineHeight = input.offsetHeight + "px";
+  input.after(ghost);
+  Promise.all([...ghost.children].map((s, i) => done(s.animate({ opacity: 0, translate: "0 5px", filter: "blur(6px)" }, { duration: 220, delay: i * 30, easing: "ease-out", fill: "forwards" }), 900))).then(() => ghost.remove());
 }

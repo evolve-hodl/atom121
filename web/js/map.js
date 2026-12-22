@@ -1,5 +1,5 @@
 // The map: findings as dots, before/after swipe, coloured result images, optional layers.
-import { el, colorOf, day, fmt, api, MORE, LESS, STILL } from "./util.js";
+import { el, colorOf, day, fmt, api, icon, calm, MORE, LESS, STILL } from "./util.js";
 
 const IMAGERY = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const NAMES = "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
@@ -17,7 +17,6 @@ const diverging = field => ["case", ["==", ["typeof", ["get", field]], "number"]
 const ring = ([w, s, e, n]) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
 const portColor = areas => ["case", ["within", { type: "MultiPolygon", coordinates: areas.map(ring) }], STILL, diverging("change")];
 const tradeColor = (metric, countries) => ["case", ["in", ["get", "name"], ["literal", countries]], STILL, diverging(metric)];
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // One mosaic per year on Microsoft's Planetary Computer. The service forgets it after a day.
 const mosaics = new Map();
@@ -62,8 +61,8 @@ export class MapView {
     this.surface = el("div.map"); this.before = el("div.map.before", { inert: true });
     this.handle = el("div.handle", { tabindex: 0, role: "slider", "aria-label": "Divider between the earlier and the later image", "aria-valuemin": 0, "aria-valuemax": 100 }, el("span", { "aria-hidden": "true" }));
     this.dateA = el("div.date.a"); this.dateB = el("div.date.b");
-    this.bar = el("div.bar", { hidden: true }); this.legend = el("div.legend", { hidden: true });
-    this.menu = el("details.menu");
+    this.bar = el("div.bar", { hidden: true }); this.barExtra = el("div"); this.legend = el("div.legend", { hidden: true });
+    this.menu = el("div.menu");
     root.append(this.surface, this.before, this.handle, this.dateA, this.dateB, this.legend, this.bar, this.menu);
     this.map = new maplibregl.Map({ container: this.surface, center: [18, 24], zoom: this.worldZoom(), minZoom: .6, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
       style: { version: 8, sources: { imagery: raster(IMAGERY, 18, "Imagery: Esri, Maxar, Earthstar Geographics") }, layers: [{ id: "ground", type: "background", paint: { "background-color": "#dce5ea" } },
@@ -76,12 +75,12 @@ export class MapView {
     this.map.on("move", () => { this.follow(); this.placeLabels(); });
     this.map.on("click", e => this.click(e));
     this.map.on("mousemove", e => this.hover(e));
-    this.map.on("mouseout", () => this.hint?.remove());
+    this.map.on("mouseout", () => { this.hint?.remove(); this.over(null); });
     new ResizeObserver(() => { this.map.resize(); this.second?.resize(); this.split(this.divider); }).observe(root);
     const drag = e => this.split((e.clientX - root.getBoundingClientRect().left) / root.clientWidth);
-    this.handle.onpointerdown = e => { e.preventDefault(); this.handle.focus(); this.handle.setPointerCapture(e.pointerId); this.handle.onpointermove = drag; };
+    this.handle.onpointerdown = e => { e.preventDefault(); this.touched = true; this.handle.focus(); this.handle.setPointerCapture(e.pointerId); this.handle.onpointermove = drag; };
     this.handle.onpointerup = this.handle.onpointercancel = () => { this.handle.onpointermove = null; };
-    this.handle.onkeydown = e => { const d = { ArrowLeft: -.04, ArrowRight: .04 }[e.key]; if (d) { e.preventDefault(); this.split(this.divider + d); } };
+    this.handle.onkeydown = e => { const d = { ArrowLeft: -.04, ArrowRight: .04 }[e.key]; if (d) { e.preventDefault(); this.touched = true; this.split(this.divider + d); } };
     this.buildMenu();
   }
   worldZoom() { return Math.max(.9, Math.log2(this.root.clientWidth / 512) + .05); }
@@ -105,6 +104,8 @@ export class MapView {
     const r = f => ["+", ["*", ["get", "r"], f], ["case", ["get", "active"], 3, 0]];
     m.addLayer({ id: "findings", type: "circle", source: "findings", layout: { "circle-sort-key": ["get", "score"] }, paint: { "circle-color": ["get", "color"], "circle-opacity": ["case", ["get", "changed"], .92, .0], "circle-stroke-color": ["case", ["get", "changed"], "#fff", "#46565f"], "circle-stroke-width": ["case", ["get", "changed"], 1.8, 1.4],
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, r(.8), 6, r(1.3)] } });
+    // Ring around the finding whose row is under the pointer
+    m.addLayer({ id: "hot", type: "circle", source: "findings", filter: ["==", ["get", "id"], ""], paint: { "circle-color": "transparent", "circle-stroke-color": "#10222e", "circle-stroke-width": 2.2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", 4, r(.8)], 6, ["+", 4, r(1.3)]] } });
   }
 
   // --- Findings ---
@@ -122,10 +123,17 @@ export class MapView {
       this.placeLabels();
     });
   }
-  // Strongest first, a label that would cover another one stays hidden
+  highlight(id) {
+    if (id === this.hotId) return;
+    this.hotId = id;
+    this.ready.then(() => { this.map.setFilter("hot", ["==", ["get", "id"], this.hotId || ""]); this.placeLabels(); });
+  }
+  over(id) { if (id !== this.overId) { this.overId = id; this.on.over?.(id); } }
+  // The one pointed at first, then strongest first. A label that would cover another one stays hidden
   placeLabels() {
     const taken = [], W = this.root.clientWidth, H = this.root.clientHeight;
-    for (const l of this.labels) {
+    for (const l of [...this.labels].sort((a, b) => (b.f.id === this.hotId) - (a.f.id === this.hotId))) {
+      l.classList.toggle("hot", l.f.id === this.hotId);
       const p = this.map.project([l.f.lon, l.f.lat]), w = l.w ??= l.offsetWidth, h = 24, r = 9 + l.f.score / 11;
       const left = p.x + r + w > W - 8, x = left ? p.x - r - w : p.x + r, y = p.y - h / 2, b = [x - 4, y - 3, x + w + 4, y + h + 3];
       const ok = p.x > 0 && p.y > 0 && p.x < W && p.y < H && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
@@ -155,7 +163,7 @@ export class MapView {
   }
   hover(e) {
     const h = this.hits(e)[0]; this.map.getCanvas().style.cursor = h ? "pointer" : "";
-    this.hint?.remove();
+    this.hint?.remove(); this.over(h?.layer.id === "findings" ? h.properties.id : null);
     if (!h) return;
     const p = h.properties, f = h.layer.id === "findings" && this.findings.find(x => x.id === p.id), v = p[h.layer.id === "ports" ? "change" : this.metric];
     const { lng, lat } = e.lngLat, silent = !f && (h.layer.id === "ports" ? this.info.silent_areas.some(([w, s, x, n]) => lng >= w && lng <= x && lat >= s && lat <= n) : this.info.silent_countries.includes(p.name));
@@ -173,18 +181,19 @@ export class MapView {
   // Offers imagery of different years at this place. `from`: year to start with, null hides the bar
   imagery(from, lon, lat, start_with = "world") {
     const no = this.imageryNo = (this.imageryNo || 0) + 1;
-    this.stopSwipe(); this.bar.hidden = from == null;
+    this.stopSwipe(); this.bar.hidden = from == null; this.touched = false; this.fresh = true; this.barExtra.replaceChildren();
     if (from == null) return;
     const lists = { world: this.info.imagery, recent: recent(lat) }, label = v => v.name || (v.exact ? day(v.date) : v.date.slice(0, 4)), pick = (list, y) => Math.max(0, list.findLastIndex(v => +v.date.slice(0, 4) <= y));
     const a = el("select", { "aria-label": "Earlier image" }), b = el("select", { "aria-label": "Later image" }), kind = el("select", { "aria-label": "Image source" }, el("option", { value: "recent" }, "Satellite, up to date (10 m)"), el("option", { value: "world" }, "Aerial, sharp but older"));
-    const button = el("button.primary", { type: "button", onclick: () => this.swipe ? this.stopSwipe() : start() }), note = el("p");
+    const button = el("button.primary", { type: "button", onclick: () => { start(); close.focus(); } }, "Compare before and after"), close = el("button.round", { type: "button", "aria-label": "Hide comparison", title: "Hide comparison", onclick: () => { this.stopSwipe(); button.focus(); } }, icon("close")), arrow = icon("chevron", "to"), note = el("p");
     kind.value = start_with;
     const NOTE = { recent: "Sentinel-2, 10 m per pixel. Current, but single buildings are only just visible.", world: "Years show when the map was published. The photo itself can be one to three years older.", naip: "Exact flight dates. US government imagery (NAIP)." };
     const fill = () => { for (const [s, i] of [[a, pick(lists[kind.value], from)], [b, lists[kind.value].length - 1]]) { s.replaceChildren(...lists[kind.value].map((v, n) => el("option", { value: n }, label(v)))); s.value = i; } };
-    const sync = this.syncBar = () => { button.textContent = this.swipe ? "Hide comparison" : "Compare before and after"; a.hidden = b.hidden = kind.hidden = note.hidden = !this.swipe; };
+    const show = on => { this.bar.toggleAttribute("data-swipe", on); button.hidden = on; for (const x of [a, b, kind, note, close]) x.hidden = !on; arrow.toggleAttribute("hidden", !on); }, say = (text, wait = false) => { note.textContent = text; note.classList.toggle("wait", wait); };
+    this.syncBar = () => show(!!this.swipe);
     const start = async () => {
-      a.hidden = b.hidden = kind.hidden = note.hidden = false;
-      const mine = this.swipeNo = (this.swipeNo || 0) + 1, which = kind.value, list = lists[which]; note.textContent = "Loading images";
+      show(true);
+      const mine = this.swipeNo = (this.swipeNo || 0) + 1, which = kind.value, list = lists[which]; say("Loading images", true);
       const late = () => mine !== this.swipeNo || no !== this.imageryNo;
       try {
         for (const s of [a, b]) for (let tries = 0; list[s.value].load; tries++) {
@@ -193,19 +202,21 @@ export class MapView {
           if (s === b || tries > 3 || +s.value + 1 >= +b.value || await covers(v.url, lon, lat)) break;
           s.value = +s.value + 1;  // no clear image that year: take the next one
         }
-      } catch { if (mine === this.swipeNo && no === this.imageryNo) { note.textContent = "This image service is not responding right now. Choose another source."; } return; }
+      } catch { if (mine === this.swipeNo && no === this.imageryNo) { say("This image service is not responding right now. Choose another source."); } return; }
       if (mine !== this.swipeNo || no !== this.imageryNo) return;
-      this.startSwipe(list[a.value], list[b.value], label); sync();
-      Promise.all([this.map, this.second].filter(Boolean).map(m => new Promise(r => { m.once("idle", r); setTimeout(r, 25000); }))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) note.textContent = NOTE[which]; });
+      this.startSwipe(list[a.value], list[b.value], label);
+      this.ready.then(() => this.secondReady).then(() => Promise.all([this.map, this.second].map(m => new Promise(r => { m.once("idle", r); setTimeout(r, 25000); })))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) { say(NOTE[which]); this.reveal(); } });
+      setTimeout(() => { if (!late()) this.reveal(); }, 7000);
     };
     a.onchange = b.onchange = start; kind.onchange = () => { fill(); start(); };
-    this.bar.replaceChildren(button, el("div.choice", a, b, kind), note);
+    this.bar.replaceChildren(el("div.controls", button, a, arrow, b, kind, close, this.barExtra), note);
     if (!lists.world.length) { kind.value = "recent"; kind.lastChild.remove(); }
     fill(); start();
     if (lat > 17 && lat < 50 && lon > -161 && lon < -65) naip(lon, lat).then(y => { if (no !== this.imageryNo || y.length < 2) return; lists.naip = y; kind.append(el("option", { value: "naip" }, "US aerial, exact dates")); }).catch(e => console.warn(e));
   }
   startSwipe(a, b, label) {
     this.swipe = [a, b]; this.root.classList.add("swiping");
+    if (this.fresh) { this.split(calm() ? .5 : .84); this.root.classList.toggle("arriving", !calm()); }  // begin with the earlier image, reveal() uncovers the later one
     this.dateA.textContent = label(a); this.dateB.textContent = label(b);
     this.ready.then(() => {
       if (!this.swipe) return;
@@ -218,7 +229,17 @@ export class MapView {
       this.secondReady.then(() => { if (this.swipe) this.tiles(this.second, "earlier", this.swipe[0]); });
     });
   }
-  stopSwipe() { this.swipe = null; this.swipeNo = (this.swipeNo || 0) + 1; this.root.classList.remove("swiping"); if (this.map.getLayer("later")) this.tiles(this.map, "later", null); this.syncBar?.(); }
+  // Once per place: the divider moves aside and shows what has become of it. Taking hold of it ends the movement.
+  reveal() {
+    if (!this.fresh || !this.swipe) return;
+    this.fresh = false; this.root.classList.remove("arriving");
+    if (this.touched) return;
+    if (calm() || document.hidden) return this.split(.5);
+    const start = performance.now(), from = this.divider, no = this.imageryNo;
+    const step = now => { if (this.touched || !this.swipe || no !== this.imageryNo) return; const t = Math.min(1, Math.max(0, (now - start) / 1300)); this.split(from + (.5 - from) * (1 - (1 - t) ** 3)); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  stopSwipe() { this.root.classList.remove("arriving"); this.swipe = null; this.swipeNo = (this.swipeNo || 0) + 1; this.root.classList.remove("swiping"); if (this.map.getLayer("later")) this.tiles(this.map, "later", null); this.syncBar?.(); }
   follow() { if (this.swipe && this.second) this.second.jumpTo({ center: this.map.getCenter(), zoom: this.map.getZoom() }); }
   split(x) {
     this.divider = Math.min(.96, Math.max(.04, x)); const p = this.divider * 100;
@@ -256,13 +277,16 @@ export class MapView {
       if (t) { this.map.addSource("extra", t); this.map.addLayer({ id: "extra", type: "raster", source: "extra", paint: { "raster-opacity": .85 } }, "countries"); }
     };
     year.oninput = () => { yearText.textContent = year.value; }; year.onchange = () => { this.overlayYear = +year.value; show(); };
-    this.menu.append(el("summary", "Layers"), el("div.sheet",
+    const toggle = this.toggleMenu = on => { this.menu.toggleAttribute("data-on", on); button.setAttribute("aria-expanded", String(on)); };
+    const button = el("button", { type: "button", "aria-expanded": "false", onclick: () => { toggle(true); this.menu.querySelector("input").focus({ preventScroll: true }); } }, icon("layers"), "Layers");
+    this.menu.addEventListener("keydown", e => { if (e.key === "Escape" && this.menu.hasAttribute("data-on")) { toggle(false); button.focus(); } });
+    this.menu.append(button, el("div.sheet", { role: "group", "aria-label": "Layers" }, el("header", "Layers", el("button.round", { type: "button", "aria-label": "Close layers", onclick: () => { toggle(false); button.focus(); } }, icon("close"))),
       check("names", "Names and borders"), check("ports", "All ports, against a year ago"), check("routes", "Shipping routes"), check("countries", "Sea trade by country"),
       select("Trade shown", Object.entries(this.info.metrics), this.metric, v => { this.metric = v; this.map.setPaintProperty("countries", "fill-color", tradeColor(v, this.info.silent_countries)); this.layers.add("countries"); this.menu.querySelectorAll("input[type=checkbox]")[3].checked = true; this.applyLayers(); }),
       select("Background", [["imagery", "Aerial images"], ...Object.keys(this.info.nasa).filter(k => this.info.nasa[k]?.days?.length).map(k => [k, NASA[k]])], "imagery", v => { const n = this.info.nasa[v]; this.tiles(this.map, "nasa", n ? { url: n.days.at(-1).url, max: n.max } : null, "countries"); }),
       select("Satellite layer", [["", "None"], ...Object.entries(OVERLAYS).map(([k, o]) => [k, o.name])], "", v => { this.overlayKind = v; show(); }), yearField, about,
       el("p.scale", el("span", "−40%"), el("i"), el("span", "+40%")), el("p.quiet", "Grey: many ships sail without a signal, change unknown.")));
-    document.addEventListener("pointerdown", e => { if (!this.menu.contains(e.target)) this.menu.open = false; });
+    document.addEventListener("pointerdown", e => { if (!this.menu.contains(e.target)) toggle(false); });
   }
   applyLayers() { this.ready.then(() => { for (const l of ["names", "ports", "routes", "countries"]) this.map.setLayoutProperty(l, "visibility", this.layers.has(l) ? "visible" : "none"); }); }
 }

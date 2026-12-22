@@ -1,5 +1,5 @@
 // All observed places side by side.
-import { el, svg, api, fmt, day, stated, time, colorOf, MORE, LESS, STILL, INK } from "./util.js";
+import { el, svg, api, fmt, day, stated, time, colorOf, segments, enter, calm, MORE, LESS, STILL, INK } from "./util.js";
 import { chart, markShape, sparkline } from "./charts.js";
 
 const STATE = { passed: 0, soon: 1, later: 2, delayed: 3, done: 4, none: 5 };
@@ -13,15 +13,16 @@ function timeline(f, x0, x1, today) {
   const w = X(x0 + 30.6 * 864e5) + .6;
   for (const [d, ha] of f.activity) if (ha > 1.5 * (f.activity_noise || .5) && ha >= .8) s.append(svg("rect", { x: X(time(d)) - w, y: H / 2 - 5, width: w, height: 10, fill: MORE, "fill-opacity": Math.min(1, .22 + Math.sqrt(ha / 25) * .78) }, svg("title", {}, document.createTextNode(`${day(d.slice(0, 7))}: ${fmt(ha, 1)} ha more than three months earlier`))));
   s.append(svg("line", { x1: X(today), x2: X(today), y1: 0, y2: H, stroke: INK, "stroke-width": 1.4 }));
-  for (const m of f.milestones) { const t = time(m.date); if (t < x0 || t > x1) continue; const g = markShape(m.kind, X(t), H / 2, 5.5); g.append(svg("title", {}, document.createTextNode(`${stated(m.stated)}: ${m.label}`))); s.append(g); }
-  return s;
+  const marks = [];  // on top and unstretched, the bars below follow the width of the page
+  for (const m of f.milestones) { const t = time(m.date); if (t < x0 || t > x1) continue; const g = svg("svg", { viewBox: "0 0 16 16", class: "mark", style: `left:${(t - x0) / (x1 - x0) * 100}%` }, markShape(m.kind, 8, 8, 5.5)); g.append(svg("title", {}, document.createTextNode(`${stated(m.stated)}: ${m.label}`))); marks.push(g); }
+  return el("span.time", s, marks);
 }
 
 function campuses(list, network) {
   const x0 = Date.UTC(2022, 0, 1), x1 = Date.UTC(2028, 0, 31), today = Date.now(), body = el("div.lines");
   const sorts = { date: ["Nearest date", (a, b) => STATE[a.schedule.state] - STATE[b.schedule.state] || (a.schedule.days ?? 1e4) - (b.schedule.days ?? 1e4) || b.score - a.score], growth: ["Most building", (a, b) => (b.activity.slice(-10).reduce((s, p) => s + Math.max(0, p[1]), 0)) - (a.activity.slice(-10).reduce((s, p) => s + Math.max(0, p[1]), 0))], name: ["Operator", (a, b) => a.name.localeCompare(b.name)] };
-  const fill = k => { body.replaceChildren(...[...list].sort(sorts[k][1]).map(f => el("a.line", { href: open(f) }, el("span.who", el("b", f.name), el("span", f.capacity_mw ? `${fmt(f.capacity_mw)} MW stated` : "Capacity not stated")), timeline(f, x0, x1, today), el("span.now", el("b", { style: f.direction === "none" ? "" : `color:${colorOf(f.direction)}` }, f.value), el("span", f.note))))); for (const b of filter.children) b.setAttribute("aria-pressed", String(b.dataset.k === k)); };
-  const filter = el("div.filter", { role: "group", "aria-label": "Order" }, Object.entries(sorts).map(([k, [n]]) => el("button", { type: "button", "data-k": k, onclick: () => fill(k) }, n)));
+  const fill = k => { body.replaceChildren(...[...list].sort(sorts[k][1]).map(f => el("a.line", { href: open(f) }, el("span.who", el("b", f.name), el("span", f.capacity_mw ? `${fmt(f.capacity_mw)} MW stated` : "Capacity not stated")), timeline(f, x0, x1, today), el("span.now", el("b", { style: f.direction === "none" ? "" : `color:${colorOf(f.direction)}` }, f.value), el("span", f.note))))); };
+  const filter = segments("Order", Object.entries(sorts).map(([k, [n]]) => [k, n]), "date", k => { fill(k); enter(body); });
   const axis = el("div.line.axis", el("span"), el("div.years", [2022, 2023, 2024, 2025, 2026, 2027].map(y => el("span", { style: `left:${(Date.UTC(y, 0, 1) - x0) / (x1 - x0) * 100}%` }, String(y)))), el("span"));
   fill("date");
   const near = list.filter(f => ["passed", "soon"].includes(f.schedule.state)), growing = near.filter(f => f.still_growing), still = near.filter(f => f.direction === "none");
@@ -73,6 +74,15 @@ async function network(slot) {
 export async function comparePage() {
   const d = await api("compare"), slot = el("div.context");
   network(slot);
-  return el("div.sheet-page", el("h1", "Compare"), el("p.lead", "All observed places on the same scale. Select a row to open it on the map."),
-    d.campuses.length ? campuses(d.campuses, slot) : null, d.places.length ? places(d.places) : null, d.shipping.length ? shipping(d) : null, d.crops.length ? crops(d.crops) : null);
+  const parts = [["campuses", "Campuses", d.campuses.length && campuses(d.campuses, slot)], ["places", "Cities", d.places.length && places(d.places)], ["shipping", "Shipping", d.shipping.length && shipping(d)], ["crops", "Crops", d.crops.length && crops(d.crops)]].filter(p => p[2]);
+  // Jumps to a section, and follows along while scrolling
+  let until = 0;
+  const jump = parts.length > 1 ? segments("Section", parts.map(([k, n]) => [k, n]), parts[0][0], k => { until = Date.now() + 900; parts.find(p => p[0] === k)[2].scrollIntoView({ behavior: calm() ? "auto" : "smooth" }); }) : null;
+  const root = el("div.sheet-page", el("h1", "Compare"), el("p.lead", "All observed places on the same scale. Select a row to open it on the map."), jump ? el("div.topic", jump) : null, parts.map(p => p[2]));
+  if (jump) setTimeout(() => {
+    const page = root.closest(".page"); if (!page) return;
+    const follow = () => { if (!root.isConnected) return page.removeEventListener("scroll", follow); if (Date.now() < until) return; const top = page.getBoundingClientRect().top + 160, end = page.scrollTop + page.clientHeight > page.scrollHeight - 4, now = end ? parts.at(-1) : parts.findLast(p => p[2].getBoundingClientRect().top < top) || parts[0]; if (now[0] !== jump.value) { jump.classList.add("moving"); jump.set(now[0]); } };
+    page.addEventListener("scroll", follow, { passive: true });
+  }, 100);
+  return root;
 }

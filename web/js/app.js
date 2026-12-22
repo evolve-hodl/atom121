@@ -1,7 +1,7 @@
 // Pages and the panel next to the map. The address decides what is shown, so back, forward and bookmarks work:
 //   #/              all findings          #/f/<id>        one finding
 //   #/at/lat,lon/…  any point             #/compare, #/reliability
-import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper } from "./util.js";
+import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField } from "./util.js";
 import { chart, sparkline } from "./charts.js";
 import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
@@ -15,21 +15,29 @@ const go = hash => { location.hash = hash; };
 const inTheme = f => S.theme === "all" ? f.theme !== "own" : f.theme === S.theme;
 
 function row(f) {
-  return el("a.finding", { href: "#/f/" + f.id },
-    el("div.text", el("span.name", f.name), el("strong", f.headline), el("span.note", f.note)),
+  return el("a.finding", { href: "#/f/" + f.id, "data-id": f.id, onpointerenter: e => { if (e.pointerType === "mouse") S.map.highlight(f.id); }, onpointerleave: () => S.map.highlight(null), onfocus: e => { if (e.target.matches(":focus-visible")) S.map.highlight(f.id); }, onblur: () => S.map.highlight(null) },
+    el("div.text", el("span.name", f.name), el("strong", tied(f.headline)), el("span.note", f.note)),
     el("div.figure", f.value ? el("b", { style: `color:${f.direction === "none" ? "inherit" : colorOf(f.direction)}` }, f.value) : null, f.unit_note ? el("span", f.unit_note) : null, sparkline(f.spark, f.direction)));
 }
 
+// Short names, so that the choice fits on one line. The full name is the tooltip.
+const SHORT = { campuses: "Campuses", places: "Cities", shipping: "Shipping", crops: "Crops", own: "Saved" };
+const view = (...content) => { const v = el("div.view", content); fill(panel, v); return v; };
+
 function list() {
   const all = S.data.findings.filter(inTheme), changed = all.filter(f => f.direction !== "none" || f.readings.length && f.score >= 20), quiet = all.filter(f => !changed.includes(f)), own = S.theme === "own";
-  const counts = t => S.data.findings.filter(f => t === "all" ? f.theme !== "own" : f.theme === t).length;
-  fill(panel, 
-    el("div.intro", el("h1", own ? "My locations" : "What changed"),
-      el("p", own ? "Places you saved. Click anywhere on the map to add another one." : `${changed.length} of ${all.length} observed ${S.theme === "shipping" ? "routes and ports" : S.theme === "crops" ? "regions" : "places"} stand out right now. Largest change first, announced projects move up as their date comes closer.`)),
-    el("div.filter", { role: "group", "aria-label": "Topic" }, [["all", "All"], ...Object.entries(S.data.themes)].map(([k, n]) => el("button", { type: "button", "aria-pressed": String(S.theme === k), onclick: () => { S.theme = k; S.scroll = 0; list(); panel.scrollTop = 0; S.map.show(S.data.findings.filter(inTheme)); } }, n, el("span", String(counts(k)))))),
+  // The topic bar stays in place while the rest changes, so its marker can slide
+  if (!S.list?.isConnected) {
+    const topic = segments("Topic", [["all", "All"], ...Object.entries(S.data.themes).map(([k, n]) => [k, SHORT[k] || n, n])], S.theme, t => { S.theme = t; S.scroll = 0; list(); panel.scrollTop = 0; enter(S.list); S.map.show(S.data.findings.filter(inTheme)); });
+    S.intro = el("div.intro"); S.list = el("div");
+    view(S.intro, el("div.topic", topic), S.list);
+  }
+  fill(S.intro, el("h1", own ? "My locations" : "What changed"),
+      el("p", own ? "Places you saved. Click anywhere on the map to add another one." : `${changed.length} of ${all.length} observed ${S.theme === "shipping" ? "routes and ports" : S.theme === "crops" ? "regions" : "places"} stand out right now. Largest change first, announced projects move up as their date comes closer.`));
+  fill(S.list,
     el("div.findings", changed.map(row)),
     quiet.length ? el("details.quiet-list", { open: own || !changed.length || S.showQuiet, ontoggle: e => { S.showQuiet = e.target.open; } }, el("summary", `${quiet.length} without a clear change`), el("div.findings", quiet.map(row))) : null,
-    !all.length ? el("p.empty", S.data.refreshing.length ? "The first findings are being computed. This takes a few minutes." : own ? "No locations saved yet. Click the map or search for a place, then choose “Save this location”." : "No findings here yet.") : null,
+    !all.length ? el("p.empty", S.data.refreshing.length ? [el("b", "The first findings are being computed"), "This takes a few minutes. They appear here by themselves."] : own ? [el("b", "No locations saved yet"), "Click the map or search for a place, then choose “Save this location”."] : "No findings here yet.") : null,
     el("p.foot", S.data.refreshing.length ? "New data are loading in the background." : "Data are refreshed when the app starts.", " Measurements and hypotheses only, no investment advice."));
 }
 
@@ -60,16 +68,24 @@ function measurementTable(rows) {
   return el("table.rows", el("tbody", rows.map(m => el("tr", el("td", el("b", m.name), el("span", `${m.period}, ${m.source}`)), el("td.n", el("b", m.value), el("span", m.strength))))));
 }
 
+// The way back, which stays at the top. Once the headline has scrolled away, the name stands next to it.
+function header(name) {
+  const h = el("div.head", el("a.back", { href: "#/" }, icon("chevron"), "All findings"), el("b", { "aria-hidden": "true" }, name));
+  setTimeout(() => { const t = panel.querySelector("h1"); if (t && h.isConnected) new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: panel, rootMargin: "-56px 0px 0px" }).observe(t); });
+  return h;
+}
+
 async function openFinding(id) {
-  const no = ++S.no;
+  const no = ++S.no, stop = later(() => { if (no === S.no) { view(bones("finding")); panel.scrollTop = 0; } });
   let f;
-  try { f = await api("findings/" + encodeURIComponent(id)); } catch (e) { if (no === S.no) { toast(e.message); go("/"); } return; }
+  try { f = await api("findings/" + encodeURIComponent(id)); stop(); } catch (e) { stop(); if (no === S.no) { toast(e.message); go("/"); } return; }
   if (no !== S.no) return;
   const [first, ...others] = f.charts, related = (f.related || []).map(i => S.data.findings.find(x => x.id === i)).filter(Boolean);
   const measure = el("div.measure-slot"), place = f.theme !== "crops" && (f.half_km || f.sub.startsWith("Port"));
-  fill(panel, 
-    el("a.back", { href: "#/" }, "All findings"),
-    el("header.subject", el("p.name", f.name), el("p.sub", f.sub), el("h1", f.headline), el("p.lead", f.summary), f.remark ? el("p.sub", f.remark) : null),
+  document.title = `${f.name}, atom121`;
+  const shown = view(
+    header(f.name),
+    el("header.subject", el("p.name", f.name), el("p.sub", f.sub), el("h1", tied(f.headline)), el("p.lead", f.summary), f.remark ? el("p.sub", f.remark) : null),
     first ? chart(first, f.direction) : null,
     f.readings.length ? el("section.meaning", el("h2", "What it could mean"), el("p.hint", "Hypotheses from fixed rules. The explanations are not proven."), f.readings.map(readingBlock))
       : f.direction !== "none" && f.theme !== "own" ? el("section.meaning", el("h2", "What it could mean"), el("p", "No rule in this app explains this change. Treat it as a measurement only.")) : null,
@@ -83,7 +99,7 @@ async function openFinding(id) {
     place ? measure : null,
     el("p.foot", f.as_of ? `Data up to ${day(f.as_of)}. ` : "", el("a", { href: "#/reliability" }, "How reliable are these measurements?"),
       f.theme === "own" ? el("button.link", { type: "button", onclick: () => remove(f) }, "Remove from my locations") : null));
-  panel.scrollTop = 0;
+  panel.scrollTop = 0; panel.focus({ preventScroll: true }); enter(shown);
   S.map.show(S.data.findings, f.id); S.map.fly(f.lon, f.lat, f.zoom);
   S.map.mark(f.half_km ? [f.lat, f.lon, f.half_km] : null);
   S.map.overlay(null);
@@ -99,13 +115,13 @@ async function growthToggle(f, no) {
     if (no !== S.no) return;
     const input = el("input", { type: "checkbox" }), label = el("label.check.growth", input, "New since 2017");
     input.onchange = () => S.map.overlay(input.checked ? { ...g, title: "Built-up since" } : null);
-    S.map.bar.querySelector("button").after(label); input.checked = true; input.onchange();
+    S.map.barExtra.replaceChildren(label); input.checked = true; input.onchange();
   } catch (e) { console.warn(e); }
 }
 
 async function remove(f) {
-  if (!confirm(`Remove “${f.name}” from your locations? The stored measurements stay on this computer.`)) return;
-  try { await api("places/" + encodeURIComponent(f.id), { method: "DELETE" }); await load(); S.theme = "own"; go("/"); toast("Location removed"); } catch (e) { toast(e.message); }
+  if (!await ask(`Remove “${f.name}”?`, "It disappears from your locations. The stored measurements stay on this computer.", "Remove")) return;
+  try { await api("places/" + encodeURIComponent(f.id), { method: "DELETE" }); await load(); S.theme = "own"; go("/"); toast("Location removed", true); } catch (e) { toast(e.message); }
 }
 
 // ---------------------------------------------------------------- measuring a place
@@ -119,12 +135,12 @@ function measureForm(slot, place, no, sizes) {
   if (size) size.onchange = () => S.map.mark([place.lat, place.lon, +size.value], [place.lon, place.lat]);
   const form = el("form.measure", { onsubmit: async e => {
     e.preventDefault();
-    if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); return; }
+    if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
     button.disabled = true; place.radius_km = size ? +size.value : place.radius_km;
-    fill(out, el("p.busy", "Loading up to six satellite images and comparing them. This takes one to two minutes for a new place. You can keep using the map."));
+    fill(out, busy("Comparing satellite images", "Up to six images are loaded. This takes one to two minutes for a new place. You can keep using the map."));
     try {
       const r = await job("measure", { lat: place.lat, lon: place.lon, radius_km: place.radius_km, since: +since.value, until: +until.value }, () => no === S.no);
-      if (r && no === S.no) result(out, r, +since.value, +until.value);
+      if (r && no === S.no) { result(out, r, +since.value, +until.value); enter(out); }
     } catch (x) { if (no === S.no) fill(out, el("p.problem", x.message)); }
     button.disabled = false;
   } }, el("div.fields", el("label", "From", since), el("label", "To", until), size ? el("label", "Area", size) : null), button);
@@ -140,7 +156,7 @@ function result(out, r, since, until) {
   const show = k => { S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
   const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01);
   fill(out, el("h3", sentence), unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, el("p", `Images from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
-    el("div.filter", { role: "group", "aria-label": "Shown on the map" }, names.map(k => el("button", { type: "button", "aria-pressed": String(k === "Change"), onclick: e => { show(k); for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); } }, k))),
+    segments("Shown on the map", names.map(k => [k, k]), "Change", show),
     el("div.bars", Object.entries(r.areas).map(([n, a]) => { const d = a.after - a.before, w = Math.abs(d) / biggest * 50; return el("div", el("span", n), el("div.track", el("i", { style: `width:${w}%;${d < 0 ? "right:50%" : "left:50%"};background:${colorOf(d < 0 ? "down" : "up")}` })), el("b", `${fmt(d, 2, true)} km²`)); })),
     el("p.record", el("b", "Reliability: "), r.accuracy, " Check the coloured areas against the aerial images."));
   show("Change");
@@ -154,13 +170,13 @@ async function buildingForm(slot, place, no) {
   slot.append(el("section", el("h2", "Find single buildings (USA)"), el("p.hint", "Looks at 2 × 2 km of aerial images at 1 m per pixel and marks every roof that is new."),
     el("form.measure", { onsubmit: async e => {
       e.preventDefault();
-      if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); return; }
-      button.disabled = true; fill(out, el("p.busy", "Loading two aerial images and detecting buildings. This takes one to two minutes."));
+      if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
+      button.disabled = true; fill(out, busy("Looking for new roofs", "Two aerial images are loaded and compared. This takes one to two minutes."));
       try {
         const r = await job("buildings", { lat: place.lat, lon: place.lon, since: +since.value, until: +until.value }, () => no === S.no);
         if (r && no === S.no) {
           fill(out, el("h3", `${fmt(r.new_m2)} m² of new roofs in ${r.patches} patches`), el("p", `Aerial images from ${r.since} and ${r.until}, ${fmt(r.covered)}% of the area in both.`), el("p.record", el("b", "Reliability: "), r.accuracy));
-          S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images["New buildings"], corners: r.corners, legend: r.colors["New buildings"], title: "Buildings" }); S.map.fly(place.lon, place.lat, 14.6);
+          S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images["New buildings"], corners: r.corners, legend: r.colors["New buildings"], title: "Buildings" }); S.map.fly(place.lon, place.lat, 14.6); enter(out);
         }
       } catch (x) { if (no === S.no) fill(out, el("p.problem", x.message)); }
       button.disabled = false;
@@ -170,16 +186,20 @@ async function buildingForm(slot, place, no) {
 function openPoint(lat, lon, name) {
   const no = ++S.no, slot = el("div"), km = f => 6371 * Math.hypot((f.lon - lon) * Math.cos(lat * Math.PI / 180), f.lat - lat) * Math.PI / 180;
   const near = S.data.findings.filter(f => km(f) < 150 && !f.sub.startsWith("Climate")).sort((a, b) => km(a) - km(b)).slice(0, 3);
-  const nameInput = el("input", { name: "name", value: name, required: true, maxlength: 80 }), type = choice("category", Object.entries(S.info.categories), Object.keys(S.info.categories)[1]);
-  fill(panel, el("a.back", { href: "#/" }, "All findings"),
+  document.title = `${name || "Selected place"}, atom121`;
+  const nameInput = el("input", { name: "name", value: name, maxlength: 80, "aria-describedby": "save-problem" }), save = el("button.secondary", { type: "submit" }, "Save this location"), problem = el("div.result", { id: "save-problem", "aria-live": "polite" }), type = choice("category", Object.entries(S.info.categories), Object.keys(S.info.categories)[1]);
+  nameInput.oninput = () => { nameInput.removeAttribute("aria-invalid"); problem.replaceChildren(); };
+  const shown = view(header(name || "Selected place"),
     el("header.subject", el("p.sub", `${fmt(Math.abs(lat), 4)}° ${lat < 0 ? "S" : "N"}, ${fmt(Math.abs(lon), 4)}° ${lon < 0 ? "W" : "E"}`), el("h1", name || "Selected place"), el("p.lead", "Swipe between the aerial images on the map, or let the app measure what changed.")),
     slot,
     el("section", el("h2", "Keep an eye on it"), el("form.measure", { onsubmit: async e => {
       e.preventDefault();
-      try { const r = await post("places", { lat, lon, name: nameInput.value, category: type.value, radius_km: +(slot.querySelector("[name=size]")?.value || 2) }); await load(); go("/f/" + r.id); toast("Location saved"); } catch (x) { toast(x.message); }
-    } }, el("div.fields", el("label", "Name", nameInput), el("label", "Type", type)), el("button.secondary", { type: "submit" }, "Save this location"))),
+      if (!nameInput.value.trim()) { nameInput.setAttribute("aria-invalid", "true"); fill(problem, el("p.problem", "Enter a name, so that you find this place again.")); shake(nameInput); nameInput.focus(); return; }
+      save.disabled = true; save.textContent = "Saving";
+      try { const r = await post("places", { lat, lon, name: nameInput.value.trim(), category: type.value, radius_km: +(slot.querySelector("[name=size]")?.value || 2) }); await load(); go("/f/" + r.id); toast("Location saved", true); } catch (x) { save.disabled = false; save.textContent = "Save this location"; fill(problem, el("p.problem", x.message)); }
+    }, novalidate: true }, el("div.fields", el("label", "Name", nameInput), el("label", "Type", type)), save, problem)),
     near.length ? section("Findings nearby", el("div.findings.small", near.map(row))) : null);
-  panel.scrollTop = 0;
+  panel.scrollTop = 0; panel.focus({ preventScroll: true }); enter(shown);
   measureForm(slot, { lat, lon, radius_km: 2, name }, no, true);
   S.map.show(S.data.findings, null); S.map.mark([lat, lon, 2], [lon, lat]); S.map.overlay(null);
   S.map.imagery(2017, lon, lat);
@@ -199,36 +219,55 @@ function search() {
     const t = input.value.trim(), c = t.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (c && Math.abs(c[1]) <= 80 && Math.abs(c[2]) <= 180) return at(+c[1], +c[2], "");
     if (t.length < 2) return;
-    hits.hidden = false; hits.replaceChildren(el("li.info", "Searching"));
+    hits.hidden = false; hits.replaceChildren(el("li.info", el("span.wait", "Searching")));
     try { const r = await api("search?q=" + encodeURIComponent(t)); if (r.length === 1 && !known(t).length) return at(r[0].lat, r[0].lon, r[0].name); hits.replaceChildren(...known(t), ...r.map(h => item(h.name, h.detail, () => at(h.lat, h.lon, h.name)))); if (!hits.children.length) hits.replaceChildren(el("li.info", `Nothing found for “${t}”. Try a more specific name or coordinates.`)); }
     catch (x) { hits.replaceChildren(el("li.info", x.message)); }
   };
+  $(".search .clear").onclick = () => clearField(input);
+  input.onfocus = () => { if (hits.children.length && input.value.trim().length > 1) hits.hidden = false; };
+  document.addEventListener("keydown", e => { if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, select, textarea, dialog")) { e.preventDefault(); input.focus(); input.select(); } });
   document.addEventListener("pointerdown", e => { if (!form.contains(e.target)) hits.hidden = true; });
   form.addEventListener("keydown", e => {
-    if (e.key === "Escape") hits.hidden = true;
+    if (e.key === "Escape") { if (hits.hidden) input.blur(); else { e.preventDefault(); hits.hidden = true; input.focus(); } }
     const all = [input, ...hits.querySelectorAll("button")], i = all.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (d && !hits.hidden) { e.preventDefault(); all[(i + d + all.length) % all.length].focus(); }
   });
 }
 
 // ---------------------------------------------------------------- routing
+async function openPage(kind, no) {
+  const name = kind === "compare" ? "Compare" : "Reliability", stop = later(() => { if (no === S.no) page.replaceChildren(el("div.sheet-page", bones("page"))); });
+  document.title = name + ", atom121"; page.replaceChildren(); page.scrollTop = 0;
+  let content;
+  try { content = await (kind === "compare" ? comparePage() : reliabilityPage()); }
+  catch (e) { content = el("div.sheet-page", el("h1", name), el("p.problem", e.message, " ", el("button.link", { type: "button", onclick: route }, "Try again"))); }
+  stop();
+  if (no === S.no) { page.replaceChildren(content); enter(content); }
+}
+
 async function route() {
   const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = ["compare", "reliability"].includes(kind);
   work.hidden = full; page.hidden = !full;
-  for (const l of document.querySelectorAll("nav a")) l.toggleAttribute("aria-current", l.dataset.page === (full ? kind : "map"));
-  if (full) { const no = ++S.no; page.replaceChildren(el("p.busy", "Loading")); page.scrollTop = 0; try { const c = await (kind === "compare" ? comparePage() : reliabilityPage()); if (no === S.no) page.replaceChildren(c); } catch (e) { if (no === S.no) page.replaceChildren(el("p.problem", e.message)); } return; }
-  if (kind === "f") return openFinding(decodeURIComponent(a));
+  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : "map")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
+  S.map.highlight(null); if (innerWidth < 760) S.map.toggleMenu(false);
+  if (full) { const no = ++S.no; return openPage(kind, no); }
+  if (kind === "f") { S.last = decodeURIComponent(a); return openFinding(S.last); }
   const [lat, lon] = a.split(",").map(Number);
   if (kind === "at" && Math.abs(lat) <= 80 && Math.abs(lon) <= 180) { let name = ""; try { name = decodeURIComponent(b); } catch { /* damaged link */ } return openPoint(lat, lon, name); }
-  ++S.no; list(); panel.scrollTop = S.scroll;
+  document.title = "atom121";
+  const fresh = !S.list?.isConnected; ++S.no; list(); panel.scrollTop = S.scroll;
+  if (fresh && S.visited) { enter(panel.firstChild); panel.querySelector(`[data-id="${CSS.escape(S.last || "")}"]`)?.focus({ preventScroll: true }); }
   S.map.show(S.data.findings.filter(inTheme)); S.map.mark(); S.map.overlay(null); S.map.imagery(null); if (S.visited) S.map.world(); 
 }
 
 async function load() { S.data = await api("findings"); }
 
 async function start() {
-  try { [S.info] = await Promise.all([api("map"), load()]); } catch (e) { fill(panel, el("p.problem", e.message)); return; }
-  S.map = new MapView(stage, S.info, { select: id => go("/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`) });
+  if (!panel.children.length) view(bones("list"));
+  try { [S.info] = await Promise.all([api("map"), load()]); }
+  catch (e) { view(el("h1", "No connection"), el("p.problem", { style: "margin-top:16px" }, e.message, " ", el("button.link", { type: "button", onclick: () => { panel.replaceChildren(); start(); } }, "Try again"))); return; }
+  S.map = new MapView(stage, S.info, { select: id => go("/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
+    over: id => { for (const r of panel.querySelectorAll(".finding")) r.toggleAttribute("data-hot", r.dataset.id === id); } });
   panel.addEventListener("scroll", () => { if (!location.hash.slice(2)) S.scroll = panel.scrollTop; });
   search();
   addEventListener("hashchange", () => { S.visited = true; route(); });
