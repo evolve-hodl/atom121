@@ -111,6 +111,9 @@ def _campus_schedule(site: dict, df: pd.DataFrame, today: pd.Timestamp) -> dict:
 
 def _campus(site: dict, today: pd.Timestamp) -> dict:
     df = mm.monthly(site)
+    # Months without radar or optical data at the end do not count, otherwise the site looks more up to date than it is
+    measured_months = df[[c for c in mm.SIGNALS if c in df]].dropna(how="all").index
+    df = df.loc[:measured_months.max()] if len(measured_months) else df.iloc[0:0]
     sig = mm.construction_signal(df, df.index.max()) if len(df) else {}
     radar, ground = sig.get("strong_m2"), sig.get("cleared_m2")
     ha = lambda s, k="growth_m2": s[k] / 1e4
@@ -135,6 +138,15 @@ def _campus(site: dict, today: pd.Timestamp) -> dict:
         head = f"{number(-ha(radar), 1)} ha fewer structures visible to radar than a year ago"
         value, direction, main = f"{number(ha(radar), 1, True)} ha", "down", radar
         summary = "The area that reflects radar the way metal halls and walls do shrank by more than the usual month-to-month noise."
+    elif not sig:
+        head = "Not enough recent images to judge construction"
+        value, direction, main = "Unclear", "unclear", None
+        summary = "Neither radar nor the optical satellite delivered enough usable images lately. This says nothing about whether anything is being built."
+    elif not (radar and ground):
+        seen_by, gap = ("Radar", "the optical satellite") if radar else ("The optical satellite", "radar")
+        head = "No visible construction in the last 12 months"
+        value, direction, main = "No change", "none", radar or ground
+        summary = f"{seen_by} shows no more change than the usual month-to-month noise. From {gap} there are not enough recent images."
     else:
         head = "No visible construction in the last 12 months"
         value, direction, main = "No change", "none", radar or ground
@@ -152,7 +164,9 @@ def _campus(site: dict, today: pd.Timestamp) -> dict:
     inside = "Fit-out inside finished halls is invisible to satellites, and that is where several past delays happened."
     grew = f"{number(ha(radar), 1, True)} ha of structures visible to radar in 12 months" if built else f"{number(ha(ground), 1, True)} ha of bare or built-up ground in 12 months, no new structures on radar" if cleared else "No change beyond the usual noise in 12 months"
     lately = f", {number(ha(radar, 'growth_3m_m2'), 1, True)} ha of it in the last three" if built and recent else ", without a clear change in the last three" if built else ""
-    if plan["state"] in ("passed", "soon"):
+    if not sig:
+        pass  # without a measurement there is nothing to compare with the schedule
+    elif plan["state"] in ("passed", "soon"):
         seen = f"{grew}{lately}. " + (f"The stated date passed {plan['distance']}." if plan["state"] == "passed" else f"The stated date is {plan['distance'].removeprefix('in ')} away.")
         if built and recent:
             readings.append(reading("Building goes on around the stated date", seen, "The stated phase may still be unfinished, or a later phase is already going up next to it. Which one it is depends on where in the square the new structures stand.", record, status=status))
@@ -273,7 +287,9 @@ def _place(place: dict) -> dict | None:
             head = f"No clear change since {since}: the difference is within the usual variation"
         summary = "The built-up area moved by less than three times its usual year-to-year variation. Any trend here could be chance."
     else:
-        c, start = t["change"], max(t["since"], 0)
+        # The trend line can start below zero where nothing stood at first. The headline counts from zero, like the summary
+        start = max(t["since"], 0)
+        c = max(t["until"], 0) - start
         direction = "up" if c > 0 else "down"
         value = f"{number(c, 0 if abs(c) >= 10 else 1, True)} km²"
         ratio = t["until"] / start if start > 0 else math.inf
@@ -521,7 +537,7 @@ def crops() -> list[dict]:
         if direction != "none" and not season:
             summary += " The region is outside its growing season, so this says little about the next harvest."
         out.append(finding("crops", m["name"], m["lat"], m["lon"], sub=f"Growing region, {'in season' if season else 'outside the season'}", zoom=5.2, headline=head, value=f"{number(m['vhi_rank'])}/100" if m["vhi_rank"] is not None else "", unit_note="plant condition rank", direction=direction, score=score,
-                           note="Growing season" if season else "Outside the season", summary=summary, readings=readings, measurements=measured, as_of=m["weather_until"], region=name, short=short,
+                           note="Growing season" if season else "Outside the season", summary=summary, readings=readings, measurements=measured, as_of=min(m["weather_until"], m.get("plants_until") or m["weather_until"]), region=name, short=short,
                            checks=["Compare with neighbouring growing regions on the map: a single weak region is often offset by others.", "Come back in two to three weeks. Stress that lasts longer than a month matters most."] if direction != "none" else [],
                            limits=["Weather comes from three points in the growing area at about 50 km resolution.", "Plant condition combines greenness and temperature. It measures stress, not yield."]))
 
