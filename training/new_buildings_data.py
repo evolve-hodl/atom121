@@ -34,7 +34,7 @@ from atom.sources import satellite as s  # noqa: E402
 from built_use_data import retry  # noqa: E402
 from land_cover_data import CITIES, EXCLUDED  # noqa: E402
 
-D = ROOT / "data/training/new_buildings"
+D = ROOT / "data/training/new_buildings_2"  # 2: with quiet windows. Must not be mixed with the earlier selection
 BUCKET = "https://storage.googleapis.com/open-buildings-temporal-data/"
 LIST = "https://storage.googleapis.com/storage/v1/b/open-buildings-temporal-data/o"
 YEARS = (2018, 2023)
@@ -43,6 +43,7 @@ TEST_COUNTRIES = {"Kenya", "Peru", "Thailand", "Nigeria", "Colombia", "Tanzania"
 TILE, SIZE = 1250, 512  # pixels of 10 m: one map tile, one window
 RADIUS = SIZE * 10 / 2000
 NEW, NONE = 0.35, 0.12  # building probability averaged over 10 m: from here on "building", below "no building"
+QUIET = 0.25  # share of training windows drawn without looking for construction, so that the model also learns what stays the same
 
 
 @lru_cache
@@ -143,9 +144,13 @@ def window(lat: float, lon: float, country: str, seed: int) -> str:
     label[np.isnan(old) | np.isnan(new)] = 255
     places = [(int(r), int(c)) for r, c in zip(z.integers(0, TILE - SIZE, 24), z.integers(0, TILE - SIZE, 24))]
     share = [(label[r:r + SIZE, c:c + SIZE] == 1).mean() for r, c in places]
-    r, c = places[int(np.argmax(share))] if z.random() < 0.8 else places[0]
+    # The test takes the window as it comes, also without construction, as in the app. Training prefers construction but also needs quiet places
+    quiet = part == "test" or z.random() < QUIET
+    r, c = places[0] if quiet else places[int(np.argmax(share))]
     label = label[r:r + SIZE, c:c + SIZE]
-    if (label != 255).mean() < 0.3 or (label == 1).sum() < 30:
+    if (label != 255).mean() < 0.3:
+        return "building map unclear"
+    if not quiet and (label == 1).sum() < 30:
         return "no construction"
     # centre of the window, then everything is read on the app's own grid
     (clon,), (clat,) = transform(f"EPSG:{epsg}", "EPSG:4326", [key[0] + (c + SIZE / 2) * 10], [key[1] - (r + SIZE / 2) * 10])

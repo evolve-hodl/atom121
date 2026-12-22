@@ -17,6 +17,7 @@ import torch.nn.functional as F
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
 from backbone_comparison import N, W, construct, prepare  # noqa: E402
 from loop import DEVICE, full, half, train  # noqa: E402
+from split import held_out  # noqa: E402
 
 D = W / "data/training/built_use"
 START = W / "models/land_cover_sentinel2_v2.pt"
@@ -72,8 +73,7 @@ def main():
     files = sorted((D / "train").glob("*.npz"))
     # validation: squares of 2 degrees, so that neighbouring windows never end up on both sides
     cell = lambda p: tuple(int(float(v) // 2) for v in p.stem.split("_"))
-    cells = sorted({cell(p) for p in files})
-    held = {cells[i] for i in np.random.default_rng(0).choice(len(cells), max(1, len(cells) // 8), replace=False)}
+    held = held_out(map(cell, files), 8)
     val, files = [p for p in files if cell(p) in held], [p for p in files if cell(p) not in held]
     test = sorted((D / "test").glob("*.npz"))
     work = np.array([(np.load(p)["label"][::4, ::4] == 2).mean() for p in files])

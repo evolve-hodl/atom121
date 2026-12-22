@@ -3,7 +3,7 @@
 Both optical images go through the land cover network (TerraMind tiny with decoder), a small network reads the radar images of both dates.
 Radar is left out in a third of the training samples, so the model also works where there is none. In some samples parts of one optical
 image are covered, so that it learns to rely on radar under clouds.
-Data: new_buildings_data.py. Tested in five countries that the model never sees, with and without radar.
+Data: new_buildings_data.py. Tested in countries that the model never sees (TEST_COUNTRIES), with and without radar.
 No OSCD data is used for training, so the labels allow commercial use.
 """
 import json
@@ -19,8 +19,9 @@ import torch.nn.functional as F
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
 from backbone_comparison import N, W, construct, prepare  # noqa: E402
 from loop import DEVICE, full, half, train  # noqa: E402
+from split import held_out  # noqa: E402
 
-D = W / "data/training/new_buildings"
+D = W / "data/training/new_buildings_2"
 START = W / "models/land_cover_sentinel2_v2.pt"
 BATCH = 8
 
@@ -85,6 +86,13 @@ def read(p):
     return a, b, (r.astype(np.float32).reshape(4, *target.shape) if r.size else None), target
 
 
+def about_test(paths) -> str:
+    """Says what the test consists of, taken from the files themselves."""
+    d = [np.load(p) for p in paths]
+    countries, quiet = sorted({str(e["country"]) for e in d}), sum((e["target"] == 1).sum() < 30 for e in d)
+    return f"{len(d)} windows in {len(countries)} countries ({', '.join(countries)}), not used for training, {quiet} of them without new construction"
+
+
 def radar_input(r, shape) -> np.ndarray:
     """Decibels -> roughly -2 to 2, order: VV before, VH before, VV after, VH after. The fifth layer says whether there is radar."""
     if r is None:
@@ -131,8 +139,7 @@ def main():
     m, s = (np.array(v, np.float32)[:, None, None] for v in (m, s))
     files = sorted((D / "train").glob("*.npz"))
     cell = lambda p: tuple(int(float(v) // 3) for v in p.stem.split("_"))  # neighbouring windows never end up on both sides
-    cells = sorted({cell(p) for p in files})
-    held = {cells[i] for i in np.random.default_rng(0).choice(len(cells), max(1, len(cells) // 8), replace=False)}
+    held = held_out(map(cell, files), 8)
     val, files = [p for p in files if cell(p) in held], [p for p in files if cell(p) not in held]
     test = sorted((D / "test").glob("*.npz"))
     with_radar = sum(np.load(p)["radar"].size > 0 for p in files)
@@ -189,14 +196,18 @@ def main():
     backbone = [p for n, p in net.named_parameters() if n.startswith("net.backbone.")]
     decoder = [p for n, p in net.named_parameters() if n.startswith("net.") and not n.startswith("net.backbone.")]
     rest = [p for n, p in net.named_parameters() if not n.startswith("net.")]
-    best_net, best = train("new_buildings", net, [(rest, 6e-4), (decoder, 1e-4), (backbone, 3e-5)], fetch, loss_of, check, steps, hours)
+    best_net, best = train("new_buildings_2", net, [(rest, 6e-4), (decoder, 1e-4), (backbone, 3e-5)], fetch, loss_of, check, steps, hours)
     threshold = best_f1(pairs(best_net, val))["threshold"]  # chosen on the validation part, never on the test
-    result = {"with_radar": at(pairs(best_net, test), threshold), "without_radar": at(pairs(best_net, test, False), threshold)}
+    # What radar adds shows only on the same windows, so those that have radar are measured both ways
+    radar_test = [p for p in test if np.load(p)["radar"].size]
+    result = {"without_radar": at(pairs(best_net, test, False), threshold), "windows": len(test), "windows_with_radar": len(radar_test)}
+    if radar_test:
+        result |= {"with_radar": at(pairs(best_net, radar_test), threshold), "without_radar_same_windows": at(pairs(best_net, radar_test, False), threshold)}
     (W / "models").mkdir(exist_ok=True)
     torch.save(half(best_net.state_dict()), W / "models/new_buildings_sentinel2.pt")
     (W / "models/new_buildings_sentinel2.json").write_text(json.dumps({
         "backbone": "terramind_tiny", "started_from_land_cover": warm, "steps": steps, "best_step": best["step"], "threshold": threshold,
-        "validation": f"{len(test)} windows in Kenya, Peru, Thailand, Nigeria and Colombia, not used for training", "test": result, "history": best["history"],
+        "validation": about_test(test), "test": result, "history": best["history"],
         "mean": m.ravel().tolist(), "std": s.ravel().tolist(), "trained_on": os.environ.get("ATOM_TRAINED_ON", "own computer"),
         "data": "Open Buildings 2.5D Temporal (Google, CC BY 4.0), Sentinel-1 and Sentinel-2 (Copernicus)", "starting_weights": "TerraMind 1.0 (Apache 2.0)"}, indent=1))
     print("TEST", result, flush=True)

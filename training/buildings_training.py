@@ -19,6 +19,8 @@ import segmentation_models_pytorch as smp
 import torch
 import torch.nn.functional as F
 
+from split import held_out
+
 ROOT = Path(__file__).resolve().parent.parent
 D, RUNS = ROOT / "data/training/buildings", ROOT / "data/training/runs"
 CLASSES = ["Low vegetation", "Trees", "Bare soil", "Building", "Paved area", "Road", "Water"]
@@ -95,8 +97,7 @@ def main():
     torch.manual_seed(0)
     files = sorted((D / "train").glob("*.npz"))
     # whole map tiles go to validation, so that neighbouring windows never end up on both sides
-    blocks = sorted({"_".join(p.name.split("_")[:2]) for p in files})
-    held = set(blocks[::10])
+    held = held_out(("_".join(p.name.split("_")[:2]) for p in files), 10)
     val = [p for p in files if "_".join(p.name.split("_")[:2]) in held][:150]
     files = [p for p in files if "_".join(p.name.split("_")[:2]) not in held]
     test = sorted((D / "test").glob("*.npz"))
