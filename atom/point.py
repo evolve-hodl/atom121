@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -83,6 +84,20 @@ def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, flo
     return np.where(present, p, 0).sum(0) / np.maximum(present.sum(0), 1), g["threshold"]
 
 
+TRIAL, TRIAL_COLOR = "New roofs (trial)", (255, 0, 200)
+
+
+def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np.ndarray) -> np.ndarray | None:
+    """Second opinion outside Europe and the US: single new roofs from the training 4 model, first image against last."""
+    if alt[0]["meta"]["sensor"] != "sentinel2" or not model.new_buildings_available(place["lat"], place["lon"]):
+        return None
+    if not all("swir2" in b["bands"] for b in (alt[0], new[-1])):
+        return None
+    threshold = json.loads((model.FOLDER / f"{model.NEW_BUILDINGS}.json").read_text())["threshold"]
+    p = model.new_buildings(alt[0], new[-1])
+    return change_map.clean_up(both & (np.nan_to_num(p) > threshold), 3)
+
+
 def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
     """Areas in km² plus map images: change, land cover, before, after."""
     alt, new = pair
@@ -121,6 +136,9 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
     images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()]), ident + "v")}
     if kb["model"]:
         images["Land cover"] = _store(colored([(kb[k], change_map.LAND_COLORS[k]) for k in SINGLE]), ident + "l")
+    trial = _trial_new_buildings(place, alt, new, both)
+    if trial is not None:
+        images[TRIAL] = _store(colored([(trial, TRIAL_COLOR)]), ident + "t")
     images |= {"Image before": _store(actual(alt[0]), ident + "a"), "Image after": _store(actual(new[-1]), ident + "b")}
     names = SINGLE if kb["model"] else {"built": "Built-up or bare soil", "vegetation": "Vegetation", "water": "Water"}
     return {
@@ -128,5 +146,6 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
         "changed": {k: float(m.sum()) / n * area for k, m in masks.items()},
+        "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
         "corners": satellite.corners(place["lat"], place["lon"], place["radius_km"]), "images": images,
     }

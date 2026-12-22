@@ -259,10 +259,16 @@ async def api_measure(request: Request) -> JSONResponse:
         e = point.evaluate(place, pair)
         e["colors"] = {"Change": [{"color": "rgb({},{},{})".format(*change_map.COLORS[k]), "label": n, "km2": e["changed"][k]} for k, n in change_map.COLOR_NAMES.items()],
                        "Land cover": [{"color": "rgb({},{},{})".format(*change_map.LAND_COLORS[k]), "label": n} for k, n in point.SINGLE.items()]}
+        if e.get("trial_new_buildings_km2") is not None:
+            e["colors"][point.TRIAL] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New roof (trial model)", "km2": e["trial_new_buildings_km2"]}]
         g = model.accuracy()
         lc, nc = g.get("land_cover", {}).get(e["sensor"]), g.get("new_construction", {}).get("test")
         e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in 9 cities it had never seen)." if e["new_construction_model"] and nc else
                          f"Built-up land: {lc['built_precision'] * 100:.0f}% of what the model marks is correct (tested at places it had never seen)." if lc and e["model"] else "An older colour rule was used here. It often confuses bare ground with buildings.")
+        t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
+        if e.get("trial_new_buildings_km2") is not None and t:
+            e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In five countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"
+                              f" and it found {t['recall'] * 100:.0f}% of the new roofs. It misses large bright halls, so it does not replace the main result. Non-commercial use only.")
         return e
     return start_job(work)
 

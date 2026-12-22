@@ -182,6 +182,40 @@ def _new_construction():
     return _load_weights(NewConstruction(), "new_construction_sentinel2.pt")
 
 
+NEW_BUILDINGS = "new_buildings_sentinel2"
+# Boxes where the trial model is not offered: it was trained and tested outside Europe and the US, and there it misses large halls
+_HOME_REGIONS = [(-25, 34, 45, 72), (-125, 24, -66, 50)]
+
+
+def new_buildings_available(lat: float, lon: float) -> bool:
+    """Trial model for single new roofs (training 4), offered only outside Europe and the contiguous US."""
+    there = (FOLDER / f"{NEW_BUILDINGS}.ts").exists() and (FOLDER / f"{NEW_BUILDINGS}.json").exists()
+    return there and not any(a <= lon <= c and b <= lat <= d for a, b, c, d in _HOME_REGIONS)
+
+
+def new_buildings(alt: dict, new: dict, size: int = 224, step: int = 144) -> np.ndarray:
+    """Probability of a new roof per pixel, without radar. Gaps in either image are NaN."""
+    import torch
+    net, mean, std = _exported(NEW_BUILDINGS)
+    a, b = stacked(alt), stacked(new)
+    x = np.concatenate([np.nan_to_num((np.clip(v.astype(np.float32), -0.05, 1.2) - mean) / std, nan=0.0) for v in (a, b)])
+    h, w = x.shape[1:]
+    x = np.pad(x, ((0, 0), (0, max(size - h, 0)), (0, max(size - w, 0))), mode="reflect")
+    H, W = x.shape[1:]
+    corners = [(i, j) for i in sorted({*range(0, H - size, step), H - size}) for j in sorted({*range(0, W - size, step), W - size})]
+    total, count = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    with _lock, torch.no_grad():
+        for k in range(0, len(corners), 8):
+            part = corners[k:k + 8]
+            o = torch.from_numpy(np.stack([x[:, i:i + size, j:j + size] for i, j in part])).to(_device())
+            p = net(o, torch.zeros(len(part), 5, size, size, device=_device())).sigmoid().cpu().numpy()  # fifth radar layer 0 = no radar
+            for (i, j), v in zip(part, p):
+                total[i:i + size, j:j + size] += v
+                count[i:i + size, j:j + size] += 1
+    p = (total / count)[:h, :w]
+    return np.where(np.isnan(a).any(0) | np.isnan(b).any(0), np.nan, p)
+
+
 def new_construction(alt: dict, new: dict) -> np.ndarray:
     """Probability of new construction, averaged over four rotations. Gaps in either image are NaN."""
     import torch

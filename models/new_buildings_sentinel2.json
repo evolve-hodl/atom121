@@ -1,0 +1,54 @@
+{
+ "backbone": "terramind_tiny",
+ "started_from_land_cover": true,
+ "steps": 6000,
+ "best_step": 5500,
+ "threshold": 0.5,
+ "validation": "88 windows in Kenya, Peru, Thailand, Nigeria and Colombia, not used for training",
+ "test": {
+  "with_radar": {
+   "threshold": 0.5,
+   "precision": 0.59,
+   "recall": 0.478,
+   "f1": 0.528
+  },
+  "without_radar": {
+   "threshold": 0.5,
+   "precision": 0.563,
+   "recall": 0.406,
+   "f1": 0.472
+  }
+ },
+ "comparison_2026_12_22": {
+  "oscd_9_cities_without_radar": {
+   "this_model_f1": 0.093,
+   "new_construction_model_f1": 0.548
+  },
+  "open_buildings_12_windows": {
+   "this_model_f1_without_radar": 0.396,
+   "this_model_f1_with_radar": 0.441,
+   "new_construction_model_f1": 0.143
+  },
+  "note": "This model marks single new roofs, the new construction model whole newly developed areas. It misses most of large bright halls such as the Tesla plant in Grunheide."
+ },
+ "mean": [
+  0.15033170580863953,
+  0.17181970179080963,
+  0.18539099395275116,
+  0.3083234131336212,
+  0.24248839914798737,
+  0.18576480448246002
+ ],
+ "std": [
+  0.21411070227622986,
+  0.20389729738235474,
+  0.213413804769516,
+  0.18719179928302765,
+  0.1434261053800583,
+  0.1334311068058014
+ ],
+ "trained_on": "Kaggle (non-commercial use only)",
+ "data": "Open Buildings 2.5D Temporal (Google, CC BY 4.0), Sentinel-1 and Sentinel-2 (Copernicus)",
+ "starting_weights": "TerraMind 1.0 (Apache 2.0)",
+ "history": "not kept: the downloaded file was deleted before it was copied"
+}

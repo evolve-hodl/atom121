@@ -12,6 +12,7 @@ The weights are not part of this repository.
 | `land_cover_sentinel2_v2.pt` (current Sentinel-2 model) | TerraMind 1.0 tiny (Apache 2.0) | Dynamic World Expert | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `buildings_naip.pt` (buildings on US aerial images) | none, trained from zero | NAIP 2013/14 (public domain), Chesapeake Bay land cover (CDLA-Permissive 1.0, credit the Chesapeake Conservancy) | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `built_use_sentinel2.pt` (residential vs commercial) | land cover model v2 | GHSL BUILT-C 2018 (CC BY 4.0), Sentinel-2 | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
+| `new_buildings_sentinel2.pt` (trial layer, new roofs outside Europe and the US) | land cover model v2 | Open Buildings 2.5D Temporal (CC BY 4.0), Sentinel-1, Sentinel-2 | labels yes, but trained on Kaggle, which is for non-commercial use only |
 | `new_construction_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
 | `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
