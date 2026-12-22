@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,22 +37,35 @@ NASA = {
 }
 
 
+def _ask(service: str, params: dict) -> dict:
+    """PortWatch shares one limit between all its users, so a refusal is common and waiting usually helps."""
+    for attempt in range(5):
+        try:
+            r = requests.get(f"{BASE}/{service}/query", headers=HEADERS, timeout=90, params=params).json()
+            if "features" in r:
+                return r
+            error = RuntimeError(str(r.get("error")))
+        except (requests.RequestException, ValueError) as e:
+            error = e
+        if attempt < 4:
+            time.sleep(random.uniform(20, 40) if "429" in str(error) else 2)
+    raise error
+
+
+def latest_day() -> dt.date:
+    """Last day PortWatch has published. Counting up to a later day would look like a drop in traffic."""
+    r = _ask("Daily_Chokepoints_Data/FeatureServer/0", {"where": "1=1", "f": "json", "outStatistics": json.dumps([{"statisticType": "max", "onStatisticField": "date", "outStatisticFieldName": "last"}])})
+    v = r["features"][0]["attributes"]["last"]
+    return dt.date.fromisoformat(v[:10]) if isinstance(v, str) else dt.datetime.fromtimestamp(v / 1000, dt.timezone.utc).date()
+
+
 def _totals(service: str, group: str, fields: list[str], since: dt.date, until: dt.date) -> dict[str, dict]:
     official_stats = json.dumps([{"statisticType": "sum", "onStatisticField": f, "outStatisticFieldName": f"s_{f}"} for f in fields])
     rows: list[dict] = []
     while True:
-        for attempt in range(3):
-            try:
-                r = requests.get(f"{BASE}/{service}/FeatureServer/0/query", headers=HEADERS, timeout=90, params={
-                    "where": f"date >= DATE '{since}' AND date <= DATE '{until}'", "outStatistics": official_stats, "f": "json",
-                    "groupByFieldsForStatistics": group, "orderByFields": group, "resultOffset": len(rows)}).json()
-                if "features" not in r:
-                    raise RuntimeError(str(r.get("error")))
-                break
-            except (requests.RequestException, ValueError, RuntimeError):
-                if attempt == 2:
-                    raise
-                time.sleep(2)
+        r = _ask(f"{service}/FeatureServer/0", {
+            "where": f"date >= DATE '{since}' AND date <= DATE '{until}'", "outStatistics": official_stats, "f": "json",
+            "groupByFieldsForStatistics": group, "orderByFields": group, "resultOffset": len(rows)})
         rows += [f["attributes"] for f in r["features"]]
         if not r.get("exceededTransferLimit") or not r["features"]:
             return {z[group]: {f: z[f"s_{f}"] or 0 for f in fields} for z in rows}
@@ -60,8 +74,7 @@ def _totals(service: str, group: str, fields: list[str], since: dt.date, until: 
 def _geojson(service: str, layer: int = 0, fields: str = "*") -> list[dict]:
     data: list[dict] = []
     while True:
-        r = requests.get(f"{BASE}/{service}/FeatureServer/{layer}/query", headers=HEADERS, timeout=90, params={
-            "where": "1=1", "outFields": fields, "outSR": 4326, "f": "geojson", "resultOffset": len(data)}).json()
+        r = _ask(f"{service}/FeatureServer/{layer}", {"where": "1=1", "outFields": fields, "outSR": 4326, "f": "geojson", "resultOffset": len(data)})
         data += r["features"]
         if not (r.get("exceededTransferLimit") or r.get("properties", {}).get("exceededTransferLimit")) or not r["features"]:
             return data
@@ -172,36 +185,53 @@ def _nasa() -> dict:
     return output
 
 
-def build_all(until: dt.date, force: bool = False) -> dict:
+def state() -> dict:
+    info_file = TARGET / "info.json"
+    return json.loads(info_file.read_text()) if info_file.exists() else {}
+
+
+def build_all(until: dt.date | None = None, force: bool = False) -> dict:
     """Refresh all layers if older than 12 hours. Returns information for the map.
 
     If a source fails, the last file stays in place and the name ends up in `failed`.
+    `days` holds the last day of each shipping layer, `until` the oldest of those the findings use.
     """
     info_file = TARGET / "info.json"
-    if info_file.exists() and not force and time.time() - info_file.stat().st_mtime < MAX_AGE_HOURS * 3600:
-        info = json.loads(info_file.read_text())
-        if not info["failed"] and info["until"] == str(until):
-            return info
-    info = {"until": str(until), "version": int(time.time()), "failed": [], "nasa": {}}
+    old = state()
+    if old and not force and not old["failed"] and time.time() - info_file.stat().st_mtime < MAX_AGE_HOURS * 3600:
+        return old
+    info = {"version": int(time.time()), "failed": [], "nasa": {}}
+    days = old.get("days") or {n: old.get("until", "") for n in ("Ports", "Straits", "Countries")}
 
     def attempt(name, f):
         try:
             return f()
         except Exception as e:
-            print(f"[geodata] {name}: {e!r}")
+            print(f"[geodata] {name}: {e!r}", flush=True)
             info["failed"].append(name)
             return None
 
+    until = until or attempt("Latest day", latest_day)
+    shipping = {"Ports": _ports, "Straits": _straits, "Countries": _countries}
+
+    def ships(name):
+        if days.get(name) == str(until) and not force:
+            return
+        attempt(name, lambda: shipping[name](until))
+        if name not in info["failed"]:
+            days[name] = str(until)
+
     with ThreadPoolExecutor(max_workers=5) as pool:
-        jobs = [pool.submit(attempt, "Ports", lambda: _ports(until)), pool.submit(attempt, "Straits", lambda: _straits(until)),
-                pool.submit(attempt, "Countries", lambda: _countries(until))]
+        # One after the other: together they would use up the limit by themselves
+        jobs = [pool.submit(lambda: [ships(n) for n in ("Straits", "Ports", "Countries")])] if until else []
         jobs.append(pool.submit(attempt, "Growing regions", _cropland))
         if not (TARGET / "routes.geojson").exists():
             jobs.append(pool.submit(attempt, "Shipping routes", _routes))
         nasa = pool.submit(attempt, "NASA imagery", _nasa)
         for j in jobs:
             j.result()
-        info["nasa"] = nasa.result() or {}
+        info["nasa"] = nasa.result() or old.get("nasa", {})
+    info["days"], info["until"] = days, min(days["Ports"], days["Straits"])
     info["layers"] = [p.stem for p in TARGET.glob("*.geojson")]
     TARGET.mkdir(parents=True, exist_ok=True)
     info_file.write_text(json.dumps(info))

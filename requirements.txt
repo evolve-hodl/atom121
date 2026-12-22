@@ -1,4 +1,3 @@
-streamlit
 starlette
 uvicorn
 pystac-client
@@ -9,7 +8,6 @@ pandas
 pyyaml
 requests
 pillow
-plotly
 scikit-learn
 openpyxl
 torch

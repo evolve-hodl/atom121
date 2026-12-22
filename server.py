@@ -13,6 +13,7 @@ import datetime as dt
 import io
 import json
 import threading
+import time
 import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -56,12 +57,15 @@ def refresh(force: bool = False) -> None:
     if not lock.acquire(blocking=False):
         return
     try:
-        due = [t for t in findings.THEMES if force or findings.age_hours(t) > MAX_AGE_HOURS[t]]
+        old = {t for t in findings.THEMES if force or findings.age_hours(t) > MAX_AGE_HOURS[t]}
+        due = [t for t in findings.THEMES if t in old or t == "shipping" and geodata.state().get("failed")]
         refreshing.update(due)
         for theme in due:
             try:
                 if theme == "shipping":
-                    geodata.build_all(dt.date.today() - dt.timedelta(days=5))
+                    before = geodata.state().get("days")
+                    if geodata.build_all()["days"] == before and theme not in old:
+                        continue  # the source refused again, nothing new to show
                 findings.build(theme)
             except Exception:
                 traceback.print_exc()
@@ -378,7 +382,11 @@ class Fresh(StaticFiles):
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    threading.Thread(target=refresh, daemon=True).start()
+    def hourly():
+        while True:
+            refresh()
+            time.sleep(3600)
+    threading.Thread(target=hourly, daemon=True).start()
     yield
 
 app = Starlette(routes=[

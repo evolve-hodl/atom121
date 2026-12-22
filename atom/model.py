@@ -18,7 +18,7 @@ from atom.analysis import indices
 FOLDER = Path(__file__).resolve().parent.parent / "models"
 BANDS = ["blue", "green", "red", "nir", "swir", "swir2"]
 NAMES = ["forest", "grass", "cropland", "built", "bare", "water"]
-_lock = threading.Lock()  # Streamlit works with several threads, the GPU only with one
+_lock = threading.Lock()  # the server works with several threads, the GPU only with one
 
 
 def available(sensor: str) -> bool:

@@ -1,6 +1,6 @@
 """Computation per location and storage of the results for the watchlist.
 
-Used by the user interface (app.py) and by the command-line script (refresh.py).
+Used by the web server (server.py) and by the command-line script (refresh.py).
 """
 from __future__ import annotations
 

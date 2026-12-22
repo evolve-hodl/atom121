@@ -37,10 +37,6 @@ Colour always means change: magenta for more, blue for less, compared with the r
 
 The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
 
-### Previous interface
-
-The Streamlit interface is still included. `./start_classic.command` opens it on http://localhost:8521.
-
 ## How accurate is it?
 
 Measured on locations the models had never seen:
@@ -112,8 +108,6 @@ Refresh all sites without the user interface (takes hours on a slow connection, 
 server.py               local web server and API (Starlette, reachable from this computer only)
 web/                    the interface: plain HTML, CSS and JavaScript modules, no build step
 atom/findings.py        turns all measurements into ranked findings with hypotheses and next checks
-app.py, views/          previous Streamlit interface
-atom/area_map/          map component of the previous interface
 atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
