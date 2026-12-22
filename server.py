@@ -263,7 +263,7 @@ async def api_measure(request: Request) -> JSONResponse:
             e["colors"][point.TRIAL] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New roof (trial model)", "km2": e["trial_new_buildings_km2"]}]
         g = model.accuracy()
         lc, nc = g.get("land_cover", {}).get(e["sensor"]), g.get("new_construction", {}).get("test")
-        e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in 9 cities it had never seen)." if e["new_construction_model"] and nc else
+        e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in cities it had never seen)." if e["new_construction_model"] and nc else
                          f"Built-up land: {lc['built_precision'] * 100:.0f}% of what the model marks is correct (tested at places it had never seen)." if lc and e["model"] else "An older colour rule was used here. It often confuses bare ground with buildings.")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:

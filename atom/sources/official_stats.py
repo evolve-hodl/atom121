@@ -139,7 +139,7 @@ def for_place(place: dict) -> dict[str, dict]:
 
     if kind == "eu":
         add_item("population_region", "Population", eurostat("demo_r_pjanaggr3", code, sex="T", age="TOTAL"), "", "Region", "Eurostat")
-        add_item("industry_region", "Gross value added of industry", eurostat("nama_10r_3gva", code, nace_r2="B-E", unit="CP_MEUR"), " m €", "Region", "Eurostat")
+        add_item("industry_region", "Gross value added of industry, not adjusted for inflation", eurostat("nama_10r_3gva", code, nace_r2="B-E", unit="CP_MEUR"), " m €", "Region", "Eurostat")
     if kind == "us":
         add_item("jobs_region", "Employment", bls(code, "10"), "", "county", "US Bureau of Labor Statistics (BLS)")
         add_item("industry_region", "Manufacturing employment", bls(code, "31-33"), "", "county", "US Bureau of Labor Statistics (BLS)")

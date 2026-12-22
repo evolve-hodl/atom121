@@ -54,6 +54,7 @@ details > summary { cursor: pointer; font-weight: 550; } .quiet-list { margin-to
 .meaning { background: var(--wash); margin-inline: -12px; padding: 20px 20px 22px; border-radius: 16px; }
 .hint { color: var(--soft); font-size: 14px; } .meaning .hint { margin: -4px 0 16px; }
 .reading + .reading { margin-top: 20px; padding-top: 20px; border-top: 1px solid #d3dce1; } .reading h3 { font-size: 16.5px; margin-bottom: 4px; } .reading details { margin-top: 8px; font-size: 14px; }
+.reading .seen { margin-bottom: 8px; } .reading p > b { font-weight: 600; }
 .against, .record { font-size: 14px; margin-top: 10px; } .record { color: var(--soft); } .record b, .against b { color: var(--ink); font-weight: 600; }
 .checks, .plain { padding: 0; list-style: none; } .checks li { position: relative; padding: 0 0 0 26px; } .checks li + li { margin-top: 10px; }
 .checks li::before { content: ""; position: absolute; left: 1px; top: 4px; width: 13px; height: 13px; border: 1.8px solid var(--ink); border-radius: 4px; }

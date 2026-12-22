@@ -2,7 +2,7 @@
 
 A map-based analysis tool for satellite imagery. Click any point on Earth and see what has changed there: new construction, land cover, vegetation, water. It runs locally in the browser and uses only free data sources, most of them without an account.
 
-The app shows measurements and states how reliable they are. Interpretations are kept separate and labelled as hypotheses. It gives no price forecasts and no buy or sell advice.
+The app shows measurements and states how reliable they are. Interpretations are kept separate and labelled as hypotheses: each one shows the measurement, possible explanations, what speaks against them and how often similar patterns came true in the past. Where a pattern did not beat guessing, the app says so and draws no conclusion from it. It gives no price forecasts and no buy or sell advice.
 
 ## Getting started
 
@@ -113,7 +113,8 @@ atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
-atom/interpretation.py  fixed rules that turn measurements into hypotheses
+atom/interpretation.py  fixed rules that turn measurements into hypotheses, with their track record
+tests/                  checks for the rules and texts: python -m pytest tests
 atom/mining_monitor.py  monthly radar, built-up and heat series for miner campuses, compared with stated milestones
 atom/mining_tests.py    heat test and schedule backtest for the miner sites (no training)
 atom/sources/           data sources (satellites, radar, night lights, buildings, statistics, shipping, climate)

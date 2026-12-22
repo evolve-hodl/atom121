@@ -2,9 +2,10 @@
 
 The interface shows nothing but findings. Each one answers three questions:
   headline   what changed, measured, in one sentence
-  readings   what it could mean: a hypothesis from a fixed rule, with what speaks against it and its track record
+  readings   what it could mean: the measured pattern, possible explanations, what here does not fit them, and the track record
   checks     what to look at next to confirm or reject it
 
+Texts follow from the measured values and their usual noise. They never name the accuracy of a model, that is on the Reliability page.
 Rules are plain Python and can be read here. No language model, no prices to expect, never any buy or sell advice.
 Every theme is built on its own and stored in data/cache/findings, so the interface starts at once and a source that
 fails only leaves its own theme as it was.
@@ -19,6 +20,7 @@ import math
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -72,8 +74,10 @@ def finding(theme: str, name: str, lat: float, lon: float, **more) -> dict:
             "charts": [], "readings": [], "checks": [], "measurements": [], "limits": [], "as_of": "", "related": [], **more}
 
 
-def reading(title: str, text: str, record: str, against: list[str] = (), better_than_chance: bool = False) -> dict:
-    return {"title": title, "text": text, "record": record, "against": list(against), "better_than_chance": better_than_chance}
+def reading(title: str, seen: str, text: str, record: str, against: list[str] = (), status: str = "untested") -> dict:
+    """seen: the measurement behind it. text: possible explanations. against: only what was measured here and does not fit.
+    status of the track record: supported, chance, contradicted, few, untested or description (explains the present, nothing to test)."""
+    return {"title": title, "seen": seen, "text": text, "record": record, "against": list(against), "status": status}
 
 
 # ---------------------------------------------------------------- campuses of listed Bitcoin miners
@@ -118,10 +122,10 @@ def _campus(site: dict, today: pd.Timestamp) -> dict:
     plan = _campus_schedule(site, df, today)
 
     if built:
-        head = f"{number(ha(radar))} ha of new structures in 12 months" + (", and still growing" if recent else ", now levelling off")
+        head = f"{number(ha(radar))} ha of new structures in 12 months" + (", and still growing" if recent else ", little added lately")
         value, direction, main = f"{number(ha(radar), 0, True)} ha", "up", radar
         summary = (f"The area that reflects radar the way metal halls and walls do grew by {number(ha(radar), 1)} ha within a year, {number(100 * ha(radar) / box_ha)}% of the observed square. "
-                   + (f"In the last three months alone it gained {number(ha(radar, 'growth_3m_m2'), 1)} ha." if recent else "In the last three months it hardly changed."))
+                   + (f"In the last three months alone it gained {number(ha(radar, 'growth_3m_m2'), 1)} ha." if recent else f"The change in the last three months ({number(ha(radar, 'growth_3m_m2'), 1, True)} ha) is too small to tell from the usual noise." if np.isfinite(radar["growth_3m_m2"]) else "The last three months cannot be judged yet."))
     elif cleared:
         head = f"{number(ha(ground))} ha more bare or built-up ground, no new halls yet"
         value, direction, main = f"{number(ha(ground), 0, True)} ha", "up", ground
@@ -130,43 +134,61 @@ def _campus(site: dict, today: pd.Timestamp) -> dict:
     elif shrunk:
         head = f"{number(-ha(radar), 1)} ha fewer structures visible to radar than a year ago"
         value, direction, main = f"{number(ha(radar), 1, True)} ha", "down", radar
-        summary = "The area with strong radar reflection shrank by more than the usual noise. Removed containers or machines would look like this, and so would vehicles that moved away."
+        summary = "The area that reflects radar the way metal halls and walls do shrank by more than the usual month-to-month noise."
     else:
         head = "No visible construction in the last 12 months"
         value, direction, main = "No change", "none", radar or ground
         summary = "Neither radar nor the optical satellite shows more change than the usual month-to-month noise."
 
-    # Readings: the comparison with the stated schedule
+    # Readings: what the images show next to what the company said. They cannot tell whether a date will hold.
     rel = mm.reliability()
     p = rel["primary"] if rel else None
-    record = (f"A simpler version of this rule (visible growth means on schedule) was right in {p['hits']} of {p['cases']} past projects. Always answering “on schedule” would have been right in "
-              f"{round(p['baseline_always_on_track'] * p['cases'])}, so the rule is not proven.") if p else "This rule has not been tested yet."
+    proven = bool(p and p["p_not_better_than_baseline"] < 0.05)
+    record = (f"Images alone {'gave a usable hint' if proven else 'have not been able to tell'} whether a campus will be ready on time. The rule “visible growth means on schedule” was right in {p['hits']} of {p['cases']} past projects, "
+              f"always answering “on schedule” in {round(p['baseline_always_on_track'] * p['cases'])}. It caught {p['behind_caught']} of {p['behind_cases']} delays.") if p else "It has not been tested whether images can tell if a date will hold."
+    status = "supported" if proven else "chance" if p else "untested"
+    describes = "It predicts nothing and was not tested."
     readings, checks, who = [], [], site["operator"].split(" (")[0]
     inside = "Fit-out inside finished halls is invisible to satellites, and that is where several past delays happened."
+    grew = f"{number(ha(radar), 1, True)} ha of structures visible to radar in 12 months" if built else f"{number(ha(ground), 1, True)} ha of bare or built-up ground in 12 months, no new structures on radar" if cleared else "No change beyond the usual noise in 12 months"
+    lately = f", {number(ha(radar, 'growth_3m_m2'), 1, True)} ha of it in the last three" if built and recent else ", without a clear change in the last three" if built else ""
     if plan["state"] in ("passed", "soon"):
-        moment = "The stated date has passed" if plan["state"] == "passed" else f"The stated date is {plan['distance'].removeprefix('in ')} away"
+        seen = f"{grew}{lately}. " + (f"The stated date passed {plan['distance']}." if plan["state"] == "passed" else f"The stated date is {plan['distance'].removeprefix('in ')} away.")
         if built and recent:
-            readings.append(reading("The buildings may not be finished yet", f"{moment}, yet new structures were still appearing in the last three months. Handover needs closed halls, so either this is a later phase or the first one is running late.", record,
-                                    ["The growth may belong to a later phase that the stated date does not cover."]))
-        elif built or cleared:
-            readings.append(reading("The shell may be complete, with work continuing inside", f"{moment} and the outer growth has {'slowed down' if built else 'only shown up as cleared ground'}. " + inside, record,
-                                    ["A pause in construction would look the same from above."]))
+            readings.append(reading("Building goes on around the stated date", seen, "The stated phase may still be unfinished, or a later phase is already going up next to it. Which one it is depends on where in the square the new structures stand.", record, status=status))
+        elif built:
+            readings.append(reading("Outer construction has slowed down", seen, f"The shell may be finished with work continuing inside, or construction may be paused. Both look the same from above. {inside}", record, status=status))
+        elif cleared:
+            readings.append(reading("Ground has changed, but no new halls are visible", seen, "If the stated date depends on new halls, they should be visible by now. If it is about a power connection or existing halls, nothing has to show up.", record, status=status))
         else:
-            readings.append(reading("The project may be behind, or it happens inside existing buildings", f"{moment}, but nothing new is visible from above. A conversion of existing halls would leave no trace, a new building would.", record,
-                                    ["Conversions of existing mining halls are common at these sites."]))
+            readings.append(reading("Nothing new is visible around the stated date", seen, "The halls may have been finished more than a year ago, existing halls may be converted, or the project may be behind. The images cannot tell these apart.", record, status=status))
         checks.append(f"Look for a completion notice or a new date in {who}'s latest quarterly report.")
+        if built and recent:
+            checks.append("Find the new structures on the map and compare them with the site plan of the stated phase.")
         if plan["state"] == "soon":
             checks.append(f"Come back after the next monthly radar image. The stated date is {dt.date.fromisoformat(plan['when']):%d %b %Y}.")
     elif plan["state"] == "later":
+        seen = f"{grew}{lately}. The next stated date is {plan['distance'].removeprefix('in ')} away."
         if built or cleared:
-            readings.append(reading("Work is visible well before the stated date", f"The next stated date is {plan['distance'].removeprefix('in ')} away and the site is changing. That is consistent with the plan, but it does not show that the date will hold.", record, [inside]))
+            readings.append(reading("Work is visible ahead of the next stated date", seen, f"The site is changing, which fits the plan. It does not show whether the date will hold. {inside}", record, status=status))
         else:
-            readings.append(reading("Nothing to see yet for the next stated date", f"The next stated date is {plan['distance'].removeprefix('in ')} away. New halls usually show up on radar many months before handover.", record, ["A conversion inside existing halls would not be visible."]))
+            readings.append(reading("No work visible yet for the next stated date", seen, "New halls would still have to appear. A conversion of existing halls would not be visible at all.", record, status=status))
         checks.append("Watch whether the radar curve starts to rise or keeps rising over the next three months.")
     elif built or cleared:
-        readings.append(reading("Expansion without a stated date", "The site is visibly changing, but no open target is on record here. Either the announced phase is finished and a new one has begun, or the plan has not been picked up yet.", "This reading has not been tested.",
-                                ["Neighbouring construction inside the observed square would look the same."]))
+        # Growth over 12 months only points to a new phase if it came after the last reported one
+        after, line = False, mm.smooth(df["strong_m2" if built else "cleared_m2"]).dropna()
+        newer = plan["state"] == "done" and bool((line.index > plan["when"]).any())
+        if plan["state"] == "done" and len(line[line.index <= plan["when"]]):
+            after = line.iloc[-1] - line[line.index <= plan["when"]].iloc[-1] >= CLEAR_Z * main["noise_m2"]
+        title, text = {"done": ("Building goes on after the last reported phase", "A next phase may have started, or the last one is still being completed.") if after else
+                               ("The growth may belong to the phase already reported as done", "Since that report the images show no clear further growth, so there is no sign of a next phase yet." if newer else "The report is as recent as the latest images, so nothing can be said yet about what came after it."),
+                       "delayed": ("Work is visible after the reported delay", "The site is not standing still. How far the delayed phase has come cannot be read from the images.")}.get(
+                           plan["state"], ("Work is visible, but no date is on record here", "The company may have announced a phase that is missing in this app, or the work has not been announced."))
+        readings.append(reading(title, f"{grew}{lately}.", text + " Neighbouring construction inside the observed square would look the same.", describes, status="description"))
         checks.append(f"Search {who}'s announcements for a new phase or tenant at this site.")
+    if shrunk:
+        readings.insert(0, reading("Something that reflects radar has gone", f"{number(ha(radar), 1, True)} ha of structures visible to radar in 12 months.", "Containers or machines may have been removed, or parked vehicles and stored material have moved away. It does not show whether machines are running.", describes, status="description"))
+        checks.append(f"Look for sold or relocated machines in {who}'s latest quarterly report.")
     if cleared and not built:
         checks.append("Compare the aerial images: graded ground has sharp edges and access roads, a dry field does not.")
     if direction != "none":
@@ -200,7 +222,7 @@ def _campus(site: dict, today: pd.Timestamp) -> dict:
                 half_km=site["radius_km"], zoom=14.0, headline=head, value=value, unit_note="12 months", direction=direction, score=min(score, 99), note=note, spark=spark(s), summary=summary, charts=charts,
                 readings=readings, checks=checks[:4], measurements=measured, as_of=str(df.index.max().date())[:7] if len(df) else "",
                 limits=[inside, "The observed square is 2 × 2 km. Neighbouring projects inside it count as well."] + ([] if site["verified"] else ["The location of this campus could not be confirmed on satellite images."]))
-    f["schedule"] = plan
+    f["schedule"], f["still_growing"] = plan, built and recent
     f["milestones"] = sorted(marks, key=lambda m: m["date"])
     f["operator"], f["capacity_mw"], f["verified"] = site["operator"], site.get("capacity_mw"), site["verified"]
     # Activity per month for the overview: growth of the radar trend over three months, in hectares
@@ -217,23 +239,22 @@ def campuses() -> list[dict]:
 # ---------------------------------------------------------------- industry and cities
 
 CHECKS = {
-    "commercial_outpaces_housing": "Look up building permits and rents for the county or district since 2020.",
-    "population_outpaces_housing": "Check whether the new housing is denser: high-rises add homes without adding much area.",
-    "both_grow": "The housing data end in 2020. Look for newer permit statistics before relying on it.",
+    "commercial_outpaces_housing": "Look up housing permits for the county or district since 2020. The building data end there.",
+    "population_outpaces_housing": "Look at the aerial images: are towers replacing houses, or is the same housing simply fuller?",
+    "both_grow": "The building data end in 2020. Look for newer permit statistics before relying on it.",
+    "housing_outpaces_commercial": "The building data end in 2020. Look for newer permit statistics before relying on it.",
     "expansion_with_light": "Compare with local job figures: more light and more jobs together point to real use.",
     "expansion_without_light": "Look at the newest aerial image for parked cars and lorries, the simplest sign that buildings are in use.",
     "bare_soil_grows": "Swipe through the aerial images: construction sites change their shape every year, open desert does not.",
+    "figures_disagree": "Look up the population of the town itself. It is closer to this square than the regional figure.",
     "shrinks": "Check the official population series of the coming year before treating this as a trend.",
 }
 
 
-def _record(h: dict) -> tuple[str, bool]:
-    r = h["backtest"]
-    if not r:
-        return "This rule has not been tested against the past yet.", False
-    p, q = r["price"], r["rent"]
-    return (f"Tested on {p['cases']} US counties: right for house prices in {p['hits'] * 100:.0f}% and for rents in {q['hits'] * 100:.0f}% of cases. Guessing scores 50%, "
-            f"so for prices it is {interpretation.verdict(p)}."), interpretation.verdict(p) in ("better than guessing", "slightly better than guessing")
+def _rain_change(weather: pd.DataFrame | None) -> float | None:
+    """Rain of the last three full years against the years before, since the first year of the area measurement, in percent."""
+    rain = weather["rain"].dropna().loc[development.FIRST_YEAR:] if weather is not None and len(weather) else pd.Series(dtype=float)
+    return 100 * (rain.iloc[-3:].mean() / rain.iloc[:-3].mean() - 1) if len(rain) >= 6 else None
 
 
 def _place(place: dict) -> dict | None:
@@ -249,7 +270,7 @@ def _place(place: dict) -> dict | None:
     if not t or not t["clear"]:
         head, value, direction, score = f"No clear growth since {since}", "No change", "none", 6
         if t:
-            head = f"No clear change since {since}: growth is within the usual variation"
+            head = f"No clear change since {since}: the difference is within the usual variation"
         summary = "The built-up area moved by less than three times its usual year-to-year variation. Any trend here could be chance."
     else:
         c, start = t["change"], max(t["since"], 0)
@@ -269,19 +290,17 @@ def _place(place: dict) -> dict | None:
     signals = [(k, n) for k, n in (("light", "night lights"), ("radar", "radar")) if k in m]
     agree = [n for k, n in signals if m[k]["clear"] and (m[k]["percent"] > 0) == (direction == "up")]
     if direction != "none" and signals:
-        if len(agree) == len(signals):
-            summary += f" {' and '.join(agree).capitalize()} show{'' if len(agree) > 1 else 's'} the same direction, so {'three' if len(agree) == 2 else 'two'} independent satellites agree."
-            score += 5 * len(agree)
-        else:
-            others = [n for _, n in signals if n not in agree]
-            summary += f" {' and '.join(others).capitalize()} do{'es' if len(others) == 1 and others[0] == 'radar' else ''} not clearly confirm it."
+        others, listed = [n for _, n in signals if n not in agree], lambda names: " and ".join(names).capitalize()
+        if agree:
+            summary += f" {listed(agree)} clearly {'rose' if direction == 'up' else 'fell'} as well" + (", measured by other satellites." if not others else ".")
+            score += 5 * len(agree) if not others else 0
+        if others:
+            summary += f" {listed(others)} did not clearly move the same way."
     readings, checks = [], []
-    for h in interpretation.hypotheses(m)[:3]:
-        record, better = _record(h)
-        readings.append({**reading(h["title"], h["text"], record, [f"{v['name']}: {number(v['percent'], 1, True)}{' points' if v.get('points') else '%'} per year" for v in h["counter"]], better),
-                         "evidence": [f"{v['name']}: {number(v['percent'], 1, True)}{' points' if v.get('points') else '%'} per year, {v['period']}" for v in h["evidence"][:4]]})
-        if h["rule"] in CHECKS:
-            checks.append(CHECKS[h["rule"]])
+    for h in interpretation.hypotheses(m, place, _rain_change(b.get("weather")))[:3]:
+        readings.append({**reading(h["title"], h["seen"], h["text"], h["outlook"]["text"], h["against"], h["outlook"]["status"]),
+                         "evidence": [f"{v['name']}: {number(v['percent'], 1, True)}{' points' if v.get('points') else '%'} per year, {v['period']}, {v['source']}" for v in h["evidence"][:4]]})
+        checks.append(CHECKS[h["rule"]])
     if direction != "none":
         checks.append("Swipe between the aerial images and turn on “New since 2017” to see where exactly it grew.")
     charts = [{"title": "Built-up area", "unit": "km²", "decimals": 1, "note": "Own model on Sentinel-2, 10 m per pixel, one image per year.", "band": None, "marks": [],
@@ -372,12 +391,13 @@ def shipping() -> list[dict]:
 
     changed = [p for p in ports.values() if p["change"] is not None]
     inside = lambda box: sorted((p for p in changed if _in(box, p["lat"], p["lon"]) and p["before"] >= 60), key=lambda p: -p["before"])
-    untested = "This reading combines several measurements. It has not been tested against the past."
+    untested = "This reading combines several measurements. No past cases were checked."
+    against_2023 = lambda n: f"{number(abs(ch(n)))}% {'fewer' if ch(n) < 0 else 'more'}"
 
     def hidden(name: str, headline: str, summary: str, text: str, against: list, checks: list, box: tuple, title: str | None = None, more: list = ()):
         """A count that cannot be told apart from ships sailing without a signal. Never shown as more or less traffic."""
         near = inside(box)
-        strait(name, headline, summary, [reading("The size of the real drop is unknown", text, untested, against)], checks, 30, title=title, more=more, extra_ports=near[:10])
+        strait(name, headline, summary, [reading("The size of the real drop is unknown", f"{number(by_name[name]['current'])} ships a day with a signal, {number(by_name[name]['before'])} in 2023.", text, untested, against)], checks, 30, title=title, more=more, extra_ports=near[:10])
         used.update(p["id"] for p in near)
         out[-1].update(direction="unclear", value="Unclear", unit_note=f"signals {number(ch(name), 0, True)}%", note=f"{number(by_name[name]['current'])} ships a day with a signal, {number(by_name[name]['before'])} in 2023",
                        other_counts=context.get(name, []))
@@ -390,8 +410,8 @@ def shipping() -> list[dict]:
                ["Read the other counts below and look for newer ones from the same sources.", "Check official export figures of Gulf producers. They lag by one to two months.", "Look at the port images on the map: ships at berth are visible from above even without a signal."], GULF)
     if ch("Bab el-Mandeb") <= -25:
         hidden("Bab el-Mandeb", f"Fewer ship signals in the Red Sea, {number(-ch('Bab el-Mandeb'))}% below 2023",
-               f"The Suez Canal shows {number(-ch('Suez Canal'))}% fewer signals than in 2023, the Cape of Good Hope {number(ch('Cape of Good Hope'))}% more. A detour is real, but its present size cannot be read from signals.",
-               "More ships around Africa support a detour. How many still avoid the Red Sea is open, because ships in this conflict area also sail without a signal.",
+               f"The Suez Canal shows {against_2023('Suez Canal')} signals than in 2023, the Cape of Good Hope {against_2023('Cape of Good Hope')}.",
+               ("More ships around Africa fit a detour. " if ch("Cape of Good Hope") >= 15 else "Traffic around Africa is not clearly higher, so a detour alone does not explain the drop. ") + "How many still avoid the Red Sea is open, because ships in this conflict area also sail without a signal.",
                ["The canal's own count can grow while the signals hardly move."],
                ["Compare with the monthly count of the Suez Canal Authority.", "Compare with published container freight rates for Asia to Europe."], RED_SEA, title="Red Sea", more=("Suez Canal",))
     if ch("Bosporus") <= -25:
@@ -404,21 +424,22 @@ def shipping() -> list[dict]:
     if ch("Cape of Good Hope") >= 15:
         strait("Cape of Good Hope", f"{number(ch('Cape of Good Hope'))}% more ships take the way around Africa than in 2023",
                "This route lies outside the conflict areas, so its count is more dependable than the one in the Red Sea.",
-               [reading("Longer routes tie up ships", "The way around Africa takes roughly one to two weeks longer between Asia and Northern Europe. The same trade then needs more ships, which can keep freight capacity scarce.", untested,
+               [reading("Longer routes tie up ships", f"{number(by_name['Cape of Good Hope']['current'])} ships a day, {number(by_name['Cape of Good Hope']['before'])} in 2023.", "The way around Africa takes roughly one to two weeks longer between Asia and Northern Europe. The same trade then needs more ships, which can keep freight capacity scarce.", untested,
                         ["New ships delivered since 2023 may already cover the longer routes.", "The Cape also gains from trade that never used the canal."])],
                ["Watch the Suez Canal count: when carriers return there, the Cape traffic should fall.", "Compare with published container freight rates for Asia to Europe."], 62)
-    texts = {"Panama Canal": ("Capacity or demand on the canal is below 2023", "The canal depends on lake water, which limits the number of slots in dry years. Lower traffic can also mean that shippers chose another route.", ["Larger ships can carry the same cargo with fewer passages."])}
+    texts = {("Panama Canal", False): ("Fewer slots or less demand", "The canal depends on lake water, which limits the number of slots in dry years. Shippers may also have chosen another route, or larger ships carry the same cargo in fewer passages."),
+             ("Panama Canal", True): ("More slots or more demand", "The canal may have enough lake water for all slots, or shippers have moved here from other routes. The count does not show how much cargo the ships carry.")}
     for name, m in by_name.items():
         if name in used or m["change"] is None or m["before"] < 8:
             continue
         big = abs(m["change"]) >= 15
         if not big and not m["main"]:
             continue
-        r = texts.get(name)
+        r = texts.get((name, m["change"] > 0))
         sign = "below" if m["change"] < 0 else "above"
-        strait(name, f"Ship traffic {number(abs(m['change']))}% {sign} 2023" if big else f"Ship traffic little changed: {number(m['change'], 0, True)}% against 2023",
+        strait(name, f"Ship traffic {number(abs(m['change']))}% {sign} 2023" if big else f"Ship traffic little changed: {number(m['change'], 0, True)}% against 2023" if abs(m["change"]) < 5 else f"Ship traffic {number(abs(m['change']))}% {sign} 2023, below the 15% this app treats as clear",
                f"{number(m['current'])} ships a day passed in the last 28 days, {number(m['before'])} in the 2023 average.",
-               [reading(r[0], r[1], "This reading has not been tested against the past.", r[2])] if r and big else [],
+               [reading(r[0], f"{number(m['current'])} ships a day, {number(m['before'])} in 2023.", r[1], "No past cases were checked.")] if r and big else [],
                ["Compare with the ports on both sides before drawing a conclusion from the strait alone."] if big else [], (min(20 + 0.7 * abs(m["change"]), 70) if m["main"] else min(8 + 0.4 * abs(m["change"]), 40)) if big else 5)
         if not big:
             out[-1]["direction"] = "none"
@@ -429,16 +450,21 @@ def shipping() -> list[dict]:
         same = [q for q in near if q["change"] * p["change"] > 0 and abs(q["change"]) >= 15]
         gone, jump = p["change"] <= -90, p["change"] >= 80
         wide = len(same) > len(near) / 2
-        if jump:
-            title, text = "Check the data first", "Ship calls rarely grow this much within a year. Often last year's signals were incomplete. If the number is right, a new terminal or a rerouted service is the usual reason."
+        moved = f"{len(same)} of the {len(near)} largest other ports in {p['country']} moved clearly in the same direction."
+        if jump or gone:
+            title = "Check the data first"
+            text = ("Ship calls rarely grow this much within a year. Incomplete signals a year ago would look the same. If the number is right, a new terminal or a rerouted service could explain it." if jump else
+                    "A port rarely loses nearly all its traffic within a year. Missing signals would look the same. If the number is right, a closure or a move to another port could explain it.")
         elif wide:
-            title, text = "Probably a wider effect, not just this port", "Several ports of the country moved together. That points to trade, weather or sanctions rather than to the port itself."
+            title, text = "Several ports of the country moved together", "The cause may lie outside this port, for example in trade, weather, sanctions or signal coverage in the whole country."
+        elif same:
+            title, text = "Only part of the country moved the same way", "The cause may be local or shared with a few other ports. The counts alone do not separate the two."
         else:
-            title, text = "Probably specific to this port", "Other ports of the country did not follow. Typical reasons are maintenance, a strike, a new terminal or ships that moved to a neighbouring port."
+            title, text = "The change is limited to this port", "A local cause is more likely, such as " + ("a new terminal or a service that moved here." if p["change"] > 0 else "maintenance, a strike or a service that moved to a neighbouring port.")
         out.append(finding("shipping", p["name"], p["lat"], p["lon"], sub=f"Port, {p['country']}", zoom=12.3, headline=("Hardly any ship signals recorded any more" if gone else f"{number(abs(p['change']))}% {'fewer' if p['change'] < 0 else 'more'} ship calls recorded than a year ago"),
                            value=f"{number(p['change'], 0, True)}%", unit_note="in a year", direction="up" if p["change"] > 0 else "down", score=min(12 + 0.35 * abs(p["change"]), 48) - (18 if jump else 0), note=f"{p['current']} ships in 28 days, {p['before']} a year ago",
-                           summary=(f"{len(same)} of the {len(near)} largest other ports in {p['country']} moved clearly in the same direction." if near else "There is no second port in this country to compare with."),
-                           readings=[reading(title, text, "This reading has not been tested against the past.", ["Gaps in the ship signals can cause jumps this large."])] if near else [],
+                           summary=(f"Compared with the {len(near)} largest other ports in {p['country']}." if near else "There is no second port in this country to compare with."),
+                           readings=[reading(title, f"{p['current']} ships in 28 days, {p['before']} a year ago. {moved}", text, "No past cases were checked.")] if near else [],
                            checks=["Analyse the port area for new or removed terminals with “Measure change here”.", "Look for notices from the port authority for the last three months."],
                            measurements=_port_rows([p, *near]), limits=[AIS, "Single ports vary a lot. Below about 10% a change means little."], as_of=until))
     return out
@@ -450,12 +476,14 @@ def _rank_words(rank: float | None, what: str) -> str | None:
     if rank is None:
         return None
     n = round(rank / 100 * crop_pipeline.COMPARISON_YEARS)
-    return f"{what} higher than in {n} of the {crop_pipeline.COMPARISON_YEARS} previous years"
+    years = crop_pipeline.COMPARISON_YEARS
+    return f"{what} lower than in all {years} previous years" if n == 0 else f"{what} higher than in all {years} previous years" if n == years else f"{what} higher than in {n} of the {years} previous years"
 
 
 def crops() -> list[dict]:
     out, regions = [], geodata.read("cropland")
     dry, wet = [], []
+    untested = "Plant condition measures stress, not yield. No past cases were checked."
     for name, m in regions.items():
         ranks = {"Plant condition": m["vhi_rank"], "Rain, 90 days": m["rain_rank"], "Soil moisture, 90 days": m["soil_rank"]}
         low, high = [k for k, v in ranks.items() if v is not None and v <= 10], [k for k, v in ranks.items() if v is not None and v >= 90]
@@ -470,19 +498,28 @@ def crops() -> list[dict]:
             dry_ground = [k for k in low if k != "Plant condition"]
             head = (f"{m['crop']} under stress: plants among the weakest in 20 years" if "Plant condition" in low else f"Unusually dry for {crop}, plants still {'normal' if (m['vhi_rank'] or 50) > 25 else 'weak'}")
             direction, score = "down", (34 + 11 * len(low)) if season else 10
-            text = ("Weak plants and too little water point the same way. If it stays dry until harvest, the yield could fall below average." if dry_ground and "Plant condition" in low else
-                    "Plants are weak although water is not extremely short. Heat, late sowing or disease would look the same." if not dry_ground else "The plants do not show it yet. Water shortage usually appears in the plants with a delay of some weeks.")
-            readings = [reading("The harvest could suffer" if season else "Too early to say anything about the next harvest", text if season else "The region is outside the growing season, so plant condition says little about the next harvest.", "Plant condition measures stress, not yield. This reading has not been tested against the past.",
-                                ["Irrigated fields can cope with little rain."])]
+            if dry_ground and "Plant condition" in low:
+                title, text = "The plants are probably short of water", "Weak plants and too little water point the same way. If this lasts, the yield could fall below average. Irrigated fields cope better."
+            elif not dry_ground:
+                title, text = "The plants are weak, but not from lack of water", "Water is not unusually short. Heat, late sowing, disease or long cloud cover would look the same."
+            else:
+                title, text = "Water is short, the plants do not clearly show it", "Plants often react some weeks later. Irrigation or reserves deeper in the ground could also prevent damage."
+            if m["crop"] == "Oil palm":
+                text += " Oil palm is harvested all year and usually reacts to drought only many months later."
+            readings = [reading(title, "Among the lowest of the last 20 years: " + ", ".join(k.split(",")[0].lower() for k in low) + ".", text, untested, [f"{k} is among the highest of the last 20 years" for k in high])]
         elif strong:
             head, direction, score = f"{m['crop']} in very good condition: better than in at least 18 of 20 years", "up", 30 if season else 8
-            readings = [reading("Good starting position for the harvest" if season else "Good condition, but outside the season", "Plants are greener and cooler than usual. The weeks before harvest still decide." if season else "Plant condition says little about the next harvest right now.", "Plant condition measures stress, not yield. This reading has not been tested against the past.", ["Too much rain close to harvest can turn this around."])]
+            readings = [reading("Good conditions so far", "Plant condition is among the highest of the last 20 years.", "Plants are greener and cooler than usual. That favours a good yield, but the weeks before harvest still decide, and too much rain then can do damage.", untested)]
         else:
             short_of = {"Rain, 90 days": "rain", "Soil moisture, 90 days": "soil moisture"}
-            head = f"{m['crop']} plants not weak, but very little {short_of[low[0]]}" if low else f"{m['crop']} within the usual range"
-            head, direction, score, readings = head + ("" if season else ", outside the season"), "none", 6 if low and season else 3, []
+            head = f"{'Soybean' if m['crop'] == 'Soybeans' else m['crop']} plants not weak, but very little {short_of[low[0]]}" if low else f"{m['crop']} within the usual range"
+            direction, score, readings = "none", 6 if low and season else 3, []
+        if not season:  # nothing to conclude for the harvest, so only the measurement remains
+            head, readings = head + ", outside the season", []
         measured = [{"name": k, "value": f"{number(v)} of 100" if v is not None else "no data", "period": m["week"] if k == "Plant condition" else f"until {m['weather_until']}", "clear": v is not None and (v <= 10 or v >= 90), "strength": "rank in 20 years, 50 is usual", "source": "NOAA" if k == "Plant condition" else "NASA POWER"} for k, v in ranks.items()]
         summary = ". ".join(filter(None, [_rank_words(m["vhi_rank"], "Plant condition is"), _rank_words(m["rain_rank"], "Rain in the last 90 days was"), _rank_words(m["soil_rank"], "Soil moisture was")])) + "."
+        if direction != "none" and not season:
+            summary += " The region is outside its growing season, so this says little about the next harvest."
         out.append(finding("crops", m["name"], m["lat"], m["lon"], sub=f"Growing region, {'in season' if season else 'outside the season'}", zoom=5.2, headline=head, value=f"{number(m['vhi_rank'])}/100" if m["vhi_rank"] is not None else "", unit_note="plant condition rank", direction=direction, score=score,
                            note="Growing season" if season else "Outside the season", summary=summary, readings=readings, measurements=measured, as_of=m["weather_until"], region=name, short=short,
                            checks=["Compare with neighbouring growing regions on the map: a single weak region is often offset by others.", "Come back in two to three weeks. Stress that lasts longer than a month matters most."] if direction != "none" else [],
@@ -516,10 +553,10 @@ def crops() -> list[dict]:
             opposite = [n for n in wet if any(n.startswith(e) for e in expected_dry)] + [n for n in dry if any(n.startswith(e) for e in expected_wet)]
             out.append(finding("crops", kind, 0.0, -145.0, sub="Climate, tropical Pacific", zoom=2.4, headline=f"{'Strong ' if abs(v) >= 1.5 else ''}{kind}: the Pacific is {number(abs(v), 1)} °C {'warmer' if v > 0 else 'cooler'} than usual{rare}", value=f"{number(v, 1, True)} °C", unit_note="against usual",
                                direction="up" if v > 0 else "down", score=min(40 + 15 * abs(v), 85), note=f"3-month mean around {month:%b %Y}", spark=spark(o.iloc[-60:]),
-                               summary=f"In {len(fits)} of {len(known)} observed growing regions that usually react to {kind}, the last 90 days already show the typical rain pattern" + (", so the effect is only partly visible yet" if len(fits) < len(known) / 2 else "") + (f": {'; '.join(fits)}." if fits else "."),
+                               summary=f"{len(known)} of the observed growing regions usually react to {kind}. In {len(fits)} of them the last 90 days show the typical rain pattern" + (f": {'; '.join(fits)}." if fits else ".") + (f" In {len(opposite)} it is the opposite." if opposite else ""),
                                charts=[{"title": "Sea temperature against usual", "unit": "°C", "decimals": 1, "note": "Oceanic Niño Index, NOAA. From +0.5 El Niño, from −0.5 La Niña, from 1.5 a strong event.", "band": None, "marks": [], "series": [{"name": "Deviation", "role": "main", "points": points(o["1995":], 2)}]}],
-                               readings=[reading("Palm oil, sugar and wheat regions around the Indian Ocean could stay dry" if v > 0 else "Southern South America could stay dry", f"{kind} usually shifts rain " + ("away from Indonesia, Malaysia, India and Australia and towards southern Brazil and Argentina." if v > 0 else "away from Argentina and southern Brazil and towards Indonesia and Australia."),
-                                                 "Known climate pattern, but the effect differs from event to event. Not tested in this app.", [f"{n} currently shows the opposite." for n in opposite])],
+                               readings=[reading("Palm oil, sugar and wheat regions around the Indian Ocean tend to be drier" if v > 0 else "Southern South America tends to be drier", f"Sea temperature {number(v, 1, True)} °C against usual, 3-month mean around {month:%b %Y}.", f"{kind} usually shifts rain " + ("away from Indonesia, Malaysia, India and Australia and towards southern Brazil and Argentina." if v > 0 else "away from Argentina and southern Brazil and towards Indonesia and Australia."),
+                                                 "Known climate pattern, but the effect differs from event to event and by season. Not tested in this app.", [f"{n} currently shows the opposite" for n in opposite])],
                                checks=["Open the dry regions in this list and see whether plant condition has started to follow.", "NOAA publishes a new value and a forecast every month."], measurements=[], limits=["The index is a three-month mean, so the latest value lags behind."], as_of=str(month.date())[:7],
                                related=[ident("crops", n) for n in fits + opposite]))
     except Exception as e:
@@ -599,8 +636,10 @@ def load(theme: str) -> list[dict]:
 
 
 def age_hours(theme: str) -> float:
+    """Hours since the theme was built. Endless if the rules or texts have changed since then, so an update shows up after a restart."""
     d = cache.load_json(SECTION, theme)
-    return (time.time() - d["built"]) / 3600 if d else math.inf
+    changed = max(Path(f).stat().st_mtime for f in (__file__, interpretation.__file__))
+    return (time.time() - d["built"]) / 3600 if d and d["built"] >= changed else math.inf
 
 
 if __name__ == "__main__":

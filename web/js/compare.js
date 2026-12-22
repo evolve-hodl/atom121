@@ -24,7 +24,7 @@ function campuses(list, network) {
   const filter = el("div.filter", { role: "group", "aria-label": "Order" }, Object.entries(sorts).map(([k, [n]]) => el("button", { type: "button", "data-k": k, onclick: () => fill(k) }, n)));
   const axis = el("div.line.axis", el("span"), el("div.years", [2022, 2023, 2024, 2025, 2026, 2027].map(y => el("span", { style: `left:${(Date.UTC(y, 0, 1) - x0) / (x1 - x0) * 100}%` }, String(y)))), el("span"));
   fill("date");
-  const near = list.filter(f => ["passed", "soon"].includes(f.schedule.state)), growing = near.filter(f => /still growing/.test(f.headline)), still = near.filter(f => f.direction === "none");
+  const near = list.filter(f => ["passed", "soon"].includes(f.schedule.state)), growing = near.filter(f => f.still_growing), still = near.filter(f => f.direction === "none");
   const names = l => l.map(f => f.name).join(", ").replace(/, ([^,]*)$/, " and $1");
   return el("section", el("h2", "Miners and AI campuses: is building activity in line with the stated dates?"),
     el("p.lead", `${near.length} campuses have a stated date that has just passed or falls in the next three months. `, growing.length ? `${names(growing)} ${growing.length > 1 ? "were" : "was"} still growing in the latest radar images. ` : "", still.length ? `${names(still)} ${still.length > 1 ? "show" : "shows"} no visible building work.` : ""),
@@ -66,7 +66,7 @@ function crops(list) {
 async function network(slot) {
   try {
     const n = await api("network");
-    slot.append(el("h3", `Bitcoin network: ${fmt(n.now)} EH/s, ${fmt(n.year, 0, true)}% in a year`), el("p", n.year < 0 ? "Less computing power on the network than a year ago fits miners switching sites to AI work, but a lower Bitcoin price has the same effect." : "The network as a whole is still growing, so capacity converted to AI is being replaced elsewhere."), chart({ title: "Hash rate", unit: "EH/s", decimals: 0, note: `mempool.space, 7-day average. Next difficulty adjustment around ${day(n.next_date)}: ${fmt(n.next, 1, true)}%.`, series: [{ name: "Hash rate", role: "main", points: n.points }] }, "none"));
+    slot.append(el("h3", `Bitcoin network: ${fmt(n.now)} EH/s, ${fmt(n.year, 0, true)}% in a year`), el("p", Math.abs(n.year) < 5 ? "Computing power on the network is about the same as a year ago. That says nothing about single sites." : n.year < 0 ? "There is less computing power on the network than a year ago. Miners switching sites to AI work would have this effect, and so would a lower Bitcoin price or higher power costs." : "Computing power on the network is higher than a year ago. New sites and more efficient machines both have this effect, so it does not show how much capacity was converted to AI."), chart({ title: "Hash rate", unit: "EH/s", decimals: 0, note: `mempool.space, 7-day average. Next difficulty adjustment around ${day(n.next_date)}: ${fmt(n.next, 1, true)}%.`, series: [{ name: "Hash rate", role: "main", points: n.points }] }, "none"));
   } catch (e) { slot.append(el("p.source", e.message)); }
 }
 

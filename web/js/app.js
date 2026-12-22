@@ -44,11 +44,16 @@ function plan(f) {
     own.length > 1 ? el("details", el("summary", `All ${own.length} announcements`), el("ul.plain", own.map(m => el("li", el("b", upper(stated(m.stated))), ` ${m.kind === "announced_target" ? "Target" : m.kind === "reported_done" ? "Done" : "Delay"}: ${m.label}. `, el("a", { href: m.url, target: "_blank", rel: "noopener" }, "Source"))))) : null);
 }
 
+// The track record in two or three words, so that nobody has to read the numbers to know how much a reading is worth
+const RECORD = { supported: "Better than guessing so far", chance: "No better than guessing in the past", contradicted: "Often wrong in the past", few: "Too few past cases", untested: "Not tested", description: "Describes the present" };
+
 function readingBlock(r) {
-  return el("div.reading", el("h3", r.title), el("p", r.text),
-    r.evidence?.length ? el("details", el("summary", "Measurements behind it"), el("ul.plain", r.evidence.map(t => el("li", t)))) : null,
-    r.against?.length ? el("p.against", el("b", "Speaks against it: "), r.against.join(" · ").replaceAll(". · ", ". ")) : null,
-    el("p.record", el("b", "Track record: "), r.record));
+  return el("div.reading", el("h3", r.title),
+    r.seen ? el("p.seen", el("b", "Measured: "), r.seen) : null,
+    el("p", el("b", "Possible explanation: "), r.text),
+    r.against?.length ? el("p.against", el("b", "Speaks against it: "), r.against.join(". ") + ".") : null,
+    el("p.record", el("b", `${RECORD[r.status] || "Track record"}. `), r.record),
+    r.evidence?.length ? el("details", el("summary", "Measurements behind it"), el("ul.plain", r.evidence.map(t => el("li", t)))) : null);
 }
 
 function measurementTable(rows) {
@@ -66,7 +71,8 @@ async function openFinding(id) {
     el("a.back", { href: "#/" }, "All findings"),
     el("header.subject", el("p.name", f.name), el("p.sub", f.sub), el("h1", f.headline), el("p.lead", f.summary), f.remark ? el("p.sub", f.remark) : null),
     first ? chart(first, f.direction) : null,
-    f.readings.length ? el("section.meaning", el("h2", "What it could mean"), el("p.hint", "Hypotheses from fixed rules, not measurements."), f.readings.map(readingBlock)) : null,
+    f.readings.length ? el("section.meaning", el("h2", "What it could mean"), el("p.hint", "Hypotheses from fixed rules. The explanations are not proven."), f.readings.map(readingBlock))
+      : f.direction !== "none" && f.theme !== "own" ? el("section.meaning", el("h2", "What it could mean"), el("p", "No rule in this app explains this change. Treat it as a measurement only.")) : null,
     f.checks.length ? section("What to check next", el("ul.checks", f.checks.map(c => el("li", c)))) : null,
     plan(f),
     related.length ? section("Related", el("div.findings.small", related.map(row))) : null,
