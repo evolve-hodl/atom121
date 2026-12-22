@@ -4,7 +4,7 @@
  "steps": 6000,
  "best_step": 5500,
  "threshold": 0.5,
- "validation": "88 windows in Kenya, Peru, Thailand, Nigeria and Colombia, not used for training",
+ "validation": "88 windows with new construction in up to ten countries (Kenya, Peru, Thailand, Nigeria, Colombia, Tanzania, Ecuador, Bolivia, Cambodia, Uganda), not used for training",
  "test": {
   "with_radar": {
    "threshold": 0.5,

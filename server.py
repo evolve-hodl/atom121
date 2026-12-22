@@ -267,7 +267,7 @@ async def api_measure(request: Request) -> JSONResponse:
                          f"Built-up land: {lc['built_precision'] * 100:.0f}% of what the model marks is correct (tested at places it had never seen)." if lc and e["model"] else "An older colour rule was used here. It often confuses bare ground with buildings.")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:
-            e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In five countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"
+            e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"
                               f" and it found {t['recall'] * 100:.0f}% of the new roofs. It misses large bright halls, so it does not replace the main result. Non-commercial use only.")
         return e
     return start_job(work)
