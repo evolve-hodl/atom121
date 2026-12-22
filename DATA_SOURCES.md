@@ -86,3 +86,10 @@ NAIP, radar and heat tiles come from the Microsoft Planetary Computer. The servi
 |---|---|
 | `hotosm/dinov3s-buildings` | training data mixes CC BY 4.0 and ODbL, backbone under the separate DINOv3 licence |
 | `giswqs/whu-building-unetplusplus-efficientnet-b4` | weights Apache 2.0, but ImageNet backbone and unclear licence of the WHU training data |
+
+## Worldwide construction model (training 7, planned)
+
+- Impact Observatory annual land cover 10 m (io-lulc-annual-v02, Planetary Computer), CC BY 4.0: newly developed and cleared land 2018 to 2023, and in the worldwide test to mark replacements in the Netherlands.
+- Dutch building register BAG (PDOK), CC0: test only.
+- USGS LCMAP CONUS v1.3, public domain: test only.
+- Hand-drawn outlines of the visual test set: test only, never training.
