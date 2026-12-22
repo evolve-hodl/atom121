@@ -62,9 +62,10 @@ def measurements(r: dict) -> dict:
     rain_now, soil_now = window(day.year, "rain", "sum"), window(day.year, "ground", "mean")
     comparison = four[(four.index >= j - COMPARISON_YEARS) & (four.index < j)]
     month = pd.Timestamp.fromisocalendar(j, min(wo, 52), 4).month
+    plants_until = pd.Timestamp(j, 1, 1) + pd.Timedelta(days=7 * wo - 1)  # NOAA counts weeks from 1 January
     return {"vhi": round(float(four[j]), 0), "vhi_rank": _rank(four[j], comparison), "vhi_mean": round(float(comparison.mean()), 0), "week": f"{j}, week {wo}",
             "rain": round(float(rain_now), 0), "rain_percent": round((rain_now / rain.mean() - 1) * 100, 0), "rain_rank": _rank(rain_now, rain),
-            "soil_rank": _rank(soil_now, ground), "weather_until": str(day.date()), "season": month in r["season"]}
+            "soil_rank": _rank(soil_now, ground), "weather_until": str(day.date()), "plants_until": str(plants_until.date()), "season": month in r["season"]}
 
 
 def build_region_map() -> list[str]:

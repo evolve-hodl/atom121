@@ -72,6 +72,12 @@ def _store(image: np.ndarray, ident: str) -> str:
     return f"geo/{name}"
 
 
+def _pairs(alt: list[dict], new: list[dict]) -> list[tuple[dict, dict]]:
+    """Image pairs in order of time. If one side has fewer images, its last one is used again, and the newest image always takes part."""
+    n = max(len(alt), len(new))
+    return [(alt[min(i, len(alt) - 1)], new[min(i, len(new) - 1)]) for i in range(n)]
+
+
 def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, float] | None:
     """Apply the new construction model to every image pair and average. Sentinel-2 only."""
     g = model.accuracy().get("new_construction")
@@ -79,7 +85,7 @@ def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, flo
         return None
     if not all("swir2" in b["bands"] for b in alt + new):
         return None
-    p = np.stack([model.new_construction(a, b) for a, b in zip(alt, new)])
+    p = np.stack([model.new_construction(a, b) for a, b in _pairs(alt, new)])
     present = ~np.isnan(p)
     return np.where(present, p, 0).sum(0) / np.maximum(present.sum(0), 1), g["threshold"]
 

@@ -112,7 +112,7 @@ def _heat_year(place: dict, year: int) -> dict | None:
 
 
 def heat_series(place: dict) -> pd.DataFrame:
-    """Per summer: distance of the hottest spots to the surroundings and mean surface temperature (°C)."""
+    """Per finished summer: distance of the hottest spots to the surroundings and mean surface temperature (°C)."""
     key = cache.slug(round(place["lat"], 4), round(place["lon"], 4), place["half_width_km"])
-    d = cache.collect("heat", key, {str(j): (lambda j=j: _heat_year(place, j)) for j in range(HEAT_FROM, dt.date.today().year + 1)}, parallel=3)
+    d = cache.collect("heat", key, {str(j): (lambda j=j: _heat_year(place, j)) for j in range(HEAT_FROM, dt.date.today().year + 1) if satellite.season_over(place["lat"], j)}, parallel=3)
     return pd.DataFrame({int(j): w for j, w in d.items() if w}).T.sort_index()

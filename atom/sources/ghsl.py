@@ -31,8 +31,20 @@ def tile(lat: float, lon: float) -> str:
     return f"R{int((9_000_000 - y) // 1_000_000) + 1}_C{int((x + 18_041_000) // 1_000_000) + 1}"
 
 
+def _inside(crs, grid: rasterio.Affine, shape: tuple[int, int], bbox) -> np.ndarray:
+    """Which pixel centres lie in the box given in degrees?"""
+    row, col = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    x, y = grid * (col.ravel(), row.ravel())
+    lon, lat = (np.array(v).reshape(shape) for v in transform(crs, "EPSG:4326", x, y))
+    return (lon >= bbox[0]) & (lon <= bbox[2]) & (lat >= bbox[1]) & (lat <= bbox[3])
+
+
 def window_area(folder: str, name: str, bbox) -> np.ndarray:
-    """Read a window in degrees from a GHSL product. If it crosses a tile border, the parts are added up."""
+    """Pixels of a GHSL product whose centre lies in the box (degrees). If the box crosses a tile border, the parts are added up.
+
+    The Mollweide grid is sheared away from its central meridian. The upright window around the box is therefore up to 1.8 times
+    as large as the box itself, so pixels outside the box must be left out.
+    """
     lon0, lat0, lon1, lat1 = bbox
     tiles = {tile(a, b) for a in (lat0, lat1) for b in (lon0, lon1)}
     parts = []
@@ -44,7 +56,7 @@ def window_area(folder: str, name: str, bbox) -> np.ndarray:
                 f = f.intersection(rasterio.windows.Window(0, 0, src.width, src.height)).round_offsets().round_lengths()
                 a = src.read(1, window=f).astype(np.float64)
                 a[(a == src.nodata) | (a < 0)] = 0
-                parts.append(a.ravel())
+                parts.append(a[_inside(src.crs, src.window_transform(f), a.shape, bbox)])
     return np.concatenate(parts)
 
 
@@ -55,11 +67,7 @@ def _total(product: str, year: int, bbox) -> float:
 
 def series(place: dict) -> pd.DataFrame:
     """Per year: residential and non-residential building area (km²) and population in the area."""
-    key = cache.slug(round(place["lat"], 4), round(place["lon"], 4), place["half_width_km"])
-    alt = cache.load_json("ghsl", key)
-    if alt and "buildings" in alt:  # earlier storage format
-        d = {f"{p}_{j}": w for p, years in alt.items() for j, w in years.items()}
-        cache.save_json("ghsl", key, d)
+    key = cache.slug(round(place["lat"], 4), round(place["lon"], 4), place["half_width_km"], "box")  # entries without "box" cover too large an area
     bbox = bbox_around_point(place["lat"], place["lon"], place["half_width_km"])
     d = cache.collect("ghsl", key, {f"{p}_{j}": (lambda p=p, j=j: _total(p, j, bbox)) for p in PRODUCTS for j in YEARS})
     df = pd.DataFrame({p: {j: d[f"{p}_{j}"] for j in YEARS} for p in PRODUCTS})

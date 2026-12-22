@@ -31,7 +31,8 @@ def load_image(key: str) -> dict | None:
     with np.load(path, allow_pickle=False) as d:
         meta = json.loads(str(d["meta"]))
         if meta.get("empty"):
-            return {"empty": True}
+            # Older entries lack "checked": they may stand for a failed download, so they are tried once more
+            return {"empty": True} if meta.get("checked") else None
         bands = {k[2:]: d[k] for k in d.files if k.startswith("b_")}
     return {"bands": bands, "meta": meta}
 
@@ -39,7 +40,7 @@ def load_image(key: str) -> dict | None:
 def save_image(key: str, image: dict | None) -> None:
     path = _path("images", key, "npz")
     if image is None:  # remember that there is nothing for this year
-        np.savez_compressed(path, meta=json.dumps({"empty": True}))
+        np.savez_compressed(path, meta=json.dumps({"empty": True, "checked": True}))
         return
     arrays = {f"b_{k}": v.astype(np.float32) for k, v in image["bands"].items()}
     np.savez_compressed(path, meta=json.dumps(image["meta"]), **arrays)

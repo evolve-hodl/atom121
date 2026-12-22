@@ -93,6 +93,11 @@ def _time_window(lat: float, year: int) -> str:
     return f"{year}-01-01/{year}-12-31"
 
 
+def season_over(lat: float, year: int, today: date | None = None) -> bool:
+    """True once the season that stands for `year` is complete. Before that a better image can still arrive, so nothing is stored."""
+    return (today or date.today()) > date.fromisoformat(_time_window(lat, year).split("/")[1])
+
+
 def _ranking(item, sensor: str) -> tuple:
     """Sort key: smaller = better."""
     clouds = item.properties.get("eo:cloud_cover", 100)
@@ -118,7 +123,9 @@ def find_scenes(lat: float, lon: float, year: int | None, sensor: str = "landsat
     if period:
         attempts = ((period, max_clouds),)
     else:
-        attempts = ((_time_window(lat, year), max_clouds), (f"{year}-01-01/{year}-12-31", 60))
+        attempts = ((_time_window(lat, year), max_clouds),)
+        if season_over(lat, year):  # before that, the rest of the year would put a winter image next to the summers of other years
+            attempts += ((f"{year}-01-01/{year}-12-31", 60),)
     for period, clouds in attempts:
         search = catalog().search(
             collections=[s["collection"]],
@@ -270,18 +277,24 @@ def complement(image: dict, lat: float, lon: float) -> bool:
 def load_image_for(lat: float, lon: float, year: int | None, radius_km: float = 2.0, sensor: str = "landsat",
               attempts: int = 3, min_valid: float = 0.7, period: str | None = None,
               max_clouds: int = 30) -> dict | None:
-    """Best image of a year (or period). Tries up to `attempts` scenes if the area is cloudy."""
-    best_one = None
+    """Best image of a year (or period). Tries up to `attempts` scenes if the area is cloudy.
+
+    None means that there is no usable scene. If scenes exist but none could be read, an error is raised, because callers store None for good.
+    """
+    best_one, error = None, None
     for item in find_scenes(lat, lon, year, sensor, max_clouds=max_clouds, period=period)[:attempts]:
         try:
             image = load_scene(item, lat, lon, radius_km, sensor)
         except Exception as failed:  # a single broken scene should not stop everything
             print(f"[satellite] {item.id}: {failed}")
+            error = failed
             continue
         if best_one is None or image["meta"]["valid_share"] > best_one["meta"]["valid_share"]:
             best_one = image
         if image["meta"]["valid_share"] >= min_valid:
             break
+    if best_one is None and error is not None:
+        raise RuntimeError(f"no scene could be read at {lat}, {lon}") from error
     return best_one
 
 

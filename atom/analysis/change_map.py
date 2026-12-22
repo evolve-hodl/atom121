@@ -24,7 +24,8 @@ def cached_image(place: dict, year: int, sensor: str, radius_km: float) -> dict 
     if stored is not None:
         return None if stored.get("empty") else cache.refresh_image(key, stored, place["lat"], place["lon"])
     image = satellite.load_image_for(place["lat"], place["lon"], year, radius_km, sensor)
-    cache.save_image(key, image)
+    if satellite.season_over(place["lat"], year):  # the best image of the running season can still come
+        cache.save_image(key, image)
     return image
 
 

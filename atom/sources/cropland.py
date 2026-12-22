@@ -87,6 +87,10 @@ def plants(country: str, province: int, crop: str) -> pd.DataFrame:
         if alt is None:
             raise
         return alt
+    if new["vhi"].notna().sum() == 0:  # an empty answer must not replace the last two years
+        if alt is None:
+            raise RuntimeError(f"NOAA: no values for {country} {province} {crop}")
+        return alt
     df = new if alt is None else pd.concat([alt[alt["year"] < year - 1], new], ignore_index=True)
     df.attrs["name"] = name
     df.to_parquet(path)

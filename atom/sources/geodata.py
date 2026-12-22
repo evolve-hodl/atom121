@@ -52,9 +52,13 @@ def _ask(service: str, params: dict) -> dict:
     raise error
 
 
-def latest_day() -> dt.date:
-    """Last day PortWatch has published. Counting up to a later day would look like a drop in traffic."""
-    r = _ask("Daily_Chokepoints_Data/FeatureServer/0", {"where": "1=1", "f": "json", "outStatistics": json.dumps([{"statisticType": "max", "onStatisticField": "date", "outStatisticFieldName": "last"}])})
+# Each layer has its own table, and the tables are not always published up to the same day
+SHIP_TABLES = {"Ports": "Daily_Ports_Data", "Straits": "Daily_Chokepoints_Data", "Countries": "Daily_Trade_Data_REG"}
+
+
+def latest_day(table: str) -> dt.date:
+    """Last day PortWatch has published in this table. Counting up to a later day would look like a drop in traffic."""
+    r = _ask(f"{table}/FeatureServer/0", {"where": "1=1", "f": "json", "outStatistics": json.dumps([{"statisticType": "max", "onStatisticField": "date", "outStatisticFieldName": "last"}])})
     v = r["features"][0]["attributes"]["last"]
     return dt.date.fromisoformat(v[:10]) if isinstance(v, str) else dt.datetime.fromtimestamp(v / 1000, dt.timezone.utc).date()
 
@@ -211,19 +215,17 @@ def build_all(until: dt.date | None = None, force: bool = False) -> dict:
             info["failed"].append(name)
             return None
 
-    until = until or attempt("Latest day", latest_day)
     shipping = {"Ports": _ports, "Straits": _straits, "Countries": _countries}
 
     def ships(name):
-        if days.get(name) == str(until) and not force:
-            return
-        attempt(name, lambda: shipping[name](until))
-        if name not in info["failed"]:
-            days[name] = str(until)
+        day = until or latest_day(SHIP_TABLES[name])
+        if days.get(name) != str(day) or force:
+            shipping[name](day)
+            days[name] = str(day)
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         # One after the other: together they would use up the limit by themselves
-        jobs = [pool.submit(lambda: [ships(n) for n in ("Straits", "Ports", "Countries")])] if until else []
+        jobs = [pool.submit(lambda: [attempt(n, lambda n=n: ships(n)) for n in ("Straits", "Ports", "Countries")])]
         jobs.append(pool.submit(attempt, "Growing regions", _cropland))
         if not (TARGET / "routes.geojson").exists():
             jobs.append(pool.submit(attempt, "Shipping routes", _routes))

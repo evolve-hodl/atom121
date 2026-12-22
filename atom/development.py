@@ -40,7 +40,7 @@ def class_map(place: dict, year: int, read_only: bool = False) -> tuple[np.ndarr
     """Class per pixel (index in model.NAMES, 255 = hidden) and capture date."""
     path = _path(place, year)
     if not path.exists():
-        if read_only:
+        if read_only or not satellite.season_over(place["lat"], year):  # only complete seasons are comparable
             return None
         image = satellite.load_image_for(place["lat"], place["lon"], year, place["half_width_km"], "sentinel2", min_valid=0.97)
         if image is None:
@@ -61,7 +61,7 @@ def use_map(place: dict, year: int, read_only: bool = False) -> np.ndarray | Non
     The same image as the land cover map of that year is used, so both can be compared pixel by pixel."""
     path = _use_path(place, year)
     if not path.exists():
-        if read_only or not model.built_use_available():
+        if read_only or not model.built_use_available() or not satellite.season_over(place["lat"], year):
             return None
         image = satellite.load_image_for(place["lat"], place["lon"], year, place["half_width_km"], "sentinel2", min_valid=0.97)
         if image is None:
