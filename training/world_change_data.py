@@ -11,7 +11,7 @@ Each window is 2.56 km on the app's own grid (256 x 256 pixels of 10 m) with thr
   developed   Impact Observatory annual land cover (CC BY 4.0): built area (class 7) in 2023 that was not built in 2018. Worldwide.
   cleared     Impact Observatory: trees, crops, rangeland or flooded vegetation in 2018, bare ground in 2023. Worldwide.
               Bare ground that is built on later counts as developed then; cleared is the early sign of a building site.
-Up to two Sentinel-2 images per year with their dates and the sun's elevation and azimuth, and radar of both years where it exists.
+One Sentinel-2 image per year with its date and the sun's elevation and azimuth, and radar of both years where it exists.
 
 Three quarters of the windows are moved to where the land cover shows the most new development nearby, one quarter is taken as it
 comes, so that the model also sees places where nothing changes. Kept out of every window: the ten test countries, the Netherlands,
@@ -80,23 +80,62 @@ def change(lat, lon) -> dict:
     return {"developed": developed, "cleared": cleared}
 
 
+BANDS = ("blue", "green", "red", "nir", "swir", "swir2")
+READS = ThreadPoolExecutor(int(os.environ.get("ATOM_READS", 24)))  # single reads wait mostly on the network, so many run at once
+
+
 def images(lat, lon, year):
-    """Up to two cloud-free images of the year, best first, with date and sun (elevation, azimuth in degrees)."""
-    out, days, sun = [], [], []
-    for item in s.find_scenes(lat, lon, year, "sentinel2", max_clouds=40, limit=20)[:8]:
-        sen = s.SENSORS["sentinel2"]
-        raw = nbd.retry(lambda: s._read_window_area(item.assets[sen["mask"]].href, s.bbox_around_point(lat, lon, RADIUS), (SIZE, SIZE), Resampling.nearest))
-        if 1 - s._keep_bright_roofs(s._mask_invalid(raw, "sentinel2"), raw).mean() < 0.85:
-            continue
-        b = nbd.retry(lambda: s.load_scene(item, lat, lon, RADIUS, "sentinel2"))
-        if b["meta"]["valid_share"] >= 0.85 and b["meta"]["date"] not in days:
-            out.append(np.stack([b["bands"][n] for n in ("blue", "green", "red", "nir", "swir", "swir2")]).astype(np.float16))
-            days.append(b["meta"]["date"])
-            p = item.properties
-            sun.append((90 - float(p.get("s2:mean_solar_zenith", np.nan)), float(p.get("s2:mean_solar_azimuth", np.nan))))
-        if len(out) == 2:
-            break
-    return (np.stack(out), days, np.array(sun)) if out else (None, [], None)
+    """One cloud-free image of the year with its date and sun (elevation, azimuth in degrees). The cloud masks (20 m, about 1 s each)
+    of up to eight scenes are read at once and the clearest one is taken, so only one set of 10 m bands is downloaded."""
+    sen = s.SENSORS["sentinel2"]
+    box = s.bbox_around_point(lat, lon, RADIUS)
+    scenes = s.find_scenes(lat, lon, year, "sentinel2", max_clouds=40, limit=20)[:8]
+
+    def mask(item):
+        raw = nbd.retry(lambda: s._read_window_area(item.assets[sen["mask"]].href, box, (SIZE, SIZE), Resampling.nearest))
+        return s._keep_bright_roofs(s._mask_invalid(raw, "sentinel2"), raw)
+    masks = list(READS.map(mask, scenes))
+    shares = [1 - m.mean() for m in masks]
+    if not scenes or max(shares) < 0.85:
+        return None, [], None
+    k = int(np.argmax(shares))
+    item, invalid = scenes[k], masks[k]
+    factor, offset = s._scaling(item, "sentinel2")
+    raw = READS.map(lambda n: nbd.retry(lambda: s._read_window_area(item.assets[sen["bands"][n]].href, box, (SIZE, SIZE), Resampling.bilinear)).astype(np.float32), BANDS)
+    out = []
+    for r in raw:  # as load_scene
+        v = r * factor + offset
+        v[(r == 0) | invalid] = np.nan
+        out.append(np.clip(v, -0.05, 1.5))
+    p = item.properties
+    sun = (90 - float(p.get("s2:mean_solar_zenith", np.nan)), float(p.get("s2:mean_solar_azimuth", np.nan)))
+    return np.stack(out)[None].astype(np.float16), [item.datetime.date().isoformat()], np.array([sun])
+
+
+def radar(lat, lon):
+    """VV and VH in dB of both years: mean of two images per year from the orbit seen most often. 8 reads instead of up to 48."""
+    box = s.bbox_around_point(lat, lon, RADIUS)
+    found = {y: [i for i in s.catalog().search(collections=["sentinel-1-rtc"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{y}-01-01/{y}-12-31").items()
+                 if {"vv", "vh"} <= set(i.assets)] for y in YEARS}
+    count = lambda y, o: sum(i.properties["sat:relative_orbit"] == o for i in found[y])
+    both = {i.properties["sat:relative_orbit"] for i in found[YEARS[0]]} & {i.properties["sat:relative_orbit"] for i in found[YEARS[1]]}
+    if not both:
+        return None
+    o = max(both, key=lambda o: min(count(YEARS[0], o), count(YEARS[1], o)))
+    picks = []
+    for y in YEARS:
+        items = sorted((i for i in found[y] if i.properties["sat:relative_orbit"] == o), key=lambda i: i.datetime)
+        if len(items) < 2:
+            return None
+        picks += [(y, items[round(v * (len(items) - 1))], b) for v in (0.25, 0.75) for b in ("vv", "vh")]
+    reads = list(READS.map(lambda q: nbd.retry(lambda: s._read_window_area(q[1].assets[q[2]].href, box, (SIZE, SIZE), Resampling.bilinear)).astype(np.float32), picks))
+    out = []
+    for k in range(2):
+        a = np.stack(reads[4 * k:4 * k + 4]).reshape(2, 2, SIZE, SIZE)  # (image, band)
+        a[a <= 0] = np.nan
+        out.append(10 * np.log10(np.clip(np.nanmean(a, 0), 1e-4, 10)))
+    r = np.stack(out)
+    return r.astype(np.float16) if np.isfinite(r).mean() > 0.9 else None
 
 
 def window(lat, lon, country, seed) -> str:
@@ -126,12 +165,14 @@ def window(lat, lon, country, seed) -> str:
     except Exception:
         b = None
     answer["building"] = b["building"] if b else np.full((SIZE, SIZE), 255, np.uint8)
+    if (answer["developed"] == 1).mean() > 0.4:  # more than 40 % of 6.5 km² newly built in five years is almost always a land cover error
+        return "implausible"
     if all((a != 255).mean() < 0.5 for a in answer.values()):
         return "answer mostly unknown"
     (before, d0, s0), (after, d1, s1) = images(lat, lon, YEARS[0]), images(lat, lon, YEARS[1])
     if before is None or after is None:
         return "clouds"
-    sar = wt.radar(lat, lon, YEARS)
+    sar = radar(lat, lon)
     tmp = done.with_suffix(".part")
     with open(tmp, "wb") as f:
         np.savez_compressed(f, before=before, after=after, radar=sar if sar is not None else np.zeros((0,), np.float16), **answer,
