@@ -1,0 +1,1214 @@
+{
+ "sites": {
+  "netherlands": 17,
+  "open_buildings": 30,
+  "usa": 40,
+  "visual": 116
+ },
+ "thresholds": {
+  "new construction model": 0.1,
+  "new roofs model": 0.5
+ },
+ "results": {
+  "building": {
+   "all": {
+    "new construction model": {
+     "precision": 0.091,
+     "recall": 0.466,
+     "f1": 0.152,
+     "new_pixels": 62714,
+     "areas": 12318,
+     "areas_found": 0.043,
+     "false_areas_per_site": 8.66,
+     "sites": 163
+    },
+    "new roofs model": {
+     "precision": 0.427,
+     "recall": 0.3,
+     "f1": 0.353,
+     "new_pixels": 62714,
+     "areas": 12318,
+     "areas_found": 0.066,
+     "false_areas_per_site": 4.16,
+     "sites": 163
+    },
+    "new roofs model with radar": {
+     "precision": 0.403,
+     "recall": 0.147,
+     "f1": 0.215,
+     "new_pixels": 25208,
+     "areas": 10411,
+     "areas_found": 0.059,
+     "false_areas_per_site": 1.91,
+     "sites": 43
+    }
+   },
+   "netherlands": {
+    "new construction model": {
+     "precision": 0.049,
+     "recall": 0.253,
+     "f1": 0.082,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.234,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.131,
+     "recall": 0.164,
+     "f1": 0.146,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.211,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.217,
+     "recall": 0.254,
+     "f1": 0.234,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.284,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "netherlands / anywhere": {
+    "new construction model": {
+     "precision": 0.049,
+     "recall": 0.253,
+     "f1": 0.082,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.234,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.131,
+     "recall": 0.164,
+     "f1": 0.146,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.211,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.217,
+     "recall": 0.254,
+     "f1": 0.234,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.284,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "netherlands, far from training": {
+    "new construction model": {
+     "precision": 0.049,
+     "recall": 0.253,
+     "f1": 0.082,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.234,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.131,
+     "recall": 0.164,
+     "f1": 0.146,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.211,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.217,
+     "recall": 0.254,
+     "f1": 0.234,
+     "new_pixels": 3613,
+     "areas": 303,
+     "areas_found": 0.284,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "open_buildings": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.077,
+     "f1": 0.086,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.029,
+     "false_areas_per_site": 2.77,
+     "sites": 30
+    },
+    "new roofs model": {
+     "precision": 0.517,
+     "recall": 0.114,
+     "f1": 0.187,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.056,
+     "false_areas_per_site": 0.53,
+     "sites": 30
+    },
+    "new roofs model with radar": {
+     "precision": 0.563,
+     "recall": 0.129,
+     "f1": 0.209,
+     "new_pixels": 21595,
+     "areas": 10108,
+     "areas_found": 0.053,
+     "false_areas_per_site": 0.58,
+     "sites": 26
+    }
+   },
+   "open_buildings / centre": {
+    "new construction model": {
+     "precision": 0.092,
+     "recall": 0.071,
+     "f1": 0.08,
+     "new_pixels": 11080,
+     "areas": 5929,
+     "areas_found": 0.035,
+     "false_areas_per_site": 4.43,
+     "sites": 7
+    },
+    "new roofs model": {
+     "precision": 0.402,
+     "recall": 0.071,
+     "f1": 0.121,
+     "new_pixels": 11080,
+     "areas": 5929,
+     "areas_found": 0.039,
+     "false_areas_per_site": 1.43,
+     "sites": 7
+    },
+    "new roofs model with radar": {
+     "precision": 0.451,
+     "recall": 0.065,
+     "f1": 0.114,
+     "new_pixels": 9167,
+     "areas": 4847,
+     "areas_found": 0.032,
+     "false_areas_per_site": 1.67,
+     "sites": 6
+    }
+   },
+   "open_buildings / edge": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.045,
+     "f1": 0.062,
+     "new_pixels": 2997,
+     "areas": 1221,
+     "areas_found": 0.018,
+     "false_areas_per_site": 0.12,
+     "sites": 8
+    },
+    "new roofs model": {
+     "precision": 0.7,
+     "recall": 0.179,
+     "f1": 0.284,
+     "new_pixels": 2997,
+     "areas": 1221,
+     "areas_found": 0.097,
+     "false_areas_per_site": 0.0,
+     "sites": 8
+    },
+    "new roofs model with radar": {
+     "precision": 0.677,
+     "recall": 0.253,
+     "f1": 0.368,
+     "new_pixels": 2935,
+     "areas": 1185,
+     "areas_found": 0.124,
+     "false_areas_per_site": 0.0,
+     "sites": 7
+    }
+   },
+   "open_buildings / outside": {
+    "new construction model": {
+     "precision": 0.1,
+     "recall": 0.093,
+     "f1": 0.096,
+     "new_pixels": 10725,
+     "areas": 4738,
+     "areas_found": 0.024,
+     "false_areas_per_site": 3.4,
+     "sites": 15
+    },
+    "new roofs model": {
+     "precision": 0.548,
+     "recall": 0.14,
+     "f1": 0.223,
+     "new_pixels": 10725,
+     "areas": 4738,
+     "areas_found": 0.066,
+     "false_areas_per_site": 0.4,
+     "sites": 15
+    },
+    "new roofs model with radar": {
+     "precision": 0.573,
+     "recall": 0.151,
+     "f1": 0.239,
+     "new_pixels": 9493,
+     "areas": 4076,
+     "areas_found": 0.057,
+     "false_areas_per_site": 0.38,
+     "sites": 13
+    }
+   },
+   "open_buildings, far from training": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.077,
+     "f1": 0.086,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.029,
+     "false_areas_per_site": 2.77,
+     "sites": 30
+    },
+    "new roofs model": {
+     "precision": 0.517,
+     "recall": 0.114,
+     "f1": 0.187,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.056,
+     "false_areas_per_site": 0.53,
+     "sites": 30
+    },
+    "new roofs model with radar": {
+     "precision": 0.563,
+     "recall": 0.129,
+     "f1": 0.209,
+     "new_pixels": 21595,
+     "areas": 10108,
+     "areas_found": 0.053,
+     "false_areas_per_site": 0.58,
+     "sites": 26
+    }
+   },
+   "sites with radar": {
+    "new construction model": {
+     "precision": 0.077,
+     "recall": 0.106,
+     "f1": 0.09,
+     "new_pixels": 25208,
+     "areas": 10411,
+     "areas_found": 0.037,
+     "false_areas_per_site": 4.23,
+     "sites": 43
+    },
+    "new roofs model": {
+     "precision": 0.33,
+     "recall": 0.115,
+     "f1": 0.171,
+     "new_pixels": 25208,
+     "areas": 10411,
+     "areas_found": 0.05,
+     "false_areas_per_site": 2.05,
+     "sites": 43
+    },
+    "new roofs model with radar": {
+     "precision": 0.403,
+     "recall": 0.147,
+     "f1": 0.215,
+     "new_pixels": 25208,
+     "areas": 10411,
+     "areas_found": 0.059,
+     "false_areas_per_site": 1.91,
+     "sites": 43
+    }
+   },
+   "visual": {
+    "new construction model": {
+     "precision": 0.094,
+     "recall": 0.77,
+     "f1": 0.167,
+     "new_pixels": 34299,
+     "areas": 127,
+     "areas_found": 0.882,
+     "false_areas_per_site": 10.39,
+     "sites": 116
+    },
+    "new roofs model": {
+     "precision": 0.452,
+     "recall": 0.449,
+     "f1": 0.451,
+     "new_pixels": 34299,
+     "areas": 127,
+     "areas_found": 0.709,
+     "false_areas_per_site": 5.08,
+     "sites": 116
+    }
+   },
+   "visual / background": {
+    "new construction model": {
+     "precision": 0.003,
+     "recall": 0.334,
+     "f1": 0.005,
+     "new_pixels": 296,
+     "areas": 4,
+     "areas_found": 1.0,
+     "false_areas_per_site": 8.62,
+     "sites": 26
+    },
+    "new roofs model": {
+     "precision": 0.119,
+     "recall": 0.149,
+     "f1": 0.132,
+     "new_pixels": 296,
+     "areas": 4,
+     "areas_found": 0.5,
+     "false_areas_per_site": 1.0,
+     "sites": 26
+    }
+   },
+   "visual / growth area": {
+    "new construction model": {
+     "precision": 0.117,
+     "recall": 0.782,
+     "f1": 0.203,
+     "new_pixels": 31439,
+     "areas": 103,
+     "areas_found": 0.913,
+     "false_areas_per_site": 13.45,
+     "sites": 44
+    },
+    "new roofs model": {
+     "precision": 0.499,
+     "recall": 0.466,
+     "f1": 0.482,
+     "new_pixels": 31439,
+     "areas": 103,
+     "areas_found": 0.699,
+     "false_areas_per_site": 8.14,
+     "sites": 44
+    }
+   },
+   "visual / random city edge": {
+    "new construction model": {
+     "precision": 0.05,
+     "recall": 0.676,
+     "f1": 0.094,
+     "new_pixels": 2564,
+     "areas": 20,
+     "areas_found": 0.7,
+     "false_areas_per_site": 8.46,
+     "sites": 46
+    },
+    "new roofs model": {
+     "precision": 0.166,
+     "recall": 0.286,
+     "f1": 0.21,
+     "new_pixels": 2564,
+     "areas": 20,
+     "areas_found": 0.8,
+     "false_areas_per_site": 4.46,
+     "sites": 46
+    }
+   },
+   "visual, far from training": {
+    "new construction model": {
+     "precision": 0.104,
+     "recall": 0.769,
+     "f1": 0.183,
+     "new_pixels": 30144,
+     "areas": 101,
+     "areas_found": 0.861,
+     "false_areas_per_site": 10.84,
+     "sites": 85
+    },
+    "new roofs model": {
+     "precision": 0.488,
+     "recall": 0.473,
+     "f1": 0.481,
+     "new_pixels": 30144,
+     "areas": 101,
+     "areas_found": 0.713,
+     "false_areas_per_site": 4.86,
+     "sites": 85
+    }
+   }
+  },
+  "building, without replacements": {
+   "all": {
+    "new construction model": {
+     "precision": 0.089,
+     "recall": 0.467,
+     "f1": 0.15,
+     "new_pixels": 61376,
+     "areas": 12119,
+     "areas_found": 0.04,
+     "false_areas_per_site": 8.66,
+     "sites": 163
+    },
+    "new roofs model": {
+     "precision": 0.422,
+     "recall": 0.301,
+     "f1": 0.352,
+     "new_pixels": 61376,
+     "areas": 12119,
+     "areas_found": 0.064,
+     "false_areas_per_site": 4.16,
+     "sites": 163
+    },
+    "new roofs model with radar": {
+     "precision": 0.365,
+     "recall": 0.132,
+     "f1": 0.193,
+     "new_pixels": 23870,
+     "areas": 10212,
+     "areas_found": 0.055,
+     "false_areas_per_site": 1.91,
+     "sites": 43
+    }
+   },
+   "netherlands": {
+    "new construction model": {
+     "precision": 0.017,
+     "recall": 0.136,
+     "f1": 0.03,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.212,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.059,
+     "recall": 0.109,
+     "f1": 0.077,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.221,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.099,
+     "recall": 0.16,
+     "f1": 0.122,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.25,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "netherlands / anywhere": {
+    "new construction model": {
+     "precision": 0.017,
+     "recall": 0.136,
+     "f1": 0.03,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.212,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.059,
+     "recall": 0.109,
+     "f1": 0.077,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.221,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.099,
+     "recall": 0.16,
+     "f1": 0.122,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.25,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "netherlands, far from training": {
+    "new construction model": {
+     "precision": 0.017,
+     "recall": 0.136,
+     "f1": 0.03,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.212,
+     "false_areas_per_site": 7.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.059,
+     "recall": 0.109,
+     "f1": 0.077,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.221,
+     "false_areas_per_site": 4.29,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.099,
+     "recall": 0.16,
+     "f1": 0.122,
+     "new_pixels": 2275,
+     "areas": 104,
+     "areas_found": 0.25,
+     "false_areas_per_site": 3.94,
+     "sites": 17
+    }
+   },
+   "open_buildings": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.077,
+     "f1": 0.086,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.029,
+     "false_areas_per_site": 2.77,
+     "sites": 30
+    },
+    "new roofs model": {
+     "precision": 0.517,
+     "recall": 0.114,
+     "f1": 0.187,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.056,
+     "false_areas_per_site": 0.53,
+     "sites": 30
+    },
+    "new roofs model with radar": {
+     "precision": 0.563,
+     "recall": 0.129,
+     "f1": 0.209,
+     "new_pixels": 21595,
+     "areas": 10108,
+     "areas_found": 0.053,
+     "false_areas_per_site": 0.58,
+     "sites": 26
+    }
+   },
+   "open_buildings / centre": {
+    "new construction model": {
+     "precision": 0.092,
+     "recall": 0.071,
+     "f1": 0.08,
+     "new_pixels": 11080,
+     "areas": 5929,
+     "areas_found": 0.035,
+     "false_areas_per_site": 4.43,
+     "sites": 7
+    },
+    "new roofs model": {
+     "precision": 0.402,
+     "recall": 0.071,
+     "f1": 0.121,
+     "new_pixels": 11080,
+     "areas": 5929,
+     "areas_found": 0.039,
+     "false_areas_per_site": 1.43,
+     "sites": 7
+    },
+    "new roofs model with radar": {
+     "precision": 0.451,
+     "recall": 0.065,
+     "f1": 0.114,
+     "new_pixels": 9167,
+     "areas": 4847,
+     "areas_found": 0.032,
+     "false_areas_per_site": 1.67,
+     "sites": 6
+    }
+   },
+   "open_buildings / edge": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.045,
+     "f1": 0.062,
+     "new_pixels": 2997,
+     "areas": 1221,
+     "areas_found": 0.018,
+     "false_areas_per_site": 0.12,
+     "sites": 8
+    },
+    "new roofs model": {
+     "precision": 0.7,
+     "recall": 0.179,
+     "f1": 0.284,
+     "new_pixels": 2997,
+     "areas": 1221,
+     "areas_found": 0.097,
+     "false_areas_per_site": 0.0,
+     "sites": 8
+    },
+    "new roofs model with radar": {
+     "precision": 0.677,
+     "recall": 0.253,
+     "f1": 0.368,
+     "new_pixels": 2935,
+     "areas": 1185,
+     "areas_found": 0.124,
+     "false_areas_per_site": 0.0,
+     "sites": 7
+    }
+   },
+   "open_buildings / outside": {
+    "new construction model": {
+     "precision": 0.1,
+     "recall": 0.093,
+     "f1": 0.096,
+     "new_pixels": 10725,
+     "areas": 4738,
+     "areas_found": 0.024,
+     "false_areas_per_site": 3.4,
+     "sites": 15
+    },
+    "new roofs model": {
+     "precision": 0.548,
+     "recall": 0.14,
+     "f1": 0.223,
+     "new_pixels": 10725,
+     "areas": 4738,
+     "areas_found": 0.066,
+     "false_areas_per_site": 0.4,
+     "sites": 15
+    },
+    "new roofs model with radar": {
+     "precision": 0.573,
+     "recall": 0.151,
+     "f1": 0.239,
+     "new_pixels": 9493,
+     "areas": 4076,
+     "areas_found": 0.057,
+     "false_areas_per_site": 0.38,
+     "sites": 13
+    }
+   },
+   "open_buildings, far from training": {
+    "new construction model": {
+     "precision": 0.096,
+     "recall": 0.077,
+     "f1": 0.086,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.029,
+     "false_areas_per_site": 2.77,
+     "sites": 30
+    },
+    "new roofs model": {
+     "precision": 0.517,
+     "recall": 0.114,
+     "f1": 0.187,
+     "new_pixels": 24802,
+     "areas": 11888,
+     "areas_found": 0.056,
+     "false_areas_per_site": 0.53,
+     "sites": 30
+    },
+    "new roofs model with radar": {
+     "precision": 0.563,
+     "recall": 0.129,
+     "f1": 0.209,
+     "new_pixels": 21595,
+     "areas": 10108,
+     "areas_found": 0.053,
+     "false_areas_per_site": 0.58,
+     "sites": 26
+    }
+   },
+   "sites with radar": {
+    "new construction model": {
+     "precision": 0.061,
+     "recall": 0.087,
+     "f1": 0.072,
+     "new_pixels": 23870,
+     "areas": 10212,
+     "areas_found": 0.033,
+     "false_areas_per_site": 4.23,
+     "sites": 43
+    },
+    "new roofs model": {
+     "precision": 0.303,
+     "recall": 0.107,
+     "f1": 0.158,
+     "new_pixels": 23870,
+     "areas": 10212,
+     "areas_found": 0.047,
+     "false_areas_per_site": 2.05,
+     "sites": 43
+    },
+    "new roofs model with radar": {
+     "precision": 0.365,
+     "recall": 0.132,
+     "f1": 0.193,
+     "new_pixels": 23870,
+     "areas": 10212,
+     "areas_found": 0.055,
+     "false_areas_per_site": 1.91,
+     "sites": 43
+    }
+   },
+   "visual": {
+    "new construction model": {
+     "precision": 0.094,
+     "recall": 0.77,
+     "f1": 0.167,
+     "new_pixels": 34299,
+     "areas": 127,
+     "areas_found": 0.882,
+     "false_areas_per_site": 10.39,
+     "sites": 116
+    },
+    "new roofs model": {
+     "precision": 0.452,
+     "recall": 0.449,
+     "f1": 0.451,
+     "new_pixels": 34299,
+     "areas": 127,
+     "areas_found": 0.709,
+     "false_areas_per_site": 5.08,
+     "sites": 116
+    }
+   },
+   "visual / background": {
+    "new construction model": {
+     "precision": 0.003,
+     "recall": 0.334,
+     "f1": 0.005,
+     "new_pixels": 296,
+     "areas": 4,
+     "areas_found": 1.0,
+     "false_areas_per_site": 8.62,
+     "sites": 26
+    },
+    "new roofs model": {
+     "precision": 0.119,
+     "recall": 0.149,
+     "f1": 0.132,
+     "new_pixels": 296,
+     "areas": 4,
+     "areas_found": 0.5,
+     "false_areas_per_site": 1.0,
+     "sites": 26
+    }
+   },
+   "visual / growth area": {
+    "new construction model": {
+     "precision": 0.117,
+     "recall": 0.782,
+     "f1": 0.203,
+     "new_pixels": 31439,
+     "areas": 103,
+     "areas_found": 0.913,
+     "false_areas_per_site": 13.45,
+     "sites": 44
+    },
+    "new roofs model": {
+     "precision": 0.499,
+     "recall": 0.466,
+     "f1": 0.482,
+     "new_pixels": 31439,
+     "areas": 103,
+     "areas_found": 0.699,
+     "false_areas_per_site": 8.14,
+     "sites": 44
+    }
+   },
+   "visual / random city edge": {
+    "new construction model": {
+     "precision": 0.05,
+     "recall": 0.676,
+     "f1": 0.094,
+     "new_pixels": 2564,
+     "areas": 20,
+     "areas_found": 0.7,
+     "false_areas_per_site": 8.46,
+     "sites": 46
+    },
+    "new roofs model": {
+     "precision": 0.166,
+     "recall": 0.286,
+     "f1": 0.21,
+     "new_pixels": 2564,
+     "areas": 20,
+     "areas_found": 0.8,
+     "false_areas_per_site": 4.46,
+     "sites": 46
+    }
+   },
+   "visual, far from training": {
+    "new construction model": {
+     "precision": 0.104,
+     "recall": 0.769,
+     "f1": 0.183,
+     "new_pixels": 30144,
+     "areas": 101,
+     "areas_found": 0.861,
+     "false_areas_per_site": 10.84,
+     "sites": 85
+    },
+    "new roofs model": {
+     "precision": 0.488,
+     "recall": 0.473,
+     "f1": 0.481,
+     "new_pixels": 30144,
+     "areas": 101,
+     "areas_found": 0.713,
+     "false_areas_per_site": 4.86,
+     "sites": 85
+    }
+   }
+  },
+  "developed": {
+   "all": {
+    "new construction model": {
+     "precision": 0.422,
+     "recall": 0.4,
+     "f1": 0.411,
+     "new_pixels": 449414,
+     "areas": 1025,
+     "areas_found": 0.388,
+     "false_areas_per_site": 11.78,
+     "sites": 156
+    },
+    "new roofs model": {
+     "precision": 0.793,
+     "recall": 0.15,
+     "f1": 0.252,
+     "new_pixels": 449414,
+     "areas": 1025,
+     "areas_found": 0.206,
+     "false_areas_per_site": 4.33,
+     "sites": 156
+    },
+    "new roofs model with radar": {
+     "precision": 0.104,
+     "recall": 0.044,
+     "f1": 0.062,
+     "new_pixels": 14424,
+     "areas": 638,
+     "areas_found": 0.085,
+     "false_areas_per_site": 5.38,
+     "sites": 39
+    }
+   },
+   "sites with radar": {
+    "new construction model": {
+     "precision": 0.033,
+     "recall": 0.184,
+     "f1": 0.055,
+     "new_pixels": 14424,
+     "areas": 638,
+     "areas_found": 0.213,
+     "false_areas_per_site": 19.31,
+     "sites": 39
+    },
+    "new roofs model": {
+     "precision": 0.115,
+     "recall": 0.034,
+     "f1": 0.053,
+     "new_pixels": 14424,
+     "areas": 638,
+     "areas_found": 0.071,
+     "false_areas_per_site": 4.46,
+     "sites": 39
+    },
+    "new roofs model with radar": {
+     "precision": 0.104,
+     "recall": 0.044,
+     "f1": 0.062,
+     "new_pixels": 14424,
+     "areas": 638,
+     "areas_found": 0.085,
+     "false_areas_per_site": 5.38,
+     "sites": 39
+    }
+   },
+   "usa": {
+    "new construction model": {
+     "precision": 0.035,
+     "recall": 0.2,
+     "f1": 0.059,
+     "new_pixels": 15438,
+     "areas": 695,
+     "areas_found": 0.229,
+     "false_areas_per_site": 19.45,
+     "sites": 40
+    },
+    "new roofs model": {
+     "precision": 0.111,
+     "recall": 0.033,
+     "f1": 0.05,
+     "new_pixels": 15438,
+     "areas": 695,
+     "areas_found": 0.068,
+     "false_areas_per_site": 4.38,
+     "sites": 40
+    },
+    "new roofs model with radar": {
+     "precision": 0.104,
+     "recall": 0.044,
+     "f1": 0.062,
+     "new_pixels": 14424,
+     "areas": 638,
+     "areas_found": 0.085,
+     "false_areas_per_site": 5.38,
+     "sites": 39
+    }
+   },
+   "usa / centre": {
+    "new construction model": {
+     "precision": 0.003,
+     "recall": 0.133,
+     "f1": 0.006,
+     "new_pixels": 724,
+     "areas": 58,
+     "areas_found": 0.19,
+     "false_areas_per_site": 41.0,
+     "sites": 8
+    },
+    "new roofs model": {
+     "precision": 0.003,
+     "recall": 0.007,
+     "f1": 0.004,
+     "new_pixels": 724,
+     "areas": 58,
+     "areas_found": 0.017,
+     "false_areas_per_site": 11.88,
+     "sites": 8
+    },
+    "new roofs model with radar": {
+     "precision": 0.008,
+     "recall": 0.032,
+     "f1": 0.013,
+     "new_pixels": 724,
+     "areas": 58,
+     "areas_found": 0.052,
+     "false_areas_per_site": 15.0,
+     "sites": 8
+    }
+   },
+   "usa / edge": {
+    "new construction model": {
+     "precision": 0.072,
+     "recall": 0.223,
+     "f1": 0.109,
+     "new_pixels": 9824,
+     "areas": 327,
+     "areas_found": 0.291,
+     "false_areas_per_site": 8.29,
+     "sites": 17
+    },
+    "new roofs model": {
+     "precision": 0.238,
+     "recall": 0.049,
+     "f1": 0.081,
+     "new_pixels": 9824,
+     "areas": 327,
+     "areas_found": 0.125,
+     "false_areas_per_site": 2.41,
+     "sites": 17
+    },
+    "new roofs model with radar": {
+     "precision": 0.234,
+     "recall": 0.061,
+     "f1": 0.097,
+     "new_pixels": 9824,
+     "areas": 327,
+     "areas_found": 0.147,
+     "false_areas_per_site": 2.94,
+     "sites": 17
+    }
+   },
+   "usa / outside": {
+    "new construction model": {
+     "precision": 0.028,
+     "recall": 0.161,
+     "f1": 0.048,
+     "new_pixels": 4890,
+     "areas": 310,
+     "areas_found": 0.171,
+     "false_areas_per_site": 20.6,
+     "sites": 15
+    },
+    "new roofs model": {
+     "precision": 0.026,
+     "recall": 0.004,
+     "f1": 0.008,
+     "new_pixels": 4890,
+     "areas": 310,
+     "areas_found": 0.016,
+     "false_areas_per_site": 2.6,
+     "sites": 15
+    },
+    "new roofs model with radar": {
+     "precision": 0.014,
+     "recall": 0.003,
+     "f1": 0.004,
+     "new_pixels": 3876,
+     "areas": 253,
+     "areas_found": 0.012,
+     "false_areas_per_site": 2.86,
+     "sites": 14
+    }
+   },
+   "usa, far from training": {
+    "new construction model": {
+     "precision": 0.033,
+     "recall": 0.211,
+     "f1": 0.058,
+     "new_pixels": 13966,
+     "areas": 623,
+     "areas_found": 0.246,
+     "false_areas_per_site": 19.87,
+     "sites": 39
+    },
+    "new roofs model": {
+     "precision": 0.111,
+     "recall": 0.036,
+     "f1": 0.055,
+     "new_pixels": 13966,
+     "areas": 623,
+     "areas_found": 0.075,
+     "false_areas_per_site": 4.46,
+     "sites": 39
+    },
+    "new roofs model with radar": {
+     "precision": 0.104,
+     "recall": 0.049,
+     "f1": 0.066,
+     "new_pixels": 12952,
+     "areas": 566,
+     "areas_found": 0.095,
+     "false_areas_per_site": 5.5,
+     "sites": 38
+    }
+   },
+   "visual": {
+    "new construction model": {
+     "precision": 0.525,
+     "recall": 0.407,
+     "f1": 0.458,
+     "new_pixels": 433976,
+     "areas": 330,
+     "areas_found": 0.724,
+     "false_areas_per_site": 9.14,
+     "sites": 116
+    },
+    "new roofs model": {
+     "precision": 0.832,
+     "recall": 0.154,
+     "f1": 0.26,
+     "new_pixels": 433976,
+     "areas": 330,
+     "areas_found": 0.497,
+     "false_areas_per_site": 4.31,
+     "sites": 116
+    }
+   },
+   "visual / background": {
+    "new construction model": {
+     "precision": 0.007,
+     "recall": 0.227,
+     "f1": 0.014,
+     "new_pixels": 1151,
+     "areas": 7,
+     "areas_found": 0.714,
+     "false_areas_per_site": 8.58,
+     "sites": 26
+    },
+    "new roofs model": {
+     "precision": 0.119,
+     "recall": 0.038,
+     "f1": 0.058,
+     "new_pixels": 1151,
+     "areas": 7,
+     "areas_found": 0.286,
+     "false_areas_per_site": 1.0,
+     "sites": 26
+    }
+   },
+   "visual / growth area": {
+    "new construction model": {
+     "precision": 0.649,
+     "recall": 0.438,
+     "f1": 0.523,
+     "new_pixels": 387576,
+     "areas": 255,
+     "areas_found": 0.749,
+     "false_areas_per_site": 10.48,
+     "sites": 44
+    },
+    "new roofs model": {
+     "precision": 0.867,
+     "recall": 0.163,
+     "f1": 0.275,
+     "new_pixels": 387576,
+     "areas": 255,
+     "areas_found": 0.427,
+     "false_areas_per_site": 6.36,
+     "sites": 44
+    }
+   },
+   "visual / random city edge": {
+    "new construction model": {
+     "precision": 0.172,
+     "recall": 0.143,
+     "f1": 0.156,
+     "new_pixels": 45249,
+     "areas": 68,
+     "areas_found": 0.632,
+     "false_areas_per_site": 8.17,
+     "sites": 46
+    },
+    "new roofs model": {
+     "precision": 0.501,
+     "recall": 0.077,
+     "f1": 0.133,
+     "new_pixels": 45249,
+     "areas": 68,
+     "areas_found": 0.779,
+     "false_areas_per_site": 4.22,
+     "sites": 46
+    }
+   },
+   "visual, far from training": {
+    "new construction model": {
+     "precision": 0.535,
+     "recall": 0.413,
+     "f1": 0.466,
+     "new_pixels": 333089,
+     "areas": 247,
+     "areas_found": 0.684,
+     "false_areas_per_site": 9.27,
+     "sites": 85
+    },
+    "new roofs model": {
+     "precision": 0.842,
+     "recall": 0.167,
+     "f1": 0.278,
+     "new_pixels": 333089,
+     "areas": 247,
+     "areas_found": 0.409,
+     "false_areas_per_site": 4.0,
+     "sites": 85
+    }
+   }
+  }
+ }
+}
