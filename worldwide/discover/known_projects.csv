@@ -1,0 +1,83 @@
+name,lat,lon,expect
+"New Administrative Capital, Egypt",30.02,31.76,built
+"New Alamein, Egypt",30.83,28.95,built
+"Nusantara, Indonesia",-0.97,116.70,built|bare|trees
+Tesla Gigafactory Texas,30.222,-97.617,built
+Tesla Giga Berlin,52.394,13.797,built|trees
+TSMC Arizona,33.775,-112.158,built
+"Samsung Taylor, Texas",30.533,-97.46,built
+Intel Ohio,40.11,-82.70,built|bare
+"Morowali nickel park, Indonesia",-2.82,122.16,built|bare
+"Weda Bay nickel park, Indonesia",0.47,127.95,built|bare
+"Obi nickel, Indonesia",-1.55,127.41,built|bare
+"Dangote refinery, Nigeria",6.43,4.00,built
+"Noida International Airport, India",28.175,77.61,built|bare
+"Navi Mumbai airport, India",18.99,73.07,built|bare
+"Long Thanh airport, Vietnam",10.78,107.04,built|bare
+"Techo airport, Cambodia",11.36,104.92,built|bare
+"New Manila airport, Philippines",14.75,120.87,built|bare|waterloss
+"Dos Bocas refinery, Mexico",18.43,-93.19,built
+"Tulum airport, Mexico",20.17,-87.66,built
+"Chancay port, Peru",-11.59,-77.28,built|waterloss
+"Quellaveco mine, Peru",-17.10,-70.61,built|bare
+"Kamoa-Kakula mine, DR Congo",-10.77,25.25,built|bare
+"Simandou mine, Guinea",8.55,-8.90,built|bare|trees
+"Western Sydney Airport, Australia",-33.89,150.72,built|bare
+"Akkuyu nuclear plant, Turkey",36.144,33.541,built
+"El Dabaa nuclear plant, Egypt",31.04,28.50,built|bare
+"Rooppur nuclear plant, Bangladesh",24.066,89.047,built
+"Hinkley Point C, UK",51.206,-3.13,built|bare
+"Lynetteholm, Denmark",55.70,12.63,waterloss|built
+"Fehmarnbelt tunnel works, Denmark",54.65,11.38,built
+"Northvolt Skelleftea, Sweden",64.69,21.15,built|trees
+"Xiong'an New Area, China",39.06,115.90,built
+"Chengdu Tianfu airport, China",30.31,104.44,built|bare
+"Hyundai Metaplant, Georgia USA",32.15,-81.45,built
+"BlueOval City, Tennessee USA",35.45,-89.44,built|bare
+"Plaquemines LNG, USA",29.60,-89.88,built
+"Calcasieu Pass LNG, USA",29.77,-93.34,built
+"LNG Canada, Kitimat",54.02,-128.68,built
+"Abilene data center campus, USA",32.50,-99.78,built
+"Dholera, India",22.25,72.20,built|solar
+"Matarbari port, Bangladesh",21.69,91.87,built|water
+"Mirsarai economic zone, Bangladesh",22.74,91.43,built|waterloss
+"Bhasan Char, Bangladesh",22.37,91.39,built
+"Duqm refinery and port, Oman",19.65,57.70,built
+"Gwadar airport, Pakistan",25.293,62.498,built
+"Qiddiya, Saudi Arabia",24.58,46.33,built
+"Red Sea airport, Saudi Arabia",25.63,37.09,built
+"NEOM villages near Sharma, Saudi Arabia",28.05,35.20,builtloss
+"Lusail, Qatar",25.42,51.50,built
+"Diamniadio, Senegal",14.72,-17.18,built
+"Astana, Kazakhstan",51.10,71.40,built
+"Hambach mine, Germany",50.90,6.50,bare|water|farmland
+"Garzweiler mine, Germany",51.06,6.45,bare|builtloss
+"Cote Gold, Canada",47.55,-81.93,built|bare|trees
+"Thacker Pass, USA",41.70,-118.05,built|bare
+"Blackwater mine, Canada",53.19,-124.87,built|bare|trees
+Cobre Panama,8.83,-80.66,built|bare|trees
+"Benban solar park, Egypt",24.45,32.73,solar
+"Khavda solar park, India",24.10,69.40,solar
+"Sudair solar park, Saudi Arabia",25.77,45.60,solar
+"Mohammed bin Rashid solar park, UAE",24.75,55.37,solar
+"Bhadla solar park, India",27.54,71.92,solar
+Grand Ethiopian Renaissance Dam,10.90,35.10,water
+"Julius Nyerere dam, Tanzania",-7.80,37.85,water
+"Ilisu dam, Turkey",37.71,41.41,water
+"Yusufeli dam, Turkey",40.82,41.55,water
+"Baihetan dam, China",27.10,102.90,water
+"Site C dam, Canada",56.20,-120.90,water
+"Toshka lakes, Egypt",23.10,30.70,water
+"Lake Baringo, Kenya",0.63,36.08,water
+"Kakhovka reservoir, Ukraine",47.30,34.30,waterloss
+"Lake Urmia, Iran",37.70,45.30,waterloss
+Aral Sea,45.00,58.50,waterloss
+"Salton Sea, USA",33.30,-115.85,waterloss
+"New Delta farmland, Egypt",30.30,30.00,farmland
+"Toshka farmland, Egypt",22.80,31.30,farmland
+"East Oweinat farmland, Egypt",22.60,28.60,farmland
+Gaza,31.45,34.42,builtloss
+"Mariupol, Ukraine",47.10,37.55,builtloss
+"Paradise, California",39.76,-121.62,builtloss|trees
+"Lahaina, Hawaii",20.88,-156.68,builtloss
+"Antakya, Turkey",36.20,36.16,builtloss

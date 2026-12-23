@@ -83,7 +83,7 @@ The page Discover answers the question that comes before all others: where shoul
 - **The sizes are what the map marks**, not surveyed areas.
 - The explanations are general possibilities for each kind and have not been tested. Nothing is said about prices.
 
-The results are in `static/discover/` (`finds.json`, the marked pixels in `marks.zip`, the image pairs in `pictures/`). The scripts in `worldwide/discover/` compute them again.
+The results are in `static/discover/` (`finds.json`, the marked pixels in `marks.zip`, the image pairs in `pictures/`). The scripts in `worldwide/discover/` compute them again (steps, tools and the lists made by hand: [worldwide/discover/README.md](worldwide/discover/README.md)).
 
 ## How accurate is it?
 
