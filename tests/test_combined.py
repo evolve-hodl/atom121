@@ -187,7 +187,11 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     made = [{"bands": dict(zip(c.model.BANDS, image())), "meta": {"date": day, "id": day, "sensor": "sentinel2", "resolution_m": 10, "valid_share": 1.0}} for day in ("2018-07-01", "2023-07-02")]
     place = PLACE | {"ground": "normal"}
     r = point.evaluate(place, ([made[0]], [made[1]]), (2018, 2023))
-    assert asked == [(2018, 2023)] and r["changed"]["newly_built"] == pytest.approx(400 * 1e-4, rel=0.03)
+    area = 400 * 1e-4 * 64 / 59  # the hidden part is taken to be like the visible one
+    assert asked == [(2018, 2023)] and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)
     assert r["combined"] == {"before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023)} and r["second_opinion"] is None
+    cloudy = {**made[1], "bands": {k: np.where(np.arange(64)[:, None] < 40, np.nan, v) for k, v in made[1]["bands"].items()}}
+    r = point.evaluate(place, ([made[0]], [cloudy]), (2018, 2023))  # a cloud in the images for everything else hides nothing
+    assert r["visible"] < 40 and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)
     single_months = point.evaluate(place, ([made[0]], [made[1]]))
-    assert len(asked) == 1 and single_months["combined"] is None and single_months["changed"]["newly_built"] == 0
+    assert len(asked) == 2 and single_months["combined"] is None and single_months["changed"]["newly_built"] == 0

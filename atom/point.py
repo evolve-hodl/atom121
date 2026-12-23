@@ -142,8 +142,9 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
             masks[name] &= direction * (p(kb, group) - p(ka, group)) > MIN_DIFFERENCE
     best = _combined(place, period, both.shape) if new[0]["meta"]["sensor"] == "sentinel2" else None
     nb = (best["p"], best["threshold"]) if best else _new_construction(alt, new)
+    seen = np.isfinite(best["p"]) if best else both  # it has images of its own, so clouds in the others must not hide what it found
     if nb is not None:
-        masks["newly_built"] = both & (nb[0] > nb[1])
+        masks["newly_built"] = seen & (nb[0] > nb[1])
         for k in masks:
             if k != "newly_built":
                 masks[k] &= ~masks["newly_built"]
@@ -180,7 +181,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
         "combined": {k: best[k] for k in ("before", "after", "change", "night")} if best else None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
-        "changed": {k: float(m.sum()) / n * area for k, m in masks.items()},
+        "changed": {k: float(m.sum()) / (max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
         "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
         "corners": satellite.corners(place["lat"], place["lon"], place["radius_km"]), "images": images,

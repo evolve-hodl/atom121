@@ -49,6 +49,7 @@ faulthandler.register(signal.SIGUSR1, all_threads=True)  # kill -USR1 shows wher
 SIZE = 256
 RADIUS = SIZE * 10 / 2000
 NEW, NONE = nbd.NEW, nbd.NONE  # share of a 10 m pixel covered by a new building: from 0.35 new, below 0.12 not new
+TILE_M = nbd.TILE * 10  # edge of a tile of the building map in metres
 YEARS = {"open_buildings": (2018, 2023), "netherlands": (2018, 2023), "usa": (2017, 2021)}
 CHESAPEAKE = [(-80.6, 36.5, -74.7, 42.3)]  # Maryland, Pennsylvania, Delaware, Virginia, roughly
 RESERVED = {"countries": sorted(nbd.TEST_COUNTRIES | {"Netherlands"}), "note": "plus every site in data/world_test, 10 km around each"}
@@ -127,29 +128,40 @@ def share_to_label(new, unclear=None):
 
 # ---------------------------------------------------------------- answers per source
 
-def open_buildings(lat, lon, years):
-    crs, t, _ = grid(lat, lon)
-    epsg = str(crs.to_epsg())
-    (x,), (y,) = transform("EPSG:4326", crs, [lon], [lat])
-    for name in nbd.manifests().get(epsg, []):
-        a = nbd.tiles(name)
-        key = next((k for k in a if k[0] <= x < k[0] + 12500 and k[1] - 12500 < y <= k[1]), None)
-        if key:
-            b = nbd.tiles(name.replace("2018_06_30", f"{years[1]}_06_30"))
+def building_map(lat, lon, year):
+    """Building presence averaged to the site's 10 m pixels, NaN where the map has no data. None if there is no file near the site.
+    Google exported the map area by area. A site can lie across several tiles, and where two areas meet every file only holds its own part,
+    sometimes in the neighbouring UTM zone. So all files that touch the site are put together."""
+    crs, to, (x0, y0, x1, y1) = grid(lat, lon)
+    north, zone = divmod(crs.to_epsg() - 32600, 100)  # 0 and 1..60 in the north, 1 and 1..60 in the south
+    total, count, files = np.zeros((SIZE, SIZE), np.float32), np.zeros((SIZE, SIZE), np.float32), 0
+    for side in (0, -1, 1):
+        epsg = 32600 + 100 * north + (zone - 1 + side) % 60 + 1
+        a0, b0, a1, b1 = (x0, y0, x1, y1) if side == 0 else transform_bounds(crs, f"EPSG:{epsg}", x0, y0, x1, y1, densify_pts=21)
+        for name in nbd.manifests().get(str(epsg), []):
+            for (x, y), url in nbd.tiles(name.replace("2018_06_30", f"{year}_06_30")).items():
+                if x >= a1 or x + TILE_M <= a0 or y - TILE_M >= b1 or y <= b0:
+                    continue
+                with rasterio.Env(**s.GDAL_ENV), rasterio.open("/vsicurl/" + url) as src:
+                    if side == 0:  # same zone, so a plain window is enough
+                        w = rasterio.windows.from_bounds(x0, y0, x1, y1, transform=src.transform)
+                        m = src.read(3, window=w, out_shape=(SIZE, SIZE), resampling=Resampling.average, boundless=True, masked=True)
+                    else:
+                        with WarpedVRT(src, crs=crs, transform=to, width=SIZE, height=SIZE, resampling=Resampling.average) as v:
+                            m = v.read(3, masked=True)
+                known = ~np.ma.getmaskarray(m)
+                total[known] += m.data[known]
+                count += known
+                files += 1
+        if (count > 0).all():
             break
-    else:
-        return None
-    if key not in b:
-        return None
+    return np.where(count > 0, total / np.maximum(count, 1), np.nan) if files else None
 
-    def presence(url):
-        """Building presence averaged to the site's 10 m pixels. The map tile lies in the same UTM grid, so a plain window is enough."""
-        _, _, (x0, y0, x1, y1) = grid(lat, lon)
-        with rasterio.Env(**s.GDAL_ENV), rasterio.open("/vsicurl/" + url) as src:
-            w = rasterio.windows.from_bounds(x0, y0, x1, y1, transform=src.transform)
-            m = src.read(3, window=w, out_shape=(SIZE, SIZE), resampling=Resampling.average, boundless=True, masked=True)
-            return m.astype(np.float32).filled(np.nan)
-    old, new = presence(a[key]), presence(b[key])
+
+def open_buildings(lat, lon, years):
+    old, new = (building_map(lat, lon, y) for y in years)
+    if old is None or new is None:
+        return None
     label = np.full(old.shape, 255, np.uint8)
     label[(np.abs(new - old) < 0.1) | ((old > NEW) & (new > NONE))] = 0
     label[(old < NONE) & (new > NEW)] = 1

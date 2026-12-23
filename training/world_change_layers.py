@@ -29,6 +29,14 @@ def load_evidence(path) -> dict:
         return {str(n): v for n, *v in zip(d["names"], change, d["night"], d["night_centre"])}
 
 
+def load_buildings(path) -> dict[str, np.ndarray]:
+    """Name of the window -> complete building answers (world_change_buildings.py). Only windows where the map knows something."""
+    if not Path(path).exists():
+        return {}
+    with np.load(path) as d:
+        return {str(n): b for n, b in zip(d["names"], d["building"]) if (b != 255).any()}
+
+
 def enlarge(c: np.ndarray, shape) -> np.ndarray:
     """The coarse pixels repeated until they fill the window."""
     return c.repeat(shape[0] // c.shape[0], 0).repeat(shape[1] // c.shape[1], 1)

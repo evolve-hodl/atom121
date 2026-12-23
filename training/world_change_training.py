@@ -32,12 +32,13 @@ from backbone_comparison import N, W, prepare  # noqa: E402
 from loop import DEVICE, full, half, train  # noqa: E402
 from new_buildings_training import NewBuildings, at, best_f1, block, new_net, radar_input  # noqa: E402
 from split import held_out  # noqa: E402
-from world_change_layers import LAYERS, backwards, check_answers, evidence_input, extra_layers, leave_out, load_evidence  # noqa: E402
+from world_change_layers import LAYERS, backwards, check_answers, evidence_input, extra_layers, leave_out, load_buildings, load_evidence  # noqa: E402
 
 D = W / "data/training/world_change"
 OUTPUTS = ("building", "developed", "cleared")
 EXTRA = extra_layers(os.environ.get("ATOM_EXTRA", ""))
 EVIDENCE = load_evidence(D / "evidence.npz")
+BUILDINGS = load_buildings(D / "buildings.npz")
 BATCH = 8
 
 
@@ -83,6 +84,7 @@ def read(p, z=None):
     j = 0 if z is None else z.integers(len(d["after"]))
     a, b = d["before"][i].astype(np.float32), d["after"][j].astype(np.float32)
     y = np.stack([d[k] for k in OUTPUTS]).copy()
+    y[0] = BUILDINGS.get(Path(p).name, y[0])  # read again from all files of the map
     y[:, np.isnan(a[0]) | np.isnan(b[0])] = 255
     evidence = EVIDENCE.get(Path(p).name)
     y = check_answers(y, evidence)
@@ -130,6 +132,8 @@ def main():
     print(f"{DEVICE}: {len(files)} windows for training, {len(val)} for validation, {steps} steps, extra inputs: {', '.join(EXTRA) or 'none'},",
           "starting from the land cover model" if warm else "starting from TerraMind only", flush=True)
     print(f"answers checked with AlphaEarth: {checked} of {len(files) + len(val)} windows" if checked else f"{D / 'evidence.npz'} is missing: answers are used unchecked", flush=True)
+    completed = sum(p.name in BUILDINGS for p in files + val)
+    print(f"building answers completed: {completed} windows" if completed else f"{D / 'buildings.npz'} is missing: building answers have holes", flush=True)
     if "evidence" in EXTRA and not checked:
         sys.exit("ATOM_EXTRA=evidence needs that file, see world_change_evidence.py")
 
