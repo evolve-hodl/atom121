@@ -40,7 +40,8 @@ export function chart(c, direction) {
   if (lo > 0 && lo < .6 * hi) lo = 0;
   const pad = (hi - lo || 1) * .08; hi += pad; if (lo !== 0) lo -= pad;
   const X = v => L + (time(v) - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const path = pts => "M" + pts.map(p => X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("L");
+  // break_after: the source changed after this year, so the line is interrupted instead of joining two versions
+  const path = pts => "M" + pts.map(p => X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).reduce((a, q, i) => a + (i ? pts[i - 1][0] === c.break_after ? "M" : "L" : "") + q, "");
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${c.title}: from ${fmt(line.points[0][1], c.decimals)} in ${when(line.points[0][0])} to ${fmt(line.points.at(-1)[1], c.decimals)} ${c.unit} in ${when(line.points.at(-1)[0])}` });
   const [ty, step] = ticks(lo, hi, 4), d = step < 1 ? 1 : 0;
   for (const v of ty) s.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#a9b6be" : "#e3e8eb" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, d)));
@@ -48,6 +49,7 @@ export function chart(c, direction) {
   if (short) { for (let i = 0; i < 12; i += 3) { const t = new Date(x0); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + 1 + i); if (+t < x1) s.append(svg("text", { x: X(t.toISOString()), y: H - 5, "text-anchor": "middle" }, day(t.toISOString().slice(0, 7)))); } }
   else for (let y = y0; y <= y1; y += every) { const v = typeof line.points[0][0] === "number" ? y : `${y}-01-01`; if (time(v) >= x0) s.append(svg("text", { x: X(v), y: H - 5, "text-anchor": "middle" }, String(y))); }
   if (c.band) { const p = line.points; s.append(svg("path", { d: path(p.map(q => [q[0], q[1] + c.band])) + "L" + path(p.map(q => [q[0], q[1] - c.band]).reverse()).slice(1) + "Z", fill: "#dfe5e9" })); }
+  if (c.break_after) { const x = X(c.break_after + .5); s.append(svg("line", { x1: x, x2: x, y1: T, y2: H - B, stroke: "#a9b6be", "stroke-dasharray": "2 3" })); }
   if (c.reference) s.append(svg("line", { x1: L, x2: W - R, y1: Y(c.reference.value), y2: Y(c.reference.value), stroke: "#5b6d78", "stroke-dasharray": "4 4" }), svg("text", { x: W - R, y: Y(c.reference.value) - 6, "text-anchor": "end" }, c.reference.label));
   for (const q of lines) {
     if (q.role === "dots") for (const p of q.points) s.append(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 1.9, fill: "#9aa8b1" }));

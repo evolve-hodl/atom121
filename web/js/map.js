@@ -95,6 +95,14 @@ export class MapView {
     m.addLayer({ id: "land", type: "fill", source: "countries", maxzoom: 7, paint: { "fill-color": "#fbfcfc" } }, "imagery");
     m.addLayer({ id: "borders", type: "line", source: "countries", maxzoom: 7, paint: { "line-color": "#c6d0d6", "line-width": .7 } }, "imagery");
     m.addLayer({ id: "countries", type: "fill", source: "countries", maxzoom: 7, layout: hidden, paint: { "fill-color": tradeColor("import", this.info.silent_countries), "fill-opacity": .8, "fill-outline-color": "#fff" } });
+    // Countries and regions of the world view, coloured by change. Regions take over from countries on the way in.
+    for (const [k, n] of [["c", "countries"], ["r", "regions"]]) {
+      const look = { "fill-color": ["coalesce", ["feature-state", "color"], "#e4e9ec"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, .92, 8.5, .28, 10.5, 0] };
+      m.addSource("area-" + k, { type: "geojson", data: EMPTY, promoteId: "id" });
+      m.addLayer({ id: "area-" + k, type: "fill", source: "area-" + k, maxzoom: 10.5, layout: hidden, paint: look });
+      m.addLayer({ id: "area-line-" + k, type: "line", source: "area-" + k, maxzoom: 12, layout: hidden, paint: { "line-color": k === "c" ? "#fff" : "#ffffffb3", "line-width": k === "c" ? .8 : .5 } });
+    }
+    m.addLayer({ id: "area-on", type: "line", source: "area-r", layout: hidden, filter: ["==", ["get", "id"], ""], paint: { "line-color": "#10222e", "line-width": 1.6 } });
     m.addLayer({ id: "routes", type: "line", source: "routes", maxzoom: 9, layout: hidden, paint: { "line-color": "#10222e", "line-opacity": .35, "line-width": .8 } });
     m.addLayer({ id: "names", type: "raster", source: "names", paint: { "raster-saturation": ["interpolate", ["linear"], ["zoom"], 5, -1, 8, 0], "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 6.5, .9] } });
     m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": portColor(this.info.silent_areas), "circle-stroke-color": "#10222e", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
@@ -109,14 +117,15 @@ export class MapView {
   }
 
   // --- Findings ---
-  show(findings, activeId) {
+  // `dots`: false for names only, "at" for dots on places but not on areas
+  show(findings, activeId, { dots = true } = {}) {
     this.findings = findings; this.activeId = activeId;
     this.ready.then(() => {
       const hide = f => f.id === activeId && f.half_km;  // the square marks it already
-      this.map.getSource("findings").setData({ type: "FeatureCollection", features: findings.filter(f => !hide(f)).map(f => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] },
+      this.map.getSource("findings").setData({ type: "FeatureCollection", features: findings.filter(f => dots && !hide(f) && (dots !== "at" || f.id.startsWith("at/"))).map(f => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] },
         properties: { id: f.id, score: f.score, color: colorOf(f.direction), changed: f.direction !== "none", active: f.id === activeId, r: f.direction === "none" ? 3.5 : 5 + Math.min(f.score, 100) / 100 * 9 } })) });
       this.labels.forEach(l => l.remove()); this.labels = [];
-      if (!activeId) for (const f of findings.filter(f => f.direction !== "none").slice(0, 30)) {
+      if (!activeId) for (const f of findings.filter(f => f.direction !== "none" && !f.id.startsWith("at/")).slice(0, 30)) {
         const l = el("button.label", { onclick: () => this.on.select(f.id), tabindex: -1 }, el("span", f.name.replace(/ \(.*\)/, "").split(",")[0]), el("b", { style: `color:${colorOf(f.direction)}` }, f.value));
         l.f = f; this.root.append(l); this.labels.push(l);
       }
@@ -127,6 +136,32 @@ export class MapView {
     if (id === this.hotId) return;
     this.hotId = id;
     this.ready.then(() => { this.map.setFilter("hot", ["==", ["get", "id"], this.hotId || ""]); this.placeLabels(); });
+  }
+
+  // --- Areas of the world view ---
+  // countries and regions: [[id, colour]], active: "c/CHN" or "r/12", null hides everything
+  areas(countries, regions, active = null, legend, choice) {
+    this.areaOn = !!countries;
+    this.ready.then(() => {
+      const m = this.map, on = this.areaOn, [kind, id] = (active || "").split("/");
+      if (on && !this.areaLoaded) { this.areaLoaded = true; m.getSource("area-c").setData("/static/world/countries.geojson"); m.getSource("area-r").setData("/static/world/regions.geojson"); }
+      if (on) { for (const [i, c] of countries) m.setFeatureState({ source: "area-c", id: i }, { color: c }); for (const [i, c] of regions) m.setFeatureState({ source: "area-r", id: i }, { color: c }); }
+      for (const l of ["area-c", "area-r", "area-line-c", "area-line-r", "area-on"]) m.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+      if (!on) { this.areaKey?.remove(); this.areaKey = null; return; }
+      // Around an open country its regions are always visible, elsewhere they appear from zoom 4 on
+      const a3 = kind === "c" ? id : kind === "r" ? this.areaCountry : null, near = 4;
+      for (const l of ["area-r", "area-line-r"]) { m.setLayerZoomRange(l, a3 ? 0 : near, l === "area-r" ? 10.5 : 12); m.setFilter(l, a3 ? ["any", ["==", ["get", "a3"], a3], [">=", ["zoom"], near]] : null); }
+      m.setLayerZoomRange("area-c", 0, near); m.setFilter("area-c", a3 ? ["!=", ["get", "a3"], a3] : null);
+      m.setFilter("area-on", kind === "r" ? ["==", ["get", "id"], +id] : ["==", ["get", "id"], ""]);
+      this.areaKey?.remove(); this.areaKey = el("div.area-key", choice, legend); this.root.append(this.areaKey);
+    });
+  }
+  areaHot(id) { this.highlight(id); }
+  box([w, s, e, n]) { this.map.fitBounds([[w, s], [e, n]], { padding: { top: 30, right: 30, left: 30, bottom: this.root.clientHeight > 500 ? 120 : 30 }, maxZoom: 9, duration: calm() ? 0 : 1100, essential: false }); }
+  areaAt(e) {
+    if (!this.areaOn) return null;
+    const f = this.map.queryRenderedFeatures(e.point, { layers: ["area-r", "area-c"] })[0];
+    return f && this.map.getZoom() < 10 ? [f.source === "area-r" ? "r" : "c", f.properties.id] : null;
   }
   over(id) { if (id !== this.overId) { this.overId = id; this.on.over?.(id); } }
   // The one pointed at first, then strongest first. A label that would cover another one stays hidden
@@ -159,11 +194,14 @@ export class MapView {
     const h = this.hits(e), f = h.find(x => x.layer.id === "findings"), p = h.find(x => x.layer.id === "ports"), at = e.lngLat.wrap();
     if (f) return this.on.select(f.properties.id);
     if (p) { const [lon, lat] = p.geometry.coordinates; return this.on.point(lat, lon, p.properties.name + " port"); }
+    const area = this.areaAt(e); if (area) return this.on.select(area.join("/"));
     this.on.point(+at.lat.toFixed(5), +at.lng.toFixed(5), "");
   }
   hover(e) {
     const h = this.hits(e)[0]; this.map.getCanvas().style.cursor = h ? "pointer" : "";
     this.hint?.remove(); this.over(h?.layer.id === "findings" ? h.properties.id : null);
+    const area = !h && this.areaAt(e), about = area && this.areaHint?.(...area);
+    if (about) { this.map.getCanvas().style.cursor = "pointer"; this.hint = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, maxWidth: "260px" }).setLngLat(e.lngLat).setDOMContent(about).addTo(this.map); }
     if (!h) return;
     const p = h.properties, f = h.layer.id === "findings" && this.findings.find(x => x.id === p.id), v = p[h.layer.id === "ports" ? "change" : this.metric];
     const { lng, lat } = e.lngLat, silent = !f && (h.layer.id === "ports" ? this.info.silent_areas.some(([w, s, x, n]) => lng >= w && lng <= x && lat >= s && lat <= n) : this.info.silent_countries.includes(p.name));

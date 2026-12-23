@@ -1,6 +1,6 @@
 # atom121
 
-A map-based analysis tool for satellite imagery. Click any point on Earth and see what has changed there: new construction, land cover, vegetation, water. It runs locally in the browser and uses only free data sources, most of them without an account.
+A map-based analysis tool for satellite imagery. It starts with the whole world in numbers: where land is built on, where forest is lost, where farmland moves, for every country and region. From there it leads down to single places, where you can compare images and measure what changed. It runs locally in the browser and uses only free data sources, most of them without an account.
 
 The app shows measurements and states how reliable they are. Interpretations are kept separate and labelled as hypotheses: each one shows the measurement, possible explanations, what speaks against them and how often similar patterns came true in the past. Where a pattern did not beat guessing, the app says so and draws no conclusion from it. It gives no price forecasts and no buy or sell advice.
 
@@ -22,7 +22,8 @@ The script creates the Python environment on first launch and opens http://local
 
 | Page | What it does |
 |---|---|
-| Map | Start page. All findings, largest change first, next to a world map. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
+| World | Start page. The global total, what stands out, and a map of all countries and regions coloured by change. Each country and region has its own page with yearly numbers, uncertainty, possible explanations and the exact places behind the numbers |
+| Places | The places observed in detail, largest change first. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
 | Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
 | Reliability | How often the measurements and the hypotheses were right |
@@ -36,6 +37,24 @@ Colour always means change: magenta for more, blue for less, compared with the r
 - **US aerial, exact dates**: NAIP at 0.3 to 1 m.
 
 The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
+
+## The world view
+
+Nobody has to know where to look. The numbers come from complete world maps, places are only the evidence at the end.
+
+| Theme | Source | Years |
+|---|---|---|
+| Built-up land, farmland | Impact Observatory land cover, Sentinel-2, 10 m | every year, 2018 to 2025 |
+| Forest loss | Global Forest Change, Landsat, 30 m | every year, 2001 to 2025 |
+| Longer view | GLAD GLCLUC, Landsat, 30 m | 2000 to 2020, every five years |
+| Second opinion | emissions from making cement, by country | 2000 to 2025 |
+
+- **Jumps in the source are not growth.** The land cover map rises between 2021 and 2022 in most countries at once. Growth is therefore measured inside 2018 to 2021 and inside 2022 to 2025, never across. 2017 is left out because its files were reduced in a different way.
+- **Grey means “cannot tell”.** A country or region gets a colour only if its change is clearly larger than its own scatter from year to year, corrected for the number of regions tested.
+- **Against own trend** compares the pace of 2022 to 2025 with 2018 to 2021, minus the shift that all countries share. For forest it compares 2023 to 2025 with the average of 2015 to 2022.
+- **What is still missing:** a check of the world total against images. `worldwide/check_sample.csv` holds a random sample of 400 squares for this. The places in `config/` and the visual test set were picked by hand and cannot answer that question.
+
+The finished numbers are in `static/world/`. The scripts in `worldwide/` compute them again from the sources (steps 1 to 4, about 380 GB are streamed, a few GB of memory, no graphics card, needs scipy, shapely, pyproj, tifffile, imagecodecs and mapshaper).
 
 ## How accurate is it?
 
@@ -108,6 +127,7 @@ Refresh all sites without the user interface (takes hours on a slow connection, 
 ```
 server.py               local web server and API (Starlette, reachable from this computer only)
 web/                    the interface: plain HTML, CSS and JavaScript modules, no build step
+atom/world_view.py      the world, countries and regions: what stands out and what it could mean
 atom/findings.py        turns all measurements into ranked findings with hypotheses and next checks
 atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
@@ -121,6 +141,7 @@ atom/sources/           data sources (satellites, radar, night lights, buildings
 atom/analysis/          change detection and tables
 config/                 locations and location types
 notebooks/              notebooks that run the training on Kaggle
+worldwide/              computes the world numbers from complete world maps, and the random check sample
 training/               training, evaluation and backtest scripts
 models/                 measured accuracy of the models (JSON)
 ```

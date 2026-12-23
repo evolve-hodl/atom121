@@ -56,6 +56,20 @@ Considered but not used:
 - **WorldPop:** covers the same need as GHSL.
 - **GISCO region boundaries:** commercial use is restricted, so region codes are entered by hand in `config/test_locations.yaml`.
 
+## World view (`static/world/`)
+
+No own model and no training. All sources allow commercial use with attribution.
+
+| Data | Used for | Licence |
+|---|---|---|
+| Impact Observatory annual land cover 10 m, 2018 to 2025 (public bucket `io-10m-annual-lulc`) | built-up land and farmland per year | CC BY 4.0 |
+| Hansen/UMD Global Forest Change v1.13 | forest loss per year | CC BY 4.0 |
+| GLAD GLCLUC v2, 2000 to 2020 (Potapov et al. 2022) | longer view | CC BY |
+| Global Carbon Budget, cement, via Our World in Data | second opinion on building activity | CC BY 4.0 |
+| Natural Earth | borders and names. Crimea is counted as Ukraine | public domain |
+
+Considered but not used: the yearly built-up maps for 2015 to 2024 in the GLAD bucket (not announced as a finished product, no licence stated), GUBAD (large cities only).
+
 ## Miner sites (`config/mining_sites.yaml`, page "Miner sites")
 
 No model is trained for this part. The existing land cover model is applied to Sentinel-2.
