@@ -13,7 +13,7 @@ const OVERLAYS = {
 };
 maplibregl.setMaxParallelImageRequests(32);  // 16 for each of the two maps that are compared: a tile takes the service seconds, but it answers many at once
 const raster = (url, max, attribution, size = 256) => ({ type: "raster", tiles: [url], tileSize: size, maxzoom: max, attribution });
-const diverging = field => ["case", ["==", ["typeof", ["get", field]], "number"], ["interpolate", ["linear"], ["get", field], -40, LESS, -8, "#b9d8e6", 0, "#eef1f3", 8, "#efc3d8", 40, MORE], "#cfd6da"];
+const diverging = field => ["case", ["==", ["typeof", ["get", field]], "number"], ["interpolate", ["linear"], ["get", field], -40, LESS, -8, "#2d4655", 0, "#2e2e30", 8, "#5c3246", 40, MORE], "#3a3a3c"];
 // Where many ships sail without a signal, a change in the signals is no change in traffic: grey instead of a colour
 const ring = ([w, s, e, n]) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
 const portColor = areas => ["case", ["within", { type: "MultiPolygon", coordinates: areas.map(ring) }], STILL, diverging("change")];
@@ -71,8 +71,8 @@ export class MapView {
     this.bar = el("div.bar", { hidden: true }); this.barExtra = el("div"); this.legend = el("div.legend", { hidden: true });
     this.menu = el("div.menu");
     root.append(this.surface, this.before, this.handle, this.dateA, this.dateB, this.legend, this.bar, this.menu);
-    this.map = new maplibregl.Map({ container: this.surface, center: [18, 24], zoom: this.worldZoom(), minZoom: .6, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
-      style: { version: 8, sources: { imagery: raster(IMAGERY, 18, "Imagery: Esri, Maxar, Earthstar Geographics") }, layers: [{ id: "ground", type: "background", paint: { "background-color": "#dce5ea" } },
+    this.map = new maplibregl.Map({ container: this.surface, center: [18, 24], zoom: this.worldZoom(), minZoom: 0, maxZoom: 18, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
+      style: { version: 8, projection: { type: "globe" }, sources: { imagery: raster(IMAGERY, 18, "Imagery: Esri, Maxar, Earthstar Geographics") }, layers: [{ id: "ground", type: "background", paint: { "background-color": "#0d0e0f" } },
         { id: "imagery", type: "raster", source: "imagery", paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0, 6.5, 1] } }] } });
     this.map.touchZoomRotate.disableRotation();
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
@@ -91,7 +91,12 @@ export class MapView {
     this.handle.onkeydown = e => { const d = { ArrowLeft: -.04, ArrowRight: .04 }[e.key]; if (d) { e.preventDefault(); this.touched = true; this.split(this.divider + d); } };
     this.buildMenu();
   }
-  worldZoom() { return Math.max(.9, Math.log2(this.root.clientWidth / 512) + .05); }
+  // The whole globe, with a little room around it. The camera stands 1.5 times the height of the map away, so the edge of the globe
+  // appears smaller than its radius: solved here for a visible radius of 46 % of the shorter side, seen from 24° north
+  worldZoom() {
+    const h = this.root.clientHeight || 600, s = .46 * Math.min(h, this.root.clientWidth || 600), r = s * (2 * s + Math.sqrt(4 * s * s + 9 * h * h)) / (3 * h);
+    return Math.log2(2 * Math.PI * r * Math.cos(24 * Math.PI / 180) / 512);
+  }
 
   addLayers() {
     const m = this.map, v = "?v=" + this.info.version, src = n => this.info.layers.includes(n) ? `/static/geo/${n}.geojson${v}` : EMPTY;
@@ -100,28 +105,28 @@ export class MapView {
     for (const n of ["findings", "box", "point"]) m.addSource(n, { type: "geojson", data: EMPTY });
     const hidden = { visibility: "none" };
     // From far away a plain map keeps the findings readable, the images fade in on the way down
-    m.addLayer({ id: "land", type: "fill", source: "countries", maxzoom: 7, paint: { "fill-color": "#fbfcfc" } }, "imagery");
-    m.addLayer({ id: "borders", type: "line", source: "countries", maxzoom: 7, paint: { "line-color": "#c6d0d6", "line-width": .7 } }, "imagery");
+    m.addLayer({ id: "land", type: "fill", source: "countries", maxzoom: 7, paint: { "fill-color": "#29292b" } }, "imagery");
+    m.addLayer({ id: "borders", type: "line", source: "countries", maxzoom: 7, paint: { "line-color": "#4a4a4c", "line-width": .7 } }, "imagery");
     m.addLayer({ id: "countries", type: "fill", source: "countries", maxzoom: 7, layout: hidden, paint: { "fill-color": tradeColor("import", this.info.silent_countries), "fill-opacity": .8, "fill-outline-color": "#fff" } });
     // Countries and regions of the world view, coloured by change. Regions take over from countries on the way in.
     for (const [k, n] of [["c", "countries"], ["r", "regions"]]) {
-      const look = { "fill-color": ["coalesce", ["feature-state", "color"], "#e4e9ec"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, .92, 8.5, .28, 10.5, 0] };
+      const look = { "fill-color": ["coalesce", ["feature-state", "color"], "#222223"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, .92, 8.5, .28, 10.5, 0] };
       m.addSource("area-" + k, { type: "geojson", data: EMPTY, promoteId: "id" });
       m.addLayer({ id: "area-" + k, type: "fill", source: "area-" + k, maxzoom: 10.5, layout: hidden, paint: look });
-      m.addLayer({ id: "area-line-" + k, type: "line", source: "area-" + k, maxzoom: 12, layout: hidden, paint: { "line-color": k === "c" ? "#fff" : "#ffffffb3", "line-width": k === "c" ? .8 : .5 } });
+      m.addLayer({ id: "area-line-" + k, type: "line", source: "area-" + k, maxzoom: 12, layout: hidden, paint: { "line-color": k === "c" ? "#000" : "#000000b3", "line-width": k === "c" ? .8 : .5 } });
     }
-    m.addLayer({ id: "area-on", type: "line", source: "area-r", layout: hidden, filter: ["==", ["get", "id"], ""], paint: { "line-color": "#10222e", "line-width": 1.6 } });
-    m.addLayer({ id: "routes", type: "line", source: "routes", maxzoom: 9, layout: hidden, paint: { "line-color": "#10222e", "line-opacity": .35, "line-width": .8 } });
+    m.addLayer({ id: "area-on", type: "line", source: "area-r", layout: hidden, filter: ["==", ["get", "id"], ""], paint: { "line-color": "#fff", "line-width": 1.6 } });
+    m.addLayer({ id: "routes", type: "line", source: "routes", maxzoom: 9, layout: hidden, paint: { "line-color": "#fff", "line-opacity": .4, "line-width": .8 } });
     m.addLayer({ id: "names", type: "raster", source: "names", paint: { "raster-saturation": ["interpolate", ["linear"], ["zoom"], 5, -1, 8, 0], "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 6.5, .9] } });
-    m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": portColor(this.info.silent_areas), "circle-stroke-color": "#10222e", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
+    m.addLayer({ id: "ports", type: "circle", source: "ports", layout: hidden, paint: { "circle-color": portColor(this.info.silent_areas), "circle-stroke-color": "#000", "circle-stroke-width": .8, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 2, 50, 7], 8, ["interpolate", ["linear"], ["sqrt", ["get", "current"]], 0, 5, 50, 20]] } });
     m.addLayer({ id: "box-under", type: "line", source: "box", paint: { "line-color": "#10222e", "line-width": 4.5, "line-opacity": .45 } });
     m.addLayer({ id: "box", type: "line", source: "box", paint: { "line-color": "#fff", "line-width": 2 } });
     m.addLayer({ id: "point", type: "circle", source: "point", paint: { "circle-radius": 9, "circle-color": "rgba(255,255,255,.15)", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
     const r = f => ["+", ["*", ["get", "r"], f], ["case", ["get", "active"], 3, 0]];
-    m.addLayer({ id: "findings", type: "circle", source: "findings", layout: { "circle-sort-key": ["get", "score"] }, paint: { "circle-color": ["get", "color"], "circle-opacity": ["case", ["get", "changed"], .92, .0], "circle-stroke-color": ["case", ["get", "changed"], "#fff", "#46565f"], "circle-stroke-width": ["case", ["get", "changed"], 1.8, 1.4],
+    m.addLayer({ id: "findings", type: "circle", source: "findings", layout: { "circle-sort-key": ["get", "score"] }, paint: { "circle-color": ["get", "color"], "circle-opacity": ["case", ["get", "changed"], .92, .0], "circle-stroke-color": ["case", ["get", "changed"], "#000", "#9c9c9c"], "circle-stroke-width": ["case", ["get", "changed"], 1.8, 1.4],
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, r(.8), 6, r(1.3)] } });
     // Ring around the finding whose row is under the pointer
-    m.addLayer({ id: "hot", type: "circle", source: "findings", filter: ["==", ["get", "id"], ""], paint: { "circle-color": "transparent", "circle-stroke-color": "#10222e", "circle-stroke-width": 2.2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", 4, r(.8)], 6, ["+", 4, r(1.3)]] } });
+    m.addLayer({ id: "hot", type: "circle", source: "findings", filter: ["==", ["get", "id"], ""], paint: { "circle-color": "transparent", "circle-stroke-color": "#fff", "circle-stroke-width": 2.2, "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["+", 4, r(.8)], 6, ["+", 4, r(1.3)]] } });
   }
 
   // --- Findings ---
@@ -160,6 +165,9 @@ export class MapView {
       const a3 = kind === "c" ? id : kind === "r" ? this.areaCountry : null, near = 4;
       for (const l of ["area-r", "area-line-r"]) { m.setLayerZoomRange(l, a3 ? 0 : near, l === "area-r" ? 10.5 : 12); m.setFilter(l, a3 ? ["any", ["==", ["get", "a3"], a3], [">=", ["zoom"], near]] : null); }
       m.setLayerZoomRange("area-c", 0, near); m.setFilter("area-c", a3 ? ["!=", ["get", "a3"], a3] : null);
+      // An open country stands out, its neighbours step back
+      const own = strong => a3 ? ["case", ["==", ["get", "a3"], a3], strong, strong * .28] : strong;
+      for (const l of ["area-c", "area-r"]) m.setPaintProperty(l, "fill-opacity", ["interpolate", ["linear"], ["zoom"], 5, own(.92), 8.5, own(.28), 10.5, 0]);
       m.setFilter("area-on", kind === "r" ? ["==", ["get", "id"], +id] : ["==", ["get", "id"], ""]);
       this.areaKey?.remove(); this.areaKey = el("div.area-key", choice, legend); this.root.append(this.areaKey); this.placeLabels();
     });
@@ -183,11 +191,13 @@ export class MapView {
       l.classList.toggle("hot", l.f.id === this.hotId);
       const p = this.map.project([l.f.lon, l.f.lat]), w = l.w ??= l.offsetWidth, h = 24, r = 9 + l.f.score / 11;
       const left = p.x + r + w > W - 8, x = left ? p.x - r - w : p.x + r, y = p.y - h / 2, b = [x - 4, y - 3, x + w + 4, y + h + 3];
-      const ok = p.x > 0 && p.y > 0 && p.x < W && p.y < H && x > 4 && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      const ok = !this.map.transform.isLocationOccluded?.({ lng: l.f.lon, lat: l.f.lat }) && p.x > 0 && p.y > 0 && p.x < W && p.y < H && x > 4 && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
       l.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; l.classList.toggle("off", !ok);
       if (ok) taken.push(b, [p.x - 8, p.y - 8, p.x + 8, p.y + 8]);
     }
   }
+  // Zoom at which a square of 2 × half km fits on the map
+  whole(lat, half) { return Math.log2(40075 * Math.cos(lat * Math.PI / 180) * (Math.min(this.root.clientHeight, this.root.clientWidth) - 48) / (512 * 2 * half)); }
   fly(lon, lat, zoom) { this.map.flyTo({ center: [lon, lat], zoom, duration: calm() ? 0 : 1600, essential: false }); }
   world() { const { lng, lat } = this.map.getCenter(), z = this.worldZoom(); if (Math.abs(lng - 18) + Math.abs(lat - 24) + Math.abs(this.map.getZoom() - z) > .01) this.fly(18, 24, z); }
   mark(square, point) {
@@ -266,7 +276,7 @@ export class MapView {
       } catch { if (mine === this.swipeNo && no === this.imageryNo) { say("This image service is not responding right now. Choose another source."); } return; }
       if (mine !== this.swipeNo || no !== this.imageryNo) return;
       this.startSwipe(list[a.value], list[b.value], label);
-      this.ready.then(() => this.secondReady).then(() => Promise.all([this.map, this.second].map(m => new Promise(r => { m.once("idle", r); setTimeout(r, 25000); })))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) { say(NOTE[which]); this.reveal(); } });
+      this.ready.then(() => this.secondReady).then(() => Promise.all([this.map, this.second].map(m => new Promise(r => { m.once("idle", r); m.triggerRepaint(); setTimeout(r, 25000); })))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) { say(NOTE[which]); this.reveal(); } });
       setTimeout(() => { if (!late()) this.reveal(); }, 15000);
     };
     a.onchange = b.onchange = start; kind.onchange = () => { fill(); start(); };
@@ -283,7 +293,7 @@ export class MapView {
       if (!this.swipe) return;
       this.tiles(this.map, "later", b, "countries", this.fresh ? 0 : 1);
       if (!this.second) {
-        this.second = new maplibregl.Map({ container: this.before, interactive: false, attributionControl: false, center: this.map.getCenter(), zoom: this.map.getZoom(), maxZoom: 18, style: { version: 8, sources: {}, layers: [{ id: "ground", type: "background", paint: { "background-color": "#dce5ea" } }] } });
+        this.second = new maplibregl.Map({ container: this.before, interactive: false, attributionControl: false, center: this.map.getCenter(), zoom: this.map.getZoom(), maxZoom: 18, style: { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "ground", type: "background", paint: { "background-color": "#0d0e0f" } }] } });
         this.secondReady = new Promise(r => this.second.once("style.load", r));
       }
       this.second.resize(); this.follow(); this.split(this.divider);

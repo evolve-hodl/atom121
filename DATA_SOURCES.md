@@ -121,6 +121,8 @@ Esri imagery and the OpenStreetMap place search are included for private use. A 
 
 NAIP, radar and heat tiles come from the Microsoft Planetary Computer. The service is free and comes without guarantees.
 
+The images of the start page (`web/home/`) are Sentinel-2 of 2018 and 2025: contains modified Copernicus Sentinel data. The typeface Archivo (`web/fonts/`) is under the SIL Open Font License, see `web/fonts/LICENSE-archivo.txt`.
+
 ## Ready-made building models that were checked and not used
 
 | Model | Reason |

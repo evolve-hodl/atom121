@@ -3,21 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>atom121</title>
 <link rel="icon" href="/web/symbol.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
 <link rel="stylesheet" href="/static/lib/maplibre-gl.css">
 <link rel="stylesheet" href="/web/style.css">
 <script src="/static/lib/maplibre-gl.js" defer></script>
 <script src="/web/js/app.js" type="module"></script>
 </head>
-<body>
+<body data-view="home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="#/" aria-label="atom121, start page"><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect x="2" y="2" width="15" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="11" y="11" width="15" height="15" rx="2.5" fill="#c9186b"/></svg><span>atom121</span></a>
-  <nav aria-label="Pages"><a href="#/world" data-page="world">World</a><a href="#/discover" data-page="discover">Discover</a><a href="#/places" data-page="places">Places</a><a href="#/compare" data-page="compare">Compare</a><a href="#/reliability" data-page="reliability">Reliability</a></nav>
-  <form class="search" role="search"><label class="hidden" for="search">Search for a place or coordinates</label><svg class="icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.6 3.6"/></svg><input id="search" type="search" placeholder="Search any place or coordinates" autocomplete="off"><kbd title="Press / to search" aria-hidden="true">/</kbd><button class="round clear" type="button" aria-label="Clear search"><svg class="icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8m0-8-8 8"/></svg></button><ul class="hits" hidden></ul></form>
+  <a class="brand" href="#/" aria-label="atom121, start page"><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect x="2" y="2" width="15" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="11" y="11" width="15" height="15" rx="2.5" fill="#f2609b"/></svg><span>atom121</span></a>
+  <nav aria-label="Pages"><a href="#/world" data-page="world">World</a><a href="#/countries" data-page="countries">Countries</a><a href="#/discover" data-page="discover">Discover</a><a href="#/places" data-page="places">Places</a><a href="#/compare" data-page="compare">Compare</a><a href="#/reliability" data-page="reliability">Reliability</a><a href="#/about" data-page="about">How it works</a></nav>
+  <form class="search" role="search"><label class="hidden" for="search">Search for a place or coordinates</label><svg class="icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.6 3.6"/></svg><input id="search" type="search" placeholder="Search any place" autocomplete="off"><kbd title="Press / to search" aria-hidden="true">/</kbd><button class="round clear" type="button" aria-label="Clear search"><svg class="icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8m0-8-8 8"/></svg></button><ul class="hits" hidden></ul></form>
 </header>
 <div class="work">
   <main id="main" class="panel" tabindex="-1"></main>

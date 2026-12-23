@@ -1,17 +1,19 @@
 // Finds from the scan of all land: what is unusual and where, without having to know where to look.
 //   #/discover/<kind>/<area>      the picture as a whole, then the list. <kind> or "all", <area> = country code or continent
 //   #/d/<id>                      one find
-import { el, svg, api, fmt, fill, segments, enter, later, bones, colorOf, tied, icon, upper } from "./util.js";
+import { el, svg, api, fmt, fill, segments, enter, later, bones, colorOf, tied, icon, upper, layout, scroll } from "./util.js";
 import { chart } from "./charts.js";
 
-const D = { data: null, kind: "all", area: "all", when: "all", sort: "score", shown: 0, scroll: 0, no: 0, pages: {} };
+const D = { view: "pictures", data: null, kind: "all", area: "all", when: "all", sort: "score", shown: 0, scroll: 0, no: 0, pages: {} };
 const STEP = 24, YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
 const sum = v => v.reduce((a, b) => a + b, 0), slug = t => t.toLowerCase().replace(/[^a-z]+/g, "-");
 const round = v => { const s = v >= 100 ? 10 ** (String(Math.floor(v)).length - 2) : 1; return fmt(Math.round(v / s) * s, v < 10 ? 1 : 0); };
 const area = v => v >= 1e6 ? `${fmt(v / 1e6, 1)} million km²` : `${round(v)} km²`;
 
 export function setup(map, panel, measure) { Object.assign(D, { map, panel, measure }); }
-async function ready() { D.data ??= await api("discoveries"); return !!D.data.finds; }
+export async function ready() { D.data ??= await api("discoveries"); return !!D.data.finds; }
+export const all = () => ready().then(() => D.data);
+export const look_at = () => D.view === "map" ? "split" : "gallery";
 
 // ---------------------------------------------------------------- when it happened, one bar for each year
 function bars(years, direction, w = 96, h = 34) {
@@ -67,6 +69,15 @@ function clusters() {
 }
 
 // ---------------------------------------------------------------- list
+// In the gallery a find is a pair of pictures: the pointer moves the divider between them
+function card(f) {
+  const slide = e => { if (e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--x", Math.min(100, Math.max(0, 100 * (e.clientX - r.left) / r.width)) + "%"); };
+  const src = y => `/static/discover/pictures/${f.id.slice(2)}-${y}.avif`;
+  return el("a.card", { href: "#/" + f.id, "data-id": f.id },
+    f.picture ? el("div.wipe", { onpointermove: slide, onpointerleave: e => e.currentTarget.style.removeProperty("--x") }, el("img", { src: src(2025), alt: "", loading: "lazy" }), el("img.was", { src: src(2018), alt: "", loading: "lazy" }), el("i.rule"), el("span.when.a", taken(f.picture[0])), el("span.when.b", taken(f.picture[1])))
+      : el("div.wipe.none-yet", bars(f.years, f.direction, 280, 110), el("span.when.a", "2019"), el("span.when.b", "2025")),
+    el("div.text", el("div", el("span.name", f.name), el("strong", tied(f.headline))), el("b", { style: `color:${colorOf(f.direction)}` }, f.value)), el("span.note", f.note));
+}
 const taken = (date, long) => long ? new Date(date).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : date.slice(0, 4);
 const pictures = (f, long) => [2018, 2025].map((y, i) => el("figure.shot", el("img", { src: `/static/discover/pictures/${f.id.slice(2)}-${y}.avif`, alt: long ? `Satellite image, ${taken(f.picture[i], true)}` : "", loading: "lazy", width: 330, height: 220 }), el("figcaption", taken(f.picture[i], long))));
 const hot = id => ({ onpointerenter: e => { if (e.pointerType === "mouse") D.map.highlight(id); }, onpointerleave: () => D.map.highlight(null), onfocus: e => { if (e.target.matches(":focus-visible")) D.map.highlight(id); }, onblur: () => D.map.highlight(null) });
@@ -78,12 +89,12 @@ export function row(f) {
 }
 
 function list(again) {
-  const found = chosen(), box = el("div.findings"), more = el("button.secondary.more", { type: "button", onclick: () => { add(); } });
-  const add = n => { const next = found.slice(D.shown, D.shown + (n || STEP)); D.shown += next.length; box.append(...next.map(row)); more.hidden = D.shown >= found.length; more.textContent = `Show ${Math.min(STEP, found.length - D.shown)} more of ${fmt(found.length - D.shown)}`; };
+  const found = chosen(), box = el(D.view === "map" ? "div.findings" : "div.cards"), more = el("button.secondary.more", { type: "button", onclick: () => { add(); } });
+  const add = n => { const next = found.slice(D.shown, D.shown + (n || STEP)); D.shown += next.length; box.append(...next.map(D.view === "map" ? row : card)); more.hidden = D.shown >= found.length; more.textContent = `Show ${Math.min(STEP, found.length - D.shown)} more of ${fmt(found.length - D.shown)}`; };
   const want = again ? STEP : Math.max(STEP, D.shown); D.shown = 0;
-  if (again) D.panel.scrollTop = 0;
-  fill(D.body, D.kind === "all" ? kinds() : one(), clusters(),
-    el("section.list", el("header", el("h2", found.length ? `${fmt(found.length)} ${found.length === 1 ? "find" : "finds"}` : "Nothing found"), found.length > 1 ? pick("Order", Object.entries(SORT).map(([k, v]) => option([k, v[0]])), D.sort, v => { D.sort = v; const y = D.panel.scrollTop; list(true); D.panel.scrollTop = y; }) : null),
+  if (again) scroll.y = 0;
+  fill(D.body, el("div.aside", D.kind === "all" ? kinds() : [one(), D.view === "map" ? null : kinds()], clusters()),
+    el("section.list", el("header", el("h2", found.length ? `${fmt(found.length)} ${found.length === 1 ? "find" : "finds"}` : "Nothing found"), found.length > 1 ? pick("Order", Object.entries(SORT).map(([k, v]) => option([k, v[0]])), D.sort, v => { D.sort = v; const y = scroll.y; list(true); scroll.y = y; }) : null),
       found.length ? null : el("p.empty", el("b", "No find matches these filters"), "Choose another time, area or kind."), box, more));
   add(want);
   const top = found.slice(0, 1500);
@@ -109,20 +120,20 @@ export async function openList(kind, where) {
   if (kind || where || !back) { D.kind = kind in D.data.kinds ? kind : "all"; D.area = where && D.data.finds.some(f => f.a3 === where || slug(f.continent) === where) ? where : "all"; if (!back) { D.scroll = 0; D.shown = 0; } }
   const s = D.data.scan;
   D.body = el("div");
-  const page = el("div.view.discover", el("div.intro", el("h1", "Where something unusual is happening"), el("p", `atom121 has compared all land on Earth year by year and kept only changes that lasted and that a second, independent dataset confirms. You do not need to know where to look: ${fmt(D.data.finds.length)} finds are left.`)), filters(), D.body,
+  const page = el("div.view.discover", el("div.intro", el("h1", "Where something unusual is happening"), el("p", `atom121 has compared all land on Earth year by year and kept only changes that lasted and that a second, independent dataset confirms. You do not need to know where to look: ${fmt(D.data.finds.length)} finds are left.`)), el("div.tools", segments("View", [["pictures", "Pictures"], ["map", "Map"]], D.view, v => { D.view = v; layout(look_at(), true); D.scroll = 0; list(true); look(); }), filters()), D.body,
     s.check ? el("p.foot", s.check, " ") : null, el("p.foot", "Unusual means: far more than in comparable places, larger than others of its kind, or suddenly faster. ", el("a", { href: "#/reliability" }, "How often are the finds right?"), " Measurements and hypotheses only, no investment advice."));
-  fill(D.panel, page); list(false); D.panel.scrollTop = back ? D.scroll : 0; enter(page);
+  fill(D.panel, page); list(false); scroll.y = back ? D.scroll : 0; enter(page);
   if (back) D.panel.querySelector(`[data-id="${CSS.escape(D.last || "")}"]`)?.focus({ preventScroll: true });
   look(); D.visited = true;
 }
 function clear() { D.map.mark(); D.map.overlay(null); D.map.imagery(null); D.map.highlight(null); }
-export const keep = () => { if (D.panel.querySelector(".discover")) D.scroll = D.panel.scrollTop; };
+export const keep = () => { if (D.panel.querySelector(".discover")) D.scroll = scroll.y; };
 
 // ---------------------------------------------------------------- one find
 const block = (title, ...content) => content.flat().some(Boolean) ? el("section", el("h2", title), ...content) : null;
 
 export async function openFind(id) {
-  const no = ++D.no, stop = later(() => { if (no === D.no) { fill(D.panel, el("div.view", bones("finding"))); D.panel.scrollTop = 0; } });
+  const no = ++D.no, stop = later(() => { if (no === D.no) { fill(D.panel, el("div.view", bones("finding"))); scroll.y = 0; } });
   let f; try { f = await api("discoveries/" + encodeURIComponent(id)); } finally { stop(); }
   if (no !== D.no) return;
   D.last = f.id; document.title = `${f.name}, atom121`;
@@ -142,7 +153,7 @@ export async function openFind(id) {
     slot,
     block("What this cannot show", el("ul.plain", f.limits.map(t => el("li", t)))),
     el("p.foot", "Sources: ", f.sources.map((s, i) => [i ? ", " : null, s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.name) : s.name]), ". ", el("a", { href: "#/reliability" }, "How often are the finds right?")));
-  fill(D.panel, page); D.panel.scrollTop = 0; D.panel.focus({ preventScroll: true }); enter(page); joined(page);
+  fill(D.panel, page); scroll.y = 0; D.panel.focus({ preventScroll: true }); enter(page); joined(page);
   clear();
   D.map.show([f, ...f.near].map(x => ({ ...x, score: 0 })), f.id); D.map.mark();
   // The same two moments as in the pictures. The divider comes to rest beside the find, so that nothing of it stays covered.
@@ -162,7 +173,7 @@ function reading(r) {
 // Once the headline has scrolled away, the name stands next to the way back
 function joined(page) {
   const t = page.querySelector("h1"), h = page.querySelector(".head");
-  new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: D.panel, rootMargin: "-56px 0px 0px" }).observe(t);
+  new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: document.querySelector(".work"), rootMargin: "-56px 0px 0px" }).observe(t);
 }
 
 // For the pages of the world, countries and regions: the first finds there. Stays empty where there are none.

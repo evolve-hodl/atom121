@@ -22,12 +22,15 @@ The script creates the Python environment on first launch and opens http://local
 
 | Page | What it does |
 |---|---|
-| World | Start page. The global total, what stands out, and a map of all countries and regions coloured by change. Each country and region has its own page with yearly numbers, uncertainty, possible explanations and the exact places behind the numbers |
+| Start | A globe with every find of the worldwide scan, one place before and after, and four numbers for the whole world |
+| World | The global total, what stands out, and a map of all countries and regions coloured by change. Each country and region has its own page with yearly numbers, uncertainty, possible explanations and the exact places behind the numbers |
 | Discover | Where something unusual is happening, for everybody who does not know where to look. 4,620 finds from a scan of all land, the most unusual first, with filters by kind, place and time. Each find says why it stands out, shows the images from before and after and how certain it is |
 | Places | The places observed in detail, largest change first. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
 | Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
+| Countries | Every country in one table, sorted the way you need it |
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
 | Reliability | How often the measurements and the hypotheses were right |
+| How it works | From the raw yearly maps to a find, and the sources behind it |
 
 Colour always means change: magenta for more, blue for less, compared with the reference named next to the number. Grey means that the measurement cannot tell, for example ship signals in the Gulf, the Red Sea and the Black Sea, where many ships sail without one. Counts from other sources are kept with their dates in `config/shipping_context.yaml`. Hypotheses come from fixed rules and are labelled as such.
 

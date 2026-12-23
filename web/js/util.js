@@ -1,5 +1,19 @@
 // Small helpers shared by all modules.
-export const MORE = "#c9186b", LESS = "#0087b8", STILL = "#7b8a94", INK = "#10222e";
+export const MORE = "#f2609b", LESS = "#5aaede", STILL = "#8a8a8a", INK = "#f2f2f2";
+// How the page is laid out: home, split (text beside the map), story (image on top, text below), gallery, page
+// What stands in the panel was made for one arrangement. Another one starts empty, otherwise the old page would jump around until the new one has loaded.
+let made = "";
+export const layout = (name, keep) => {
+  const full = ["home", "page"].includes(name);
+  document.body.dataset.view = name; document.querySelector(".work").inert = full;
+  if (full || name === made) return;
+  if (!keep) document.querySelector(".panel").replaceChildren();
+  made = name;
+};
+// What scrolls depends on the layout
+const scroller = () => document.querySelector(document.body.dataset.view === "story" ? ".work" : ".panel");
+export const scroll = { get y() { return scroller().scrollTop; }, set y(v) { scroller().scrollTop = v; } };
+
 export const colorOf = d => d === "up" ? MORE : d === "down" ? LESS : STILL;
 
 // el("div.name", { onclick, "aria-label": "…" }, child, "text", …)
@@ -53,8 +67,8 @@ export const time = v => typeof v === "number" ? Date.UTC(v, 6, 1) : Date.parse(
 
 // Like replaceChildren, but leaves out what is missing
 export const fill = (node, ...children) => node.replaceChildren(...children.flat(3).filter(c => c != null && c !== false));
-// Keeps a number and its unit on one line
-export const tied = t => t.replace(/(\d) (?=(ha|km²|m²|°C)(\W|$))/g, "$1\u00a0");
+// Keeps a number and its unit on one line, and words with a hyphen
+export const tied = t => t.replace(/(\d) (?=(ha|km²|m²|°C)(\W|$))/g, "$1\u00a0").replace(/(\p{L})-(?=\p{L})/gu, "$1-\u2060");
 export const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

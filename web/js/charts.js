@@ -7,7 +7,7 @@ export function markShape(kind, x, y, s = 5) {
   const common = { stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round" };
   if (kind === "reported_done") return svg("circle", { cx: x, cy: y, r: s - .5, ...common, fill: INK });
   if (kind === "reported_delay") return svg("path", { d: `M${x - s} ${y - s + 1}h${2 * s}l${-s} ${2 * s - 1}z`, ...common, fill: INK });
-  return svg("path", { d: `M${x} ${y - s}l${s} ${s}l${-s} ${s}l${-s} ${-s}z`, ...common, fill: "#fff" });
+  return svg("path", { d: `M${x} ${y - s}l${s} ${s}l${-s} ${s}l${-s} ${-s}z`, ...common, fill: "#000" });
 }
 
 export function sparkline(values, direction, w = 76, h = 26) {
@@ -16,7 +16,7 @@ export function sparkline(values, direction, w = 76, h = 26) {
   const at = values.map((v, i) => [2 + i / (values.length - 1) * (w - 7), h - 4 - (v - lo) / k * (h - 8)]);
   const end = at.at(-1), c = colorOf(direction);
   return svg("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, "aria-hidden": "true", class: "spark" },
-    svg("path", { d: "M" + at.map(p => p.map(n => n.toFixed(1)).join(" ")).join("L"), fill: "none", stroke: "#8a99a3", "stroke-width": 1.5, "stroke-linejoin": "round" }),
+    svg("path", { d: "M" + at.map(p => p.map(n => n.toFixed(1)).join(" ")).join("L"), fill: "none", stroke: "#777", "stroke-width": 1.5, "stroke-linejoin": "round" }),
     svg("circle", { cx: end[0], cy: end[1], r: 3, fill: c }));
 }
 
@@ -44,23 +44,23 @@ export function chart(c, direction) {
   const path = pts => "M" + pts.map(p => X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).reduce((a, q, i) => a + (i ? pts[i - 1][0] === c.break_after ? "M" : "L" : "") + q, "");
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${c.title}: from ${fmt(line.points[0][1], c.decimals)} in ${when(line.points[0][0])} to ${fmt(line.points.at(-1)[1], c.decimals)} ${c.unit} in ${when(line.points.at(-1)[0])}` });
   const [ty, step] = ticks(lo, hi, 4), d = step < 1 ? 1 : 0;
-  for (const v of ty) s.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#a9b6be" : "#e3e8eb" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, d)));
+  for (const v of ty) s.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#5c5c5c" : "#262626" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, d)));
   const y0 = new Date(x0).getUTCFullYear(), y1 = new Date(x1).getUTCFullYear(), every = Math.ceil((y1 - y0 + 1) / 6), short = (x1 - x0) < 500 * 864e5;
   if (short) { for (let i = 0; i < 12; i += 3) { const t = new Date(x0); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + 1 + i); if (+t < x1) s.append(svg("text", { x: X(t.toISOString()), y: H - 5, "text-anchor": "middle" }, day(t.toISOString().slice(0, 7)))); } }
   else for (let y = y0; y <= y1; y += every) { const v = typeof line.points[0][0] === "number" ? y : `${y}-01-01`; if (time(v) >= x0) s.append(svg("text", { x: X(v), y: H - 5, "text-anchor": "middle" }, String(y))); }
-  if (c.band) { const p = line.points; s.append(svg("path", { d: path(p.map(q => [q[0], q[1] + c.band])) + "L" + path(p.map(q => [q[0], q[1] - c.band]).reverse()).slice(1) + "Z", fill: "#dfe5e9" })); }
-  if (c.break_after) { const x = X(c.break_after + .5); s.append(svg("line", { x1: x, x2: x, y1: T, y2: H - B, stroke: "#a9b6be", "stroke-dasharray": "2 3" })); }
-  if (c.reference) s.append(svg("line", { x1: L, x2: W - R, y1: Y(c.reference.value), y2: Y(c.reference.value), stroke: "#5b6d78", "stroke-dasharray": "4 4" }), svg("text", { x: W - R, y: Y(c.reference.value) - 6, "text-anchor": "end" }, c.reference.label));
+  if (c.band) { const p = line.points; s.append(svg("path", { d: path(p.map(q => [q[0], q[1] + c.band])) + "L" + path(p.map(q => [q[0], q[1] - c.band]).reverse()).slice(1) + "Z", fill: "#232323" })); }
+  if (c.break_after) { const x = X(c.break_after + .5); s.append(svg("line", { x1: x, x2: x, y1: T, y2: H - B, stroke: "#5c5c5c", "stroke-dasharray": "2 3" })); }
+  if (c.reference) s.append(svg("line", { x1: L, x2: W - R, y1: Y(c.reference.value), y2: Y(c.reference.value), stroke: "#9c9c9c", "stroke-dasharray": "4 4" }), svg("text", { x: W - R, y: Y(c.reference.value) - 6, "text-anchor": "end" }, c.reference.label));
   for (const q of lines) {
-    if (q.role === "dots") for (const p of q.points) s.append(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 1.9, fill: "#9aa8b1" }));
-    else if (q !== line) s.append(svg("path", { d: path(q.points), fill: "none", stroke: "#7b8a94", "stroke-width": 1.8, "stroke-dasharray": q.role === "reference" ? "4 4" : null }));
+    if (q.role === "dots") for (const p of q.points) s.append(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 1.9, fill: "#777" }));
+    else if (q !== line) s.append(svg("path", { d: path(q.points), fill: "none", stroke: "#8a8a8a", "stroke-width": 1.8, "stroke-dasharray": q.role === "reference" ? "4 4" : null }));
   }
   const from = c.highlight_from, plain = from ? line.points.filter(p => p[0] <= from) : [], hot = from ? line.points.filter(p => p[0] >= (plain.at(-1)?.[0] ?? from)) : line.points;
   if (plain.length > 1) s.append(svg("path", { d: path(plain), fill: "none", stroke: INK, "stroke-width": 2, "stroke-linejoin": "round" }));
   if (hot.length > 1) s.append(svg("path", { d: path(hot), fill: "none", stroke: direction === "none" ? INK : color, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-  for (const m of marks) { const x = X(m.date); s.append(svg("line", { x1: x, x2: x, y1: T - 6, y2: H - B, stroke: "#5b6d78", "stroke-width": 1, "stroke-dasharray": m.kind === "announced_target" ? "2 3" : null }), markShape(m.kind, x, T - 13)); }
+  for (const m of marks) { const x = X(m.date); s.append(svg("line", { x1: x, x2: x, y1: T - 6, y2: H - B, stroke: "#9c9c9c", "stroke-width": 1, "stroke-dasharray": m.kind === "announced_target" ? "2 3" : null }), markShape(m.kind, x, T - 13)); }
   // Pointer: vertical line and values
-  const rule = svg("line", { y1: T, y2: H - B, stroke: INK, "stroke-width": 1, visibility: "hidden" }), dot = svg("circle", { r: 4, fill: direction === "none" ? INK : color, stroke: "#fff", "stroke-width": 2, visibility: "hidden" });
+  const rule = svg("line", { y1: T, y2: H - B, stroke: INK, "stroke-width": 1, visibility: "hidden" }), dot = svg("circle", { r: 4, fill: direction === "none" ? INK : color, stroke: "#000", "stroke-width": 2, visibility: "hidden" });
   s.append(rule, dot);
   const tip = el("div.tip", { hidden: true }), box = el("div.plot", s, tip);
   const move = e => {

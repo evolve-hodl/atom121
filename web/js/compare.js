@@ -8,8 +8,8 @@ const open = f => "#/f/" + f.id;
 // Months of visible building activity in colour, stated and reported dates as symbols on the same axis
 function timeline(f, x0, x1, today) {
   const W = 640, H = 34, X = t => (t - x0) / (x1 - x0) * W, s = svg("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": `${f.name}: ${f.headline}. ${f.note}` });
-  for (let y = 2022; y <= 2028; y++) s.append(svg("line", { x1: X(Date.UTC(y, 0, 1)), x2: X(Date.UTC(y, 0, 1)), y1: 0, y2: H, stroke: "#e3e8eb" }));
-  s.append(svg("rect", { x: 0, y: H / 2 - 5, width: X(today), height: 10, fill: "#edf1f3" }));
+  for (let y = 2022; y <= 2028; y++) s.append(svg("line", { x1: X(Date.UTC(y, 0, 1)), x2: X(Date.UTC(y, 0, 1)), y1: 0, y2: H, stroke: "#262626" }));
+  s.append(svg("rect", { x: 0, y: H / 2 - 5, width: X(today), height: 10, fill: "#1c1c1c" }));
   const w = X(x0 + 30.6 * 864e5) + .6;
   for (const [d, ha] of f.activity) if (ha > 1.5 * (f.activity_noise || .5) && ha >= .8) s.append(svg("rect", { x: X(time(d)) - w, y: H / 2 - 5, width: w, height: 10, fill: MORE, "fill-opacity": Math.min(1, .22 + Math.sqrt(ha / 25) * .78) }, svg("title", {}, document.createTextNode(`${day(d.slice(0, 7))}: ${fmt(ha, 1)} ha more than three months earlier`))));
   s.append(svg("line", { x1: X(today), x2: X(today), y1: 0, y2: H, stroke: INK, "stroke-width": 1.4 }));
@@ -58,7 +58,7 @@ function shipping(d) {
 
 function crops(list) {
   const rows = list.filter(f => !f.sub.startsWith("Climate")).sort((a, b) => (b.note === "Growing season") - (a.note === "Growing season") || a.measurements.reduce((s, m) => s + (parseFloat(m.value) || 50), 0) - b.measurements.reduce((s, m) => s + (parseFloat(m.value) || 50), 0));
-  const cell = m => { const v = parseFloat(m.value); if (isNaN(v)) return el("td.cell", "–"); const s = Math.abs(v - 50) / 50, strong = s > .55; return el("td.cell", el("span", { style: `background:color-mix(in srgb, ${v < 50 ? LESS : MORE} ${Math.round(s ** 1.6 * 100)}%, #edf1f3);color:${s ** 1.6 > .72 ? "#fff" : INK}` }, fmt(v))); };
+  const cell = m => { const v = parseFloat(m.value); if (isNaN(v)) return el("td.cell", "–"); const s = Math.abs(v - 50) / 50, strong = s > .55; return el("td.cell", el("span", { style: `background:color-mix(in srgb, ${v < 50 ? LESS : MORE} ${Math.round(s ** 1.6 * 100)}%, #1c1c1c);color:${s ** 1.6 > .72 ? "#000" : INK}` }, fmt(v))); };
   return el("section", el("h2", "Crops: where are plants and water unusual for the season?"), el("p.lead", "Rank among the same weeks of the last 20 years. 0 is the lowest, 50 is usual, 100 is the highest. Rows with three low values are the ones to watch."),
     el("div.scroll", el("table.grid", el("thead", el("tr", el("th", "Growing region"), el("th", "Plants"), el("th", "Rain"), el("th", "Soil water"), el("th.wide", "Reading"))), el("tbody", rows.map(f => el("tr", f.note === "Growing season" ? {} : { class: "faded" }, el("td", el("a", { href: open(f) }, f.name)), f.measurements.map(cell), el("td.wide", f.headline)))))),
     el("p.source", "NOAA Vegetation Health and NASA POWER. Faded rows are outside the growing season."));

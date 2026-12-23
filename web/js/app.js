@@ -1,15 +1,18 @@
 // Pages and the panel next to the map. The address decides what is shown, so back, forward and bookmarks work:
-//   #/              the world             #/c/<country>, #/r/<region>
+//   #/              start page            #/world, #/c/<country>, #/r/<region>
 //   #/discover      finds of the scan     #/d/<id>        one find
 //   #/places        observed places       #/f/<id>        one finding
-//   #/at/lat,lon/…  any point             #/compare, #/reliability
-import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField } from "./util.js";
+//   #/at/lat,lon/…  any point             #/countries, #/compare, #/reliability, #/about
+import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField, calm, layout, scroll } from "./util.js";
 import { chart, sparkline } from "./charts.js";
 import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
 import { reliabilityPage } from "./reliability.js";
 import * as world from "./world.js";
 import * as discover from "./discover.js";
+import { homePage } from "./home.js";
+import { countriesPage } from "./countries.js";
+import { aboutPage } from "./about.js";
 
 const $ = s => document.querySelector(s), panel = $(".panel"), stage = $(".stage"), page = $(".page"), work = $(".work");
 const S = { data: null, info: null, map: null, theme: "all", scroll: 0, no: 0, showQuiet: false };
@@ -32,7 +35,7 @@ function list() {
   const all = S.data.findings.filter(inTheme), changed = all.filter(f => f.direction !== "none" || f.readings.length && f.score >= 20), quiet = all.filter(f => !changed.includes(f)), own = S.theme === "own";
   // The topic bar stays in place while the rest changes, so its marker can slide
   if (!S.list?.isConnected) {
-    const topic = segments("Topic", [["all", "All"], ...Object.entries(S.data.themes).map(([k, n]) => [k, SHORT[k] || n, n])], S.theme, t => { S.theme = t; S.scroll = 0; list(); panel.scrollTop = 0; enter(S.list); S.map.show(S.data.findings.filter(inTheme)); });
+    const topic = segments("Topic", [["all", "All"], ...Object.entries(S.data.themes).map(([k, n]) => [k, SHORT[k] || n, n])], S.theme, t => { S.theme = t; S.scroll = 0; list(); scroll.y = 0; enter(S.list); S.map.show(S.data.findings.filter(inTheme)); });
     S.intro = el("div.intro"); S.list = el("div");
     view(S.intro, el("div.topic", topic), S.list);
   }
@@ -75,12 +78,12 @@ function measurementTable(rows) {
 // The way back, which stays at the top. Once the headline has scrolled away, the name stands next to it.
 function header(name) {
   const h = el("div.head", el("a.back", { href: "#/places" }, icon("chevron"), "All places"), el("b", { "aria-hidden": "true" }, name));
-  setTimeout(() => { const t = panel.querySelector("h1"); if (t && h.isConnected) new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: panel, rootMargin: "-56px 0px 0px" }).observe(t); });
+  setTimeout(() => { const t = panel.querySelector("h1"); if (t && h.isConnected) new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: document.querySelector(document.body.dataset.view === "story" ? ".work" : ".panel"), rootMargin: "-56px 0px 0px" }).observe(t); });
   return h;
 }
 
 async function openFinding(id) {
-  const no = ++S.no, stop = later(() => { if (no === S.no) { view(bones("finding")); panel.scrollTop = 0; } });
+  const no = ++S.no, stop = later(() => { if (no === S.no) { view(bones("finding")); scroll.y = 0; } });
   let f;
   try { f = await api("findings/" + encodeURIComponent(id)); stop(); } catch (e) { stop(); if (no === S.no) { toast(e.message); go("/places"); } return; }
   if (no !== S.no) return;
@@ -103,8 +106,8 @@ async function openFinding(id) {
     place ? measure : null,
     el("p.foot", f.as_of ? `Data up to ${day(f.as_of)}. ` : "", el("a", { href: "#/reliability" }, "How reliable are these measurements?"),
       f.theme === "own" ? el("button.link", { type: "button", onclick: () => remove(f) }, "Remove from my locations") : null));
-  panel.scrollTop = 0; panel.focus({ preventScroll: true }); enter(shown);
-  S.map.show(S.data.findings, f.id); S.map.fly(f.lon, f.lat, f.zoom);
+  scroll.y = 0; panel.focus({ preventScroll: true }); enter(shown);
+  S.map.show(S.data.findings, f.id); S.map.fly(f.lon, f.lat, f.half_km ? Math.min(f.zoom, S.map.whole(f.lat, f.half_km)) : f.zoom);
   S.map.mark(f.half_km ? [f.lat, f.lon, f.half_km] : null);
   S.map.overlay(null);
   S.map.imagery(place ? { campuses: +f.as_of.slice(0, 4) - 3, places: 2018, own: 2014 }[f.theme] ?? 2018 : null, f.lon, f.lat, f.theme === "campuses" || f.theme === "places" ? "recent" : "world");
@@ -129,6 +132,8 @@ async function remove(f) {
 }
 
 // ---------------------------------------------------------------- measuring a place
+// Where the map lies above the text, the way back up to the coloured result
+const upwards = () => document.body.dataset.view === "story" ? el("button.secondary.up", { type: "button", onclick: () => work.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }) }, "Show it on the map") : null;
 const YEARS = () => Array.from({ length: S.info.last_year - S.info.first_year + 1 }, (_, i) => S.info.last_year - i);
 const choice = (name, options, value) => { const s = el("select", { name }, options.map(([v, n]) => el("option", { value: v }, n))); s.value = value; return s; };
 
@@ -160,7 +165,7 @@ function result(out, r, since, until) {
   const show = k => { S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
   const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01), second = r.second_opinion, open = second?.not_confirmed_km2 ?? 0;
   fill(out, el("h3", sentence), open >= .05 ? el("p", `Another ${fmt(open, open < 10 ? 2 : 0)} km² look new in the images, but hardly changed in a second source that sums up all optical and radar images of ${second.since} and of ${second.until}.`, second.complete ? null : ` It ends in ${second.until}, so what was built later cannot be confirmed yet.`) : null, unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, all ? el("p", `Newly developed land means buildings, roads, building sites and solar parks. It was judged from ${all.before.length === 1 ? "one image pair" : `${all.before.length} image pairs`} of the same season${all.night ? `, light at night${all.night[1] < until ? ` (until ${all.night[1]})` : ""}` : ""}${all.change ? " and a yearly summary of all optical and radar images" : ""}.`, all.change === until ? null : all.change ? ` The summary of ${until} is not out yet, so the one of ${all.change} was used. What was built since then is found less often.` : " The yearly summary is missing here, so expect more false patches.") : null, el("p", `${all ? "Everything else: images" : "Images"} from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
-    segments("Shown on the map", names.map(k => [k, k]), "Change", show),
+    segments("Shown on the map", names.map(k => [k, k]), "Change", show), upwards(),
     el("div.bars", Object.entries(r.areas).map(([n, a]) => { const d = a.after - a.before, w = Math.abs(d) / biggest * 50; return el("div", el("span", n), el("div.track", el("i", { style: `width:${w}%;${d < 0 ? "right:50%" : "left:50%"};background:${colorOf(d < 0 ? "down" : "up")}` })), el("b", `${fmt(d, 2, true)} km²`)); })),
     el("p.record", el("b", "Reliability: "), r.accuracy, " Check the coloured areas against the aerial images."));
   show("Change");
@@ -179,7 +184,7 @@ async function buildingForm(slot, place, no) {
       try {
         const r = await job("buildings", { lat: place.lat, lon: place.lon, since: +since.value, until: +until.value }, () => no === S.no);
         if (r && no === S.no) {
-          fill(out, el("h3", `${fmt(r.new_m2)} m² of new roofs in ${r.patches} patches`), el("p", `Aerial images from ${r.since} and ${r.until}, ${fmt(r.covered)}% of the area in both.`), el("p.record", el("b", "Reliability: "), r.accuracy));
+          fill(out, el("h3", `${fmt(r.new_m2)} m² of new roofs in ${r.patches} patches`), el("p", `Aerial images from ${r.since} and ${r.until}, ${fmt(r.covered)}% of the area in both.`), el("p.record", el("b", "Reliability: "), r.accuracy), upwards());
           S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images["New buildings"], corners: r.corners, legend: r.colors["New buildings"], title: "Buildings" }); S.map.fly(place.lon, place.lat, 14.6); enter(out);
         }
       } catch (x) { if (no === S.no) fill(out, el("p.problem", x.message)); }
@@ -203,7 +208,7 @@ function openPoint(lat, lon, name) {
       try { const r = await post("places", { lat, lon, name: nameInput.value.trim(), category: type.value, radius_km: +(slot.querySelector("[name=size]")?.value || 2) }); await load(); go("/f/" + r.id); toast("Location saved", true); } catch (x) { save.disabled = false; save.textContent = "Save this location"; fill(problem, el("p.problem", x.message)); }
     }, novalidate: true }, el("div.fields", el("label", "Name", nameInput), el("label", "Type", type)), save, problem)),
     near.length ? section("Findings nearby", el("div.findings.small", near.map(row))) : null);
-  panel.scrollTop = 0; panel.focus({ preventScroll: true }); enter(shown);
+  scroll.y = 0; panel.focus({ preventScroll: true }); enter(shown);
   measureForm(slot, { lat, lon, radius_km: 2, name }, no, true);
   S.map.show(S.data.findings, null); S.map.mark([lat, lon, 2], [lon, lat]); S.map.overlay(null);
   S.map.imagery(2017, lon, lat);
@@ -218,18 +223,21 @@ function search() {
   const areas = text => [...world.known(text), ...discover.known(text)].map(a => item(a.name, a.detail, () => { hits.hidden = true; input.value = ""; go(a.href); }));
   const known = text => S.data.findings.filter(f => (f.name + " " + f.sub).toLowerCase().includes(text.toLowerCase())).slice(0, 5).map(f => item(f.name, f.headline, () => { hits.hidden = true; input.value = ""; go("/f/" + f.id); }));
   if (innerWidth < 760) input.placeholder = "Search";
-  input.oninput = () => { const t = input.value.trim(), k = t.length > 1 ? [...areas(t), ...known(t)] : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
+  input.oninput = () => { form.dataset.list = "own"; const t = input.value.trim(), k = t.length > 1 ? [...areas(t), ...known(t)] : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
   form.onsubmit = async e => {
     e.preventDefault();
     const t = input.value.trim(), c = t.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (c && Math.abs(c[1]) <= 80 && Math.abs(c[2]) <= 180) return at(+c[1], +c[2], "");
     if (t.length < 2) return;
-    hits.hidden = false; hits.replaceChildren(el("li.info", el("span.wait", "Searching")));
+    form.dataset.list = "world"; hits.hidden = false; hits.replaceChildren(el("li.info", el("span.wait", "Searching")));
     try { const r = await api("search?q=" + encodeURIComponent(t)); if (r.length === 1 && !known(t).length) return at(r[0].lat, r[0].lon, r[0].name); hits.replaceChildren(...known(t), ...r.map(h => item(h.name, h.detail, () => at(h.lat, h.lon, h.name)))); if (!hits.children.length) hits.replaceChildren(el("li.info", `Nothing found for “${t}”. Try a more specific name or coordinates.`)); }
     catch (x) { hits.replaceChildren(el("li.info", x.message)); }
   };
   $(".search .clear").onclick = () => clearField(input);
-  input.onfocus = () => { if (hits.children.length && input.value.trim().length > 1) hits.hidden = false; };
+  // Countries, regions and finds are only loaded by the pages that show them. Whoever searches needs them on every page.
+  let complete = false;
+  const load = async () => { if (complete) return; const r = await Promise.allSettled([world.ready(), discover.all()]); complete = r.every(x => x.value); if (document.activeElement === input && form.dataset.list !== "world") input.oninput(); };
+  input.onfocus = () => { load(); if (hits.children.length && input.value.trim().length > 1) hits.hidden = false; };
   document.addEventListener("keydown", e => { if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, select, textarea, dialog")) { e.preventDefault(); input.focus(); input.select(); } });
   document.addEventListener("pointerdown", e => { if (!form.contains(e.target)) hits.hidden = true; });
   form.addEventListener("keydown", e => {
@@ -240,24 +248,39 @@ function search() {
 }
 
 // ---------------------------------------------------------------- routing
+const PAGES = {
+  "": ["atom121", () => homePage(world.ready().then(ok => ok && world.world.data), discover.all())],
+  countries: ["Countries", async () => { if (!await world.ready()) throw new Error("The numbers of the world are missing. They belong in static/world/."); return countriesPage(world.world.data); }],
+  compare: ["Compare", comparePage], reliability: ["Reliability", reliabilityPage], about: ["How it works", aboutPage],
+};
 async function openPage(kind, no) {
-  const name = kind === "compare" ? "Compare" : "Reliability", stop = later(() => { if (no === S.no) page.replaceChildren(el("div.sheet-page", bones("page"))); });
-  document.title = name + ", atom121"; page.replaceChildren(); page.scrollTop = 0;
+  const name = PAGES[kind][0], stop = later(() => { if (no === S.no) page.replaceChildren(el("div.sheet-page", bones("page"))); });
+  document.title = kind ? name + ", atom121" : "atom121"; page.replaceChildren(); page.scrollTop = 0;
   let content;
-  try { content = await (kind === "compare" ? comparePage() : reliabilityPage()); }
+  try { content = await PAGES[kind][1](); }
   catch (e) { content = el("div.sheet-page", el("h1", name), el("p.problem", e.message, " ", el("button.link", { type: "button", onclick: route }, "Try again"))); }
   stop();
   if (no === S.no) { page.replaceChildren(content); enter(content); }
 }
 
+// The current page in the header. On a phone the row of pages is wider than the screen and moves along.
+function mark(name) {
+  const nav = $("nav"), here = nav.querySelector(`[data-page="${name}"]`);
+  nav.querySelector("[aria-current]")?.removeAttribute("aria-current"); here?.setAttribute("aria-current", "page");
+  nav.scrollTo({ left: here ? here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2 : 0, behavior: calm() || !S.visited ? "auto" : "smooth" });
+}
+
+const arrangement = kind => kind === "" ? "home" : kind in PAGES ? "page" : ["d", "f"].includes(kind) ? "story" : kind === "discover" ? discover.look_at() : "split";
 async function route() {
-  const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = ["compare", "reliability"].includes(kind);
-  work.hidden = full; page.hidden = !full;
-  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : "world")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
+  const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = kind in PAGES;
+  layout(arrangement(kind));
+  page.hidden = !full; mark(full ? kind || "home" : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : "world");
+  if (!S.map) return full ? openPage(kind, ++S.no) : null;
+  S.map.map.cooperativeGestures[document.body.dataset.view === "story" ? "enable" : "disable"]();  // there the wheel scrolls the page
   S.map.highlight(null); if (innerWidth < 760) S.map.toggleMenu(false);
   if (S.world && ["f", "at", "discover", "d"].includes(kind)) world.leave();
   if (full) { const no = ++S.no; return openPage(kind, no); }
-  if (kind === "f") { S.last = decodeURIComponent(a); return openFinding(S.last); }
+  if (kind === "f" && a) { S.last = decodeURIComponent(a); return openFinding(S.last); }
   if (kind === "discover" || kind === "d") {
     const no = ++S.no;
     try { return await (kind === "d" && a ? discover.openFind(decodeURIComponent(a)) : discover.openList(kind === "d" ? "" : a, b)); } catch (e) { if (no === S.no) { toast(e.message); go(kind === "d" ? "/discover" : "/world"); } return; }
@@ -271,32 +294,35 @@ async function route() {
   }
   world.leave();
   document.title = "Places, atom121";
-  const fresh = !S.list?.isConnected; ++S.no; list(); panel.scrollTop = S.scroll;
+  const fresh = !S.list?.isConnected; ++S.no; list(); scroll.y = S.scroll;
   if (fresh && S.visited) { enter(panel.firstChild); panel.querySelector(`[data-id="${CSS.escape(S.last || "")}"]`)?.focus({ preventScroll: true }); }
   S.map.show(S.data.findings.filter(inTheme)); S.map.mark(); S.map.overlay(null); S.map.imagery(null); if (S.visited) S.map.world(); 
 }
 
 async function load() { S.data = await api("findings"); }
 
+const kindNow = () => location.hash.slice(1).split("/")[1] || "";
 async function start() {
-  if (!panel.children.length) view(bones("list"));
+  layout(arrangement(kindNow()));
+  if (!panel.children.length) view(bones(document.body.dataset.view === "story" ? "finding" : "list"));
+  if (kindNow() in PAGES) route();
   try { [S.info] = await Promise.all([api("map"), load()]); S.world = await world.ready(); }
   catch (e) { view(el("h1", "No connection"), el("p.problem", { style: "margin-top:16px" }, e.message, " ", el("button.link", { type: "button", onclick: () => { panel.replaceChildren(); start(); } }, "Try again"))); return; }
   S.map = new MapView(stage, S.info, { select: id => go(id.includes("/") ? "/" + id : "/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
     over: id => { for (const r of panel.querySelectorAll(".finding")) r.toggleAttribute("data-hot", r.dataset.id === id); } });
   world.setup(S.map, panel); discover.setup(S.map, panel, (slot, place, sizes) => measureForm(slot, place, S.no, sizes));
-  panel.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = panel.scrollTop; discover.keep(); });
+  for (const box of [panel, work]) box.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = scroll.y; discover.keep(); });
   search();
-  addEventListener("hashchange", () => { S.visited = true; route(); });
-  await route();
+  if (!(kindNow() in PAGES)) await route();
   // While the server refreshes data in the background, pick up what is new without disturbing an open finding
   const poll = async () => {
     if (!S.data.refreshing.length) return;
     const before = JSON.stringify(S.data.findings);
     try { await load(); } catch { return setTimeout(poll, 15000); }
-    if (location.hash === "#/places" && JSON.stringify(S.data.findings) !== before) { const y = panel.scrollTop; list(); panel.scrollTop = y; S.map.show(S.data.findings.filter(inTheme)); }
+    if (location.hash === "#/places" && JSON.stringify(S.data.findings) !== before) { const y = scroll.y; list(); scroll.y = y; S.map.show(S.data.findings.filter(inTheme)); }
     setTimeout(poll, 8000);
   };
   setTimeout(poll, 4000);
 }
+addEventListener("hashchange", () => { S.visited = true; route(); });
 start();

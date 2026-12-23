@@ -1,6 +1,6 @@
 // The world in numbers. Three levels with the same build: world, country, region. Places come last, as evidence.
 //   #/world/<theme>      #/c/<country>/<theme>      #/r/<region>/<theme>
-import { el, api, fmt, fill, segments, enter, later, bones, colorOf, tied, icon, svg, MORE, LESS, STILL } from "./util.js";
+import { el, api, fmt, fill, segments, enter, later, bones, colorOf, tied, icon, svg, MORE, LESS, STILL, scroll } from "./util.js";
 import { chart } from "./charts.js";
 import { teaser } from "./discover.js";
 
@@ -13,12 +13,12 @@ const link = (kind, id) => `#/${kind}/${id}/${W.theme}`;
 // ---------------------------------------------------------------- colours of the map
 // Colour is change: how much a year, or how far from what is usual here. Grey is not a small change, it means "cannot tell".
 const LIMIT = { built: { rate: 8, dev: 8 }, light: { rate: 15, dev: 15 }, forest: { rate: 2, dev: 100 }, crops: { rate: 5, dev: 10 } };
-const PALE = [238, 241, 243], rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), UP = rgb(MORE), DOWN = rgb(LESS);
+const PALE = [46, 46, 48], rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), UP = rgb(MORE), DOWN = rgb(LESS);
 const shade = x => { const t = Math.min(1, Math.abs(x)) ** .75, c = x < 0 ? DOWN : UP; return `rgb(${PALE.map((p, i) => Math.round(p + (c[i] - p) * t)).join(",")})`; };
-const NONE = "#cfd6da";
+const NONE = "#3a3a3c";
 function colour(a, theme, mode) {
   const m = a[theme];
-  if (!m?.ok) return "#e4e9ec";
+  if (!m?.ok) return "#222223";
   if (mode === "dev") return m.dsig ? shade(m.dev / LIMIT[theme].dev) : NONE;
   return m.sig ? shade(m.pct / LIMIT[theme].rate) : NONE;
 }
@@ -65,10 +65,10 @@ function bars(pts, direction) {
   const Wd = 420, H = 178, L = 44, B = 22, T = 10, top = Math.max(...pts.map(p => p[1])) || 1, usual = pts.filter(p => p[0] >= 2015 && p[0] <= 2022).reduce((s, p) => s + p[1] / 8, 0), w = (Wd - L) / pts.length, Y = v => T + (1 - v / (top * 1.06)) * (H - T - B);
   const s = svg("svg", { viewBox: `0 0 ${Wd} ${H}`, role: "img", "aria-label": `Forest lost each year, from ${round(pts[0][1])} km² in ${pts[0][0]} to ${round(pts.at(-1)[1])} km² in ${pts.at(-1)[0]}` });
   const step = [1, 2, 2.5, 5, 10].map(f => f * 10 ** Math.floor(Math.log10(top / 3))).find(x => top / x <= 4.5) || top;
-  for (let v = 0; v <= top * 1.05; v += step) s.append(svg("line", { x1: L, x2: Wd, y1: Y(v), y2: Y(v), stroke: v ? "#e3e8eb" : "#a9b6be" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, v >= 1e4 ? `${fmt(v / 1000)}k` : fmt(v, step < 1 ? 1 : 0)));
-  pts.forEach(([y, v], i) => { const b = svg("rect", { x: L + i * w + 1, width: w - 2, y: Y(v), height: Math.max(.5, Y(0) - Y(v)), rx: 1.5, fill: y >= 2023 ? (direction === "none" ? "#51636e" : colorOf(direction)) : y < 2015 ? "#cbd4d9" : "#93a2ab" }); b.append(svg("title", {}, document.createTextNode(`${y}: ${round(v)} km²`))); s.append(b); if (y % 5 === 0) s.append(svg("text", { x: L + (i + .5) * w, y: H - 5, "text-anchor": "middle" }, String(y))); });
-  s.append(svg("line", { x1: L + 14 * w, x2: L + 22 * w, y1: Y(usual), y2: Y(usual), stroke: "#10222e", "stroke-width": 1.4, "stroke-dasharray": "4 3" }));
-  return el("figure.chart", el("figcaption", el("b", LINE.forest), el("span", " in km²")), el("div.key", el("span", el("i.solid", { style: `background:${direction === "none" ? "#51636e" : colorOf(direction)}` }), "2023 to 2025"), el("span", el("i.dash"), "Usual level, 2015 to 2022"), el("span", el("i.solid", { style: "background:#cbd4d9" }), "Before 2015, counted less completely")),
+  for (let v = 0; v <= top * 1.05; v += step) s.append(svg("line", { x1: L, x2: Wd, y1: Y(v), y2: Y(v), stroke: v ? "#262626" : "#5c5c5c" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, v >= 1e4 ? `${fmt(v / 1000)}k` : fmt(v, step < 1 ? 1 : 0)));
+  pts.forEach(([y, v], i) => { const b = svg("rect", { x: L + i * w + 1, width: w - 2, y: Y(v), height: Math.max(.5, Y(0) - Y(v)), rx: 1.5, fill: y >= 2023 ? (direction === "none" ? "#c4c4c4" : colorOf(direction)) : y < 2015 ? "#3a3a3a" : "#707070" }); b.append(svg("title", {}, document.createTextNode(`${y}: ${round(v)} km²`))); s.append(b); if (y % 5 === 0) s.append(svg("text", { x: L + (i + .5) * w, y: H - 5, "text-anchor": "middle" }, String(y))); });
+  s.append(svg("line", { x1: L + 14 * w, x2: L + 22 * w, y1: Y(usual), y2: Y(usual), stroke: "#f2f2f2", "stroke-width": 1.4, "stroke-dasharray": "4 3" }));
+  return el("figure.chart", el("figcaption", el("b", LINE.forest), el("span", " in km²")), el("div.key", el("span", el("i.solid", { style: `background:${direction === "none" ? "#c4c4c4" : colorOf(direction)}` }), "2023 to 2025"), el("span", el("i.dash"), "Usual level, 2015 to 2022"), el("span", el("i.solid", { style: "background:#3a3a3a" }), "Before 2015, counted less completely")),
     el("div.plot", s), el("p.source", "Landsat, 30 m. Trees taller than 5 m, before regrowth."),
     el("details.values", el("summary", "Show the numbers"), el("div.scroll", el("table", el("tbody", [...pts].reverse().map(([y, v]) => el("tr", el("td", String(y)), el("td.n", `${round(v)} km²`))))))));
 }
@@ -131,7 +131,7 @@ const dots = spots => (spots || []).map(([lat, lon, v, name]) => ({ id: `at/${la
 export function setup(map, panel) { W.map = map; W.panel = panel; map.areaHint = hint; }
 export async function ready() { W.data ??= await api("world").catch(() => null); return !!W.data?.themes; }
 
-function put(node, soft) { const y = W.panel.scrollTop; fill(W.panel, node); W.panel.scrollTop = soft ? Math.min(y, 0) : 0; enter(node); }
+function put(node, soft) { const y = scroll.y; fill(W.panel, node); scroll.y = soft ? Math.min(y, 0) : 0; enter(node); }
 
 export function openWorld(theme) {
   const d = W.data; if (d.themes.includes(theme)) W.theme = theme;
