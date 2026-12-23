@@ -292,7 +292,8 @@ details .plain { margin-top: 8px; }
 .handle:focus-visible { outline: none; }
 .handle:focus-visible span { outline: 3px solid var(--focus); }
 .date { position: absolute; top: 12px; z-index: 3; height: 40px; display: grid; place-items: center; background: #fff; border-radius: var(--r-in); padding: 0 14px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; box-shadow: var(--lift); pointer-events: none; }
-.date.b { transition: opacity 200ms; }
+.before, .handle, .date { transition: opacity 250ms; }
+.loading .before, .loading .handle, .loading .date, .far .before, .far .handle, .far .date { visibility: hidden; opacity: 0; }  /* until both images are there, and further out than they exist */
 .arriving .date.b { opacity: 0; }
 .bar { position: absolute; z-index: 4; bottom: 12px; left: 12px; max-width: calc(100% - 90px); background: #fff; border-radius: var(--r-in); padding: 6px; box-shadow: var(--lift); }
 .bar .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -302,9 +303,12 @@ details .plain { margin-top: 8px; }
 .bar .round { width: 36px; height: 36px; border-radius: var(--r-in3); }
 .bar p { font-size: 13px; padding: 6px 8px 3px; }
 .bar p:not(.wait) { color: var(--soft); }
+.bar .near, .far .bar p { display: none; }
+.far .bar .near { display: block; }
 .bar .controls > div:empty { display: none; }
 .growth { font-weight: 550; min-height: 36px; }
 .legend { position: absolute; z-index: 4; left: 12px; top: 12px; background: #fff; border-radius: var(--r-in); padding: 10px 14px; font-size: 13.5px; box-shadow: var(--lift); }
+.swiping:not(.loading, .far) .legend { top: 60px; }
 .legend div { display: flex; align-items: center; gap: 8px; }
 .legend i { width: 13px; height: 13px; border-radius: 3px; box-shadow: 0 0 0 1px #10222e26; }
 .legend span { margin-left: auto; padding-left: 14px; font-weight: 600; }
@@ -396,7 +400,6 @@ dialog[open] { animation: rise 240ms var(--ease); }
   .bar select:hover { background-color: var(--press); }
 }
 @media (max-width: 1100px) {
-  .swiping .legend { top: 60px; }
   :root { --panel: 392px; }
   .segments button { padding: 0 6px; font-size: 13.5px; }
   .line { grid-template-columns: 180px minmax(0, 1fr) 150px; }
@@ -428,7 +431,7 @@ dialog[open] { animation: rise 240ms var(--ease); }
   .bar { left: 10px; right: 10px; bottom: 10px; max-width: none; }
   .bar[data-swipe] .controls { flex-wrap: nowrap; }
   .bar select { flex: 1; font-size: 14px; padding: 0 24px 0 8px; background-position: right 8px center; }
-  .bar .to, .bar p, .bar select:nth-of-type(3), .bar[data-swipe] .growth, .maplibregl-ctrl-bottom-right { display: none; }
+  .bar .to, .bar p:not(.wait), .bar select:nth-of-type(3), .bar[data-swipe] .growth, .maplibregl-ctrl-bottom-right { display: none; }
   .menu { top: 10px; right: 10px; }
   .menu > button { height: 36px; }
   .swiping .menu { top: 54px; }
@@ -442,7 +445,7 @@ dialog[open] { animation: rise 240ms var(--ease); }
   .course > div, .course .yearly { width: 100%; }
   .big b { font-size: 20px; }
   .legend { left: 10px; top: 10px; padding: 6px 10px; font-size: 12.5px; }
-  .swiping .legend { top: 54px; }
+  .swiping:not(.loading, .far) .legend { top: 54px; }
   .sheet-page { padding: 24px 20px 60px; }
   .sheet-page > h1 { font-size: 30px; }
   .sheet-page .segments button { padding: 0 9px; }

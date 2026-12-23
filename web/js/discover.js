@@ -113,8 +113,7 @@ export async function openList(kind, where) {
     s.check ? el("p.foot", s.check, " ") : null, el("p.foot", "Unusual means: far more than in comparable places, larger than others of its kind, or suddenly faster. ", el("a", { href: "#/reliability" }, "How often are the finds right?"), " Measurements and hypotheses only, no investment advice."));
   fill(D.panel, page); list(false); D.panel.scrollTop = back ? D.scroll : 0; enter(page);
   if (back) D.panel.querySelector(`[data-id="${CSS.escape(D.last || "")}"]`)?.focus({ preventScroll: true });
-  if (D.visited || D.area !== "all") look();
-  D.visited = true;
+  look(); D.visited = true;
 }
 function clear() { D.map.mark(); D.map.overlay(null); D.map.imagery(null); D.map.highlight(null); }
 export const keep = () => { if (D.panel.querySelector(".discover")) D.scroll = D.panel.scrollTop; };
@@ -145,10 +144,13 @@ export async function openFind(id) {
     el("p.foot", "Sources: ", f.sources.map((s, i) => [i ? ", " : null, s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.name) : s.name]), ". ", el("a", { href: "#/reliability" }, "How often are the finds right?")));
   fill(D.panel, page); D.panel.scrollTop = 0; D.panel.focus({ preventScroll: true }); enter(page); joined(page);
   clear();
-  D.map.show([f, ...f.near].map(x => ({ ...x, score: 0 })), f.id); D.map.box(f.box); D.map.mark();
-  D.map.imagery(2018, f.lon, f.lat, "recent");
+  D.map.show([f, ...f.near].map(x => ({ ...x, score: 0 })), f.id); D.map.mark();
+  // The same two moments as in the pictures. The divider comes to rest beside the find, so that nothing of it stays covered.
+  // To the left of it is room for the date and the legend, but not on phones
+  const width = D.map.root.clientWidth, side = width > 500 ? Math.max(.26, 190 / width) : 24 / width;
+  D.map.imagery(2018, f.lon, f.lat, "recent", { until: 2025, days: f.picture || [], rest: side }); D.map.box(f.box, { side, closest: 13.5, least: 6.55 });
   if (f.marked) {
-    const input = el("input", { type: "checkbox" }), o = { url: `/api/discoveries/${id}.png`, corners: f.marked.corners, title: "Changed", legend: f.marked.legend, opacity: 1 };
+    const input = el("input", { type: "checkbox" }), o = { url: `/api/discoveries/${id}.png`, corners: f.marked.corners, title: "Changed", legend: f.marked.legend, opacity: .8 };
     input.onchange = () => D.map.overlay(input.checked ? o : null); input.checked = true; input.onchange();
     D.map.barExtra.replaceChildren(el("label.check.growth", input, "Mark the change"));
   }
