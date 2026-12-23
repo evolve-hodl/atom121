@@ -8,6 +8,7 @@ __pycache__/
 .DS_Store
 *.pt
 *.zip
+!static/discover/marks.zip
 *.tif
 *.npz
 .env

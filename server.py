@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, development, findings, mining_monitor, model, point, watchlist
+from atom import buildings, cache, development, discover, findings, mining_monitor, model, point, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import crypto, geodata, satellite, wayback
 
@@ -98,6 +98,36 @@ async def api_finding(request: Request) -> JSONResponse:
     return JSONResponse(f)
 
 
+async def api_world(request: Request) -> JSONResponse:
+    return JSONResponse(await run_in_threadpool(world_view.overview) or {})
+
+
+async def api_area(request: Request) -> JSONResponse:
+    a = await run_in_threadpool(world_view.area, request.path_params["kind"], request.path_params["id"])
+    if not a:
+        raise Problem("There are no numbers for this area.")
+    return JSONResponse(a)
+
+
+async def api_discoveries(request: Request) -> JSONResponse:
+    """All finds of the worldwide scan, or only those of one country, region or kind for other pages."""
+    q = request.query_params
+    if any(q.get(k) for k in ("country", "region", "kind", "limit")):
+        limit = int(q["limit"]) if q.get("limit", "").isdigit() else 5
+        return JSONResponse(await run_in_threadpool(discover.finds, q.get("country", ""), q.get("region", ""), q.get("kind", ""), limit))
+    return JSONResponse(await run_in_threadpool(discover.overview))
+
+
+async def api_discovery(request: Request) -> Response:
+    if request.path_params["id"].endswith(".png"):
+        png = await run_in_threadpool(discover.mark, request.path_params["id"][:-4])
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-cache"}) if png else Response(status_code=404)
+    f = await run_in_threadpool(discover.one, request.path_params["id"])
+    if not f:
+        raise Problem("This find is no longer in the list.")
+    return JSONResponse(f)
+
+
 async def api_refresh(request: Request) -> JSONResponse:
     threading.Thread(target=refresh, args=(True,), daemon=True).start()
     return JSONResponse({"ok": True})
@@ -128,7 +158,9 @@ async def api_network(request: Request) -> JSONResponse:
 
 async def api_reliability(request: Request) -> JSONResponse:
     a = model.accuracy()
-    return JSONResponse(findings._plain({"land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "buildings": buildings.accuracy(),
+    w = world_view.read("world.json") or {}
+    return JSONResponse(findings._plain({"finds": discover.reliability(), "world": {**w["check"], "area": w["world"]["built"], "able": sum(c["built"]["ok"] for c in w["countries"]), "clear": sum(c["built"]["sig"] for c in w["countries"])} if w.get("check") else None,
+                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "buildings": buildings.accuracy(),
                                          "rules": (a.get("interpretation") or {}).get("rules", {}), "counties": (a.get("interpretation") or {}).get("counties"), "schedule": mining_monitor.reliability(), "heat": mining_monitor.heat_test()}))
 
 
@@ -398,6 +430,8 @@ async def lifespan(app):
 app = Starlette(routes=[
     Route("/", index),
     Route("/api/findings", api_findings), Route("/api/findings/{id}", api_finding), Route("/api/refresh", api_refresh, methods=["POST"]),
+    Route("/api/world", api_world), Route("/api/world/{kind}/{id}", api_area),
+    Route("/api/discoveries", api_discoveries), Route("/api/discoveries/{id}", api_discovery),
     Route("/api/compare", api_compare), Route("/api/network", api_network), Route("/api/reliability", api_reliability), Route("/api/map", api_map),
     Route("/api/growth/{id}.png", api_growth), Route("/api/growth/{id}", api_growth),
     Route("/api/measure", api_measure, methods=["POST"]), Route("/api/buildings", api_buildings, methods=["POST"]), Route("/api/naip", api_naip_years), Route("/api/jobs/{id}", api_job),

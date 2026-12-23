@@ -1,11 +1,15 @@
 // Pages and the panel next to the map. The address decides what is shown, so back, forward and bookmarks work:
-//   #/              all findings          #/f/<id>        one finding
+//   #/              the world             #/c/<country>, #/r/<region>
+//   #/discover      finds of the scan     #/d/<id>        one find
+//   #/places        observed places       #/f/<id>        one finding
 //   #/at/lat,lon/…  any point             #/compare, #/reliability
 import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField } from "./util.js";
 import { chart, sparkline } from "./charts.js";
 import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
 import { reliabilityPage } from "./reliability.js";
+import * as world from "./world.js";
+import * as discover from "./discover.js";
 
 const $ = s => document.querySelector(s), panel = $(".panel"), stage = $(".stage"), page = $(".page"), work = $(".work");
 const S = { data: null, info: null, map: null, theme: "all", scroll: 0, no: 0, showQuiet: false };
@@ -70,7 +74,7 @@ function measurementTable(rows) {
 
 // The way back, which stays at the top. Once the headline has scrolled away, the name stands next to it.
 function header(name) {
-  const h = el("div.head", el("a.back", { href: "#/" }, icon("chevron"), "All findings"), el("b", { "aria-hidden": "true" }, name));
+  const h = el("div.head", el("a.back", { href: "#/places" }, icon("chevron"), "All places"), el("b", { "aria-hidden": "true" }, name));
   setTimeout(() => { const t = panel.querySelector("h1"); if (t && h.isConnected) new IntersectionObserver(([e]) => h.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: panel, rootMargin: "-56px 0px 0px" }).observe(t); });
   return h;
 }
@@ -78,7 +82,7 @@ function header(name) {
 async function openFinding(id) {
   const no = ++S.no, stop = later(() => { if (no === S.no) { view(bones("finding")); panel.scrollTop = 0; } });
   let f;
-  try { f = await api("findings/" + encodeURIComponent(id)); stop(); } catch (e) { stop(); if (no === S.no) { toast(e.message); go("/"); } return; }
+  try { f = await api("findings/" + encodeURIComponent(id)); stop(); } catch (e) { stop(); if (no === S.no) { toast(e.message); go("/places"); } return; }
   if (no !== S.no) return;
   const [first, ...others] = f.charts, related = (f.related || []).map(i => S.data.findings.find(x => x.id === i)).filter(Boolean);
   const measure = el("div.measure-slot"), place = f.theme !== "crops" && (f.half_km || f.sub.startsWith("Port"));
@@ -121,7 +125,7 @@ async function growthToggle(f, no) {
 
 async function remove(f) {
   if (!await ask(`Remove “${f.name}”?`, "It disappears from your locations. The stored measurements stay on this computer.", "Remove")) return;
-  try { await api("places/" + encodeURIComponent(f.id), { method: "DELETE" }); await load(); S.theme = "own"; go("/"); toast("Location removed", true); } catch (e) { toast(e.message); }
+  try { await api("places/" + encodeURIComponent(f.id), { method: "DELETE" }); await load(); S.theme = "own"; go("/places"); toast("Location removed", true); } catch (e) { toast(e.message); }
 }
 
 // ---------------------------------------------------------------- measuring a place
@@ -211,9 +215,10 @@ function search() {
   const input = $("#search"), hits = $(".hits"), form = $(".search");
   const at = (lat, lon, name) => { hits.hidden = true; input.blur(); go(`/at/${lat.toFixed(5)},${lon.toFixed(5)}/${encodeURIComponent(name)}`); };
   const item = (title, detail, act) => el("li", el("button", { type: "button", onclick: act }, el("b", title), el("span", detail)));
+  const areas = text => [...world.known(text), ...discover.known(text)].map(a => item(a.name, a.detail, () => { hits.hidden = true; input.value = ""; go(a.href); }));
   const known = text => S.data.findings.filter(f => (f.name + " " + f.sub).toLowerCase().includes(text.toLowerCase())).slice(0, 5).map(f => item(f.name, f.headline, () => { hits.hidden = true; input.value = ""; go("/f/" + f.id); }));
   if (innerWidth < 760) input.placeholder = "Search";
-  input.oninput = () => { const t = input.value.trim(), k = t.length > 1 ? known(t) : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
+  input.oninput = () => { const t = input.value.trim(), k = t.length > 1 ? [...areas(t), ...known(t)] : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
   form.onsubmit = async e => {
     e.preventDefault();
     const t = input.value.trim(), c = t.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
@@ -248,13 +253,24 @@ async function openPage(kind, no) {
 async function route() {
   const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = ["compare", "reliability"].includes(kind);
   work.hidden = full; page.hidden = !full;
-  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : "map")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
+  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : "world")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
   S.map.highlight(null); if (innerWidth < 760) S.map.toggleMenu(false);
+  if (S.world && ["f", "at", "discover", "d"].includes(kind)) world.leave();
   if (full) { const no = ++S.no; return openPage(kind, no); }
   if (kind === "f") { S.last = decodeURIComponent(a); return openFinding(S.last); }
+  if (kind === "discover" || kind === "d") {
+    const no = ++S.no;
+    try { return await (kind === "d" && a ? discover.openFind(decodeURIComponent(a)) : discover.openList(kind === "d" ? "" : a, b)); } catch (e) { if (no === S.no) { toast(e.message); go(kind === "d" ? "/discover" : "/world"); } return; }
+  }
   const [lat, lon] = a.split(",").map(Number);
   if (kind === "at" && Math.abs(lat) <= 80 && Math.abs(lon) <= 180) { let name = ""; try { name = decodeURIComponent(b); } catch { /* damaged link */ } return openPoint(lat, lon, name); }
-  document.title = "atom121";
+  if (S.world && kind !== "places") {
+    const no = ++S.no;
+    if (kind !== "c" && kind !== "r") return world.openWorld(kind === "world" ? a : "");
+    try { return await world.openArea(kind, a, b); } catch (e) { if (no === S.no) { toast(e.message); go("/world"); } return; }
+  }
+  world.leave();
+  document.title = "Places, atom121";
   const fresh = !S.list?.isConnected; ++S.no; list(); panel.scrollTop = S.scroll;
   if (fresh && S.visited) { enter(panel.firstChild); panel.querySelector(`[data-id="${CSS.escape(S.last || "")}"]`)?.focus({ preventScroll: true }); }
   S.map.show(S.data.findings.filter(inTheme)); S.map.mark(); S.map.overlay(null); S.map.imagery(null); if (S.visited) S.map.world(); 
@@ -264,11 +280,12 @@ async function load() { S.data = await api("findings"); }
 
 async function start() {
   if (!panel.children.length) view(bones("list"));
-  try { [S.info] = await Promise.all([api("map"), load()]); }
+  try { [S.info] = await Promise.all([api("map"), load()]); S.world = await world.ready(); }
   catch (e) { view(el("h1", "No connection"), el("p.problem", { style: "margin-top:16px" }, e.message, " ", el("button.link", { type: "button", onclick: () => { panel.replaceChildren(); start(); } }, "Try again"))); return; }
-  S.map = new MapView(stage, S.info, { select: id => go("/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
+  S.map = new MapView(stage, S.info, { select: id => go(id.includes("/") ? "/" + id : "/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
     over: id => { for (const r of panel.querySelectorAll(".finding")) r.toggleAttribute("data-hot", r.dataset.id === id); } });
-  panel.addEventListener("scroll", () => { if (!location.hash.slice(2)) S.scroll = panel.scrollTop; });
+  world.setup(S.map, panel); discover.setup(S.map, panel, (slot, place, sizes) => measureForm(slot, place, S.no, sizes));
+  panel.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = panel.scrollTop; discover.keep(); });
   search();
   addEventListener("hashchange", () => { S.visited = true; route(); });
   await route();
@@ -277,7 +294,7 @@ async function start() {
     if (!S.data.refreshing.length) return;
     const before = JSON.stringify(S.data.findings);
     try { await load(); } catch { return setTimeout(poll, 15000); }
-    if (!location.hash.slice(2) && JSON.stringify(S.data.findings) !== before) { const y = panel.scrollTop; list(); panel.scrollTop = y; S.map.show(S.data.findings.filter(inTheme)); }
+    if (location.hash === "#/places" && JSON.stringify(S.data.findings) !== before) { const y = panel.scrollTop; list(); panel.scrollTop = y; S.map.show(S.data.findings.filter(inTheme)); }
     setTimeout(poll, 8000);
   };
   setTimeout(poll, 4000);
