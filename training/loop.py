@@ -53,9 +53,11 @@ def train(name, net, rates, fetch, loss_of, check, steps, hours=1e9, every=500):
         torch.save({**{k: part.state_dict() for k, part in parts.items()}, "step": step, "steps": steps, "best": best}, tmp)
         tmp.replace(path)
 
+    busy = 0.0  # time spent on the steps alone, without validation and saving
     with ThreadPoolExecutor(min(6, (os.cpu_count() or 4) + 1)) as pool:
         wait = [pool.submit(fetch, start + i + 1) for i in range(12)]
         for i in range(start + 1, steps + 1):
+            t = time.time()
             *x, y = (v.to(DEVICE, non_blocking=True) for v in wait.pop(0).result())
             wait.append(pool.submit(fetch, i + 12))
             with torch.autocast("cuda", torch.float16, enabled=amp):
@@ -72,9 +74,10 @@ def train(name, net, rates, fetch, loss_of, check, steps, hours=1e9, every=500):
                 decay = min(0.998, i / (i + 100))
                 for a, b in zip(smooth.state_dict().values(), net.state_dict().values()):
                     a.lerp_(b, 1 - decay) if a.is_floating_point() else a.copy_(b)
+            busy += time.time() - t
             late = time.time() - t0 > hours * 3600
-            if i % 100 == 0:
-                print(f"{i}/{steps}  {(time.time() - t0) / 60:.0f} min  loss {loss.item():.3f}", flush=True)
+            if i % 100 == 0 or i == start + 20:  # the early line shows the speed, so that a slow machine needs no separate test
+                print(f"{i}/{steps}  {(time.time() - t0) / 60:.0f} min  {busy / (i - start):.2f} s per step  loss {loss.item():.3f}", flush=True)
             if i % every == 0 or i == steps:
                 smooth.eval()
                 e = check(smooth)
