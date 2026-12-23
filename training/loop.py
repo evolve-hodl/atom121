@@ -21,6 +21,14 @@ def full(state: dict) -> dict:
     return {k: v.float() if v.is_floating_point() else v for k, v in state.items()}
 
 
+def restore(parts: dict, saved: dict) -> None:
+    """Loads a checkpoint. A stage on the CPU saves an empty state of the loss scaler, which the scaler of a graphics card refuses.
+    That one starts afresh instead, so the stages of one run may switch between CPU and graphics card."""
+    for k, part in parts.items():
+        if k != "scaler" or saved[k]:
+            part.load_state_dict(saved[k])
+
+
 def train(name, net, rates, fetch, loss_of, check, steps, hours=1e9, every=500):
     """Returns the best network and {"step", "score", "history"}.
 
@@ -43,8 +51,7 @@ def train(name, net, rates, fetch, loss_of, check, steps, hours=1e9, every=500):
         d = torch.load(path, map_location="cpu", weights_only=False)
         if d["steps"] != steps:
             sys.exit(f"The checkpoint belongs to a run with {d['steps']} steps. Use the same number or delete {path}.")
-        for k, part in parts.items():
-            part.load_state_dict(d[k])
+        restore(parts, d)
         start, best = d["step"], d["best"]
         print("resuming from", start, flush=True)
 
