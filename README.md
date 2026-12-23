@@ -23,6 +23,7 @@ The script creates the Python environment on first launch and opens http://local
 | Page | What it does |
 |---|---|
 | World | Start page. The global total, what stands out, and a map of all countries and regions coloured by change. Each country and region has its own page with yearly numbers, uncertainty, possible explanations and the exact places behind the numbers |
+| Discover | Where something unusual is happening, for everybody who does not know where to look. 4,620 finds from a scan of all land, the most unusual first, with filters by kind, place and time. Each find says why it stands out, shows the images from before and after and how certain it is |
 | Places | The places observed in detail, largest change first. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
 | Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
@@ -57,6 +58,32 @@ Nobody has to know where to look. The numbers come from complete world maps, pla
 - **What is still missing:** industry as a theme of its own (the server of the EU building data was down), and a check of the world total against images. `worldwide/check_sample.csv` holds a random sample of 400 squares for this. The places in `config/` and the visual test set were picked by hand and cannot answer that question.
 
 The finished numbers are in `static/world/`. The scripts in `worldwide/` compute them again from the sources (files 1 to 4, about 380 GB are streamed, a few GB of memory, no graphics card, needs scipy, shapely, pyproj, tifffile, imagecodecs and mapshaper).
+
+## The finds: a scan of all land
+
+The page Discover answers the question that comes before all others: where should I look? It needs no list of places. Every step below ran over the whole land surface, without a graphics card and without training.
+
+1. **Scan.** The yearly 10 m land cover maps of 2018 to 2025 are read for all land, every fourth pixel in both directions, 139.5 million km² in total. A change counts only if it lasted: the new class has to stay until 2025, with at most one year out of line. That leaves about 760,000 changed areas, 106,564 of them large enough to matter.
+2. **How unusual?** Every square of 5 km is compared with all squares in the same part of the world that looked alike in 2018 (same main cover, same density of buildings). A growing town next to a city is normal, the same growth in empty land is not.
+3. **Second opinion.** The 16,639 most unusual areas were checked in a dataset that knows nothing of the first one: yearly satellite embeddings by Google. The marked land has to have changed clearly more there than the land around it.
+4. **Names and kinds.** A register of solar parks made from satellite images and registers of power plants, mines, steel, cement and chemical works give the kind and the name where they have an entry. 114 finds carry a name and a sentence from a source that was read and is linked.
+5. **Look.** An AI model compared the images from before and after for 1,597 areas one by one. 360 of them were thrown out: river beds and salt lakes that only shift, unclear images, errors of the maps. The page of a find says whether it was looked at.
+6. **Order.** Half of the score is the size within the kind, the rest is how rare such a change is among alike squares and whether it speeds up. Less certain finds move down. The first pages mix kinds and countries on purpose.
+
+| Test | Result |
+|---|---|
+| Finds drawn at random, images compared | **197 of 215 show a real, lasting change (92 %)**, 191 of them have the right kind. 8 more show it only on part of the marked land, 10 are wrong or unclear |
+| 82 known projects and events, written down before the result was looked at | **53 are in the list.** 69 left a trace in the maps. The scan was widened once because of this test, before that 42 were found, so the number is slightly flattering |
+
+- **The images were judged by an AI model**, not by people on the ground, and at 10 m. It can be wrong.
+- **A place that is not in the list can still have changed.** Missing are for example Tesla's plant near Berlin, the airport of Navi Mumbai and the solar park at Khavda: too small, too ordinary for the surroundings, or mapped as something else.
+- **War damage is hardly visible**, because the maps still count rubble as built-up land.
+- **The maps have no class for tree plantations or greenhouses** and count many of them as farmland. Where the images showed it, the find is named accordingly. Among finds nobody has looked at, some can still have the wrong word.
+- **The last year is not confirmed yet.** Finds that rest on 2025 alone are marked as less certain.
+- **The sizes are what the map marks**, not surveyed areas.
+- The explanations are general possibilities for each kind and have not been tested. Nothing is said about prices.
+
+The results are in `static/discover/` (`finds.json`, the marked pixels in `marks.zip`, the image pairs in `pictures/`). The scripts in `worldwide/discover/` compute them again.
 
 ## How accurate is it?
 
@@ -130,6 +157,7 @@ Refresh all sites without the user interface (takes hours on a slow connection, 
 server.py               local web server and API (Starlette, reachable from this computer only)
 web/                    the interface: plain HTML, CSS and JavaScript modules, no build step
 atom/world_view.py      the world, countries and regions: what stands out and what it could mean
+atom/discover.py        the finds of the worldwide scan: why each one stands out, how certain it is, what it could mean
 atom/findings.py        turns all measurements into ranked findings with hypotheses and next checks
 atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
@@ -144,6 +172,7 @@ atom/analysis/          change detection and tables
 config/                 locations and location types
 notebooks/              notebooks that run the training on Kaggle
 worldwide/              computes the world numbers from complete world maps, and the random check sample
+worldwide/discover/     scans all land for unusual changes and builds the list for the page Discover
 training/               training, evaluation and backtest scripts
 models/                 measured accuracy of the models (JSON)
 ```

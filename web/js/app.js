@@ -1,5 +1,6 @@
 // Pages and the panel next to the map. The address decides what is shown, so back, forward and bookmarks work:
 //   #/              the world             #/c/<country>, #/r/<region>
+//   #/discover      finds of the scan     #/d/<id>        one find
 //   #/places        observed places       #/f/<id>        one finding
 //   #/at/lat,lon/…  any point             #/compare, #/reliability
 import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField } from "./util.js";
@@ -8,6 +9,7 @@ import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
 import { reliabilityPage } from "./reliability.js";
 import * as world from "./world.js";
+import * as discover from "./discover.js";
 
 const $ = s => document.querySelector(s), panel = $(".panel"), stage = $(".stage"), page = $(".page"), work = $(".work");
 const S = { data: null, info: null, map: null, theme: "all", scroll: 0, no: 0, showQuiet: false };
@@ -213,7 +215,7 @@ function search() {
   const input = $("#search"), hits = $(".hits"), form = $(".search");
   const at = (lat, lon, name) => { hits.hidden = true; input.blur(); go(`/at/${lat.toFixed(5)},${lon.toFixed(5)}/${encodeURIComponent(name)}`); };
   const item = (title, detail, act) => el("li", el("button", { type: "button", onclick: act }, el("b", title), el("span", detail)));
-  const areas = text => world.known(text).map(a => item(a.name, a.detail, () => { hits.hidden = true; input.value = ""; go(a.href); }));
+  const areas = text => [...world.known(text), ...discover.known(text)].map(a => item(a.name, a.detail, () => { hits.hidden = true; input.value = ""; go(a.href); }));
   const known = text => S.data.findings.filter(f => (f.name + " " + f.sub).toLowerCase().includes(text.toLowerCase())).slice(0, 5).map(f => item(f.name, f.headline, () => { hits.hidden = true; input.value = ""; go("/f/" + f.id); }));
   if (innerWidth < 760) input.placeholder = "Search";
   input.oninput = () => { const t = input.value.trim(), k = t.length > 1 ? [...areas(t), ...known(t)] : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
@@ -251,11 +253,15 @@ async function openPage(kind, no) {
 async function route() {
   const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = ["compare", "reliability"].includes(kind);
   work.hidden = full; page.hidden = !full;
-  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : ["places", "f", "at"].includes(kind) ? "places" : "world")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
+  for (const l of document.querySelectorAll("nav a")) if (l.dataset.page === (full ? kind : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : "world")) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
   S.map.highlight(null); if (innerWidth < 760) S.map.toggleMenu(false);
-  if (S.world && ["f", "at"].includes(kind)) world.leave();
+  if (S.world && ["f", "at", "discover", "d"].includes(kind)) world.leave();
   if (full) { const no = ++S.no; return openPage(kind, no); }
   if (kind === "f") { S.last = decodeURIComponent(a); return openFinding(S.last); }
+  if (kind === "discover" || kind === "d") {
+    const no = ++S.no;
+    try { return await (kind === "d" && a ? discover.openFind(decodeURIComponent(a)) : discover.openList(kind === "d" ? "" : a, b)); } catch (e) { if (no === S.no) { toast(e.message); go(kind === "d" ? "/discover" : "/world"); } return; }
+  }
   const [lat, lon] = a.split(",").map(Number);
   if (kind === "at" && Math.abs(lat) <= 80 && Math.abs(lon) <= 180) { let name = ""; try { name = decodeURIComponent(b); } catch { /* damaged link */ } return openPoint(lat, lon, name); }
   if (S.world && kind !== "places") {
@@ -276,10 +282,10 @@ async function start() {
   if (!panel.children.length) view(bones("list"));
   try { [S.info] = await Promise.all([api("map"), load()]); S.world = await world.ready(); }
   catch (e) { view(el("h1", "No connection"), el("p.problem", { style: "margin-top:16px" }, e.message, " ", el("button.link", { type: "button", onclick: () => { panel.replaceChildren(); start(); } }, "Try again"))); return; }
-  S.map = new MapView(stage, S.info, { select: id => go("/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
+  S.map = new MapView(stage, S.info, { select: id => go(id.includes("/") ? "/" + id : "/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
     over: id => { for (const r of panel.querySelectorAll(".finding")) r.toggleAttribute("data-hot", r.dataset.id === id); } });
-  world.setup(S.map, panel);
-  panel.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = panel.scrollTop; });
+  world.setup(S.map, panel); discover.setup(S.map, panel, (slot, place, sizes) => measureForm(slot, place, S.no, sizes));
+  panel.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = panel.scrollTop; discover.keep(); });
   search();
   addEventListener("hashchange", () => { S.visited = true; route(); });
   await route();

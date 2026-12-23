@@ -72,6 +72,25 @@ No own model and no training. All sources allow commercial use with attribution.
 
 Considered but not used: the yearly built-up maps for 2015 to 2024 in the GLAD bucket (not announced as a finished product, no licence stated), GUBAD (large cities only).
 
+## Discover (`static/discover/`)
+
+No own model and no training. All sources allow commercial use with attribution. The app names them on the page of every find.
+
+| Data | Used for | Licence |
+|---|---|---|
+| Impact Observatory annual land cover 10 m, 2018 to 2025 (public bucket `io-10m-annual-lulc`) | the scan: where the land changed for good, and when | CC BY 4.0 |
+| AlphaEarth Foundations satellite embeddings, annual, 2018 and 2025, Google and Google DeepMind (cloud-optimised copy on Source Cooperative, `tge-labs/aef`) | second, independent opinion on each area, and solar parks that look like registered ones. "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind." | CC BY 4.0 |
+| Global Renewables Watch (Microsoft), solar, second quarter of 2024 | outlines and years of solar parks | MIT |
+| Global Energy Monitor trackers: power plants, coal mines, iron ore mines, steel, cement and chemical plants, LNG and coal terminals, oil and gas fields (copy on Source Cooperative, `portolan-mirrors/global-energy-monitor-catalog`) | names, sizes and start years of plants and mines | CC BY 4.0 |
+| GLAD GLCLUC v2, 2000 to 2020 (Potapov et al. 2022) | what was built on the same land before | CC BY |
+| Sentinel-2 L2A, bucket `sentinel-cogs` | images from before and after. "Contains modified Copernicus Sentinel data 2017 to 2025" | free, also commercial, with attribution |
+| GeoNames (through the package `geonamescache`) | nearest town | CC BY 4.0 |
+| Natural Earth | countries, regions, parts of the world. Crimea is counted as Ukraine | public domain |
+
+Facts about known projects (`known` in `finds.json`) are short sentences in own words, each with a link to the page they were read on: mostly Wikipedia, otherwise builders, authorities, NASA and newspapers.
+
+Considered but not used: UNOSAT damage assessments (CC BY-SA, which would oblige the whole table to the same licence). Only a published figure is quoted, with a link to the UN page.
+
 ## Miner sites (`config/mining_sites.yaml`, page "Miner sites")
 
 No model is trained for this part. The existing land cover model is applied to Sentinel-2.

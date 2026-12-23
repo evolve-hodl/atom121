@@ -2,6 +2,7 @@
 //   #/world/<theme>      #/c/<country>/<theme>      #/r/<region>/<theme>
 import { el, api, fmt, fill, segments, enter, later, bones, colorOf, tied, icon, svg, MORE, LESS, STILL } from "./util.js";
 import { chart } from "./charts.js";
+import { teaser } from "./discover.js";
 
 const W = { data: null, theme: "built", mode: "pace", no: 0, scroll: 0 };
 export const world = W;
@@ -139,7 +140,7 @@ export function openWorld(theme) {
     document.title = "atom121";
     const top = topic(d.themes, d.names);
     put(el("div.view.world", el("div.intro", el("h1", tied(t.title)), el("p", t.lead)), top, big(m, W.theme, true), el("p.sub.range", sure(m, W.theme)), series(W.theme, d.world.series[W.theme], d.years[W.theme], direction),
-      t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} countries that can be measured`), W.theme === "built" ? origin(d.world.from) : null, longView(d.world.history, W.theme, d.years.history),
+      t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} countries that can be measured`), teaser({}, "Single places that stand out", "#/discover"), W.theme === "built" ? origin(d.world.from) : null, longView(d.world.history, W.theme, d.years.history),
       W.theme === "light" ? null : el("section", el("h2", W.theme === "forest" ? "Single places with the most loss" : "Single places with the most building"), W.theme === "crops" ? el("p.hint", "Farmland changes are too uncertain for single places.") : [el("p.hint", "Squares of about 11 km, found by the measurement itself. Open one to see the images."), places(d.spots[W.theme]?.slice(0, 8))]),
       foot(W.theme, t.limits, t.source)), soft);
     paint(null, () => W.map.show(labels(d.countries, "c"), null, { dots: false }));
@@ -162,7 +163,7 @@ export async function openArea(kind, id, theme) {
       el("header.subject", el("p.name", a.name), el("p.sub", region ? `Region in ${a.country.name}` : a.continent, `, ${round(a.land)} km² of land`), el("h1", tied(t.sentence)), t.rank ? el("p.lead", W.theme === "forest" ? "" : null, `Number ${t.rank} of ${t.of} ${region ? "regions in " + a.country.name : "countries"} by ${W.theme === "light" ? "growth" : W.theme === "forest" ? "area lost" : "area added"}.`) : null),
       topic(a.themes, a.names), big(m, W.theme), el("p.sub.range", sure(m, W.theme)), m.ok ? series(W.theme, a.detail.series[W.theme], a.years[W.theme], direction) : null,
       a.readings.length ? el("section.meaning", el("h2", "What it could mean"), el("p.hint", "Hypotheses from fixed rules. The explanations are not proven."), a.readings.map(reading)) : null,
-      t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} regions that can be measured`),
+      t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} regions that can be measured`), teaser(region ? { region: a.id } : { country: a.id }, "Unusual finds here", region ? null : `#/discover/all/${a.id}`),
       spots?.length ? el("section", el("h2", "Where exactly"), el("p.hint", `Squares of about 11 km with the most ${W.theme === "forest" ? "forest loss" : "building"}. Open one to compare the images.`), places(spots)) : null,
       W.theme === "built" ? origin(a.detail.from || {}) : null, longView(a.detail.history, W.theme, a.years.history),
       a.cement && W.theme === "built" ? el("section", el("h2", "Cement as a second opinion"), chart({ title: "Emissions from making cement", unit: "Mt CO₂", decimals: 1, note: "Global Carbon Budget via Our World in Data. An official figure that has nothing to do with satellites.", series: [{ name: "Cement", role: "main", points: a.cement }] }, "none")) : null,
