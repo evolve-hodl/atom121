@@ -153,7 +153,7 @@ export class MapView {
       for (const l of ["area-r", "area-line-r"]) { m.setLayerZoomRange(l, a3 ? 0 : near, l === "area-r" ? 10.5 : 12); m.setFilter(l, a3 ? ["any", ["==", ["get", "a3"], a3], [">=", ["zoom"], near]] : null); }
       m.setLayerZoomRange("area-c", 0, near); m.setFilter("area-c", a3 ? ["!=", ["get", "a3"], a3] : null);
       m.setFilter("area-on", kind === "r" ? ["==", ["get", "id"], +id] : ["==", ["get", "id"], ""]);
-      this.areaKey?.remove(); this.areaKey = el("div.area-key", choice, legend); this.root.append(this.areaKey);
+      this.areaKey?.remove(); this.areaKey = el("div.area-key", choice, legend); this.root.append(this.areaKey); this.placeLabels();
     });
   }
   areaHot(id) { this.highlight(id); }
@@ -166,12 +166,12 @@ export class MapView {
   over(id) { if (id !== this.overId) { this.overId = id; this.on.over?.(id); } }
   // The one pointed at first, then strongest first. A label that would cover another one stays hidden
   placeLabels() {
-    const taken = [], W = this.root.clientWidth, H = this.root.clientHeight;
+    const k = this.areaKey, taken = k ? [[k.offsetLeft, k.offsetTop, k.offsetLeft + k.offsetWidth, k.offsetTop + k.offsetHeight]] : [], W = this.root.clientWidth, H = this.root.clientHeight;
     for (const l of [...this.labels].sort((a, b) => (b.f.id === this.hotId) - (a.f.id === this.hotId))) {
       l.classList.toggle("hot", l.f.id === this.hotId);
       const p = this.map.project([l.f.lon, l.f.lat]), w = l.w ??= l.offsetWidth, h = 24, r = 9 + l.f.score / 11;
       const left = p.x + r + w > W - 8, x = left ? p.x - r - w : p.x + r, y = p.y - h / 2, b = [x - 4, y - 3, x + w + 4, y + h + 3];
-      const ok = p.x > 0 && p.y > 0 && p.x < W && p.y < H && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      const ok = p.x > 0 && p.y > 0 && p.x < W && p.y < H && x > 4 && y > 4 && y + h < H - 34 && !(x + w > W - 130 && y < 60) && !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
       l.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; l.classList.toggle("off", !ok);
       if (ok) taken.push(b, [p.x - 8, p.y - 8, p.x + 8, p.y + 8]);
     }

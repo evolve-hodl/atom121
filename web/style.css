@@ -234,7 +234,7 @@ details .plain { margin-top: 8px; }
 .course { display: grid; align-content: end; justify-items: end; gap: 3px; font-size: 12px; color: var(--soft); }
 .course > div { display: flex; justify-content: space-between; width: 100px; }
 .finding .course .yearly { margin: 0; }
-.proof.large { grid-template-columns: 1fr 1fr; margin-top: 4px; }
+.proof.large { grid-template-columns: 1fr 1fr; margin-top: 12px; }
 .wide-course { margin: 20px 0 14px; justify-items: stretch; }
 .wide-course .yearly { width: 100%; height: auto; }
 .wide-course > div { width: auto; }
@@ -434,7 +434,8 @@ dialog[open] { animation: rise 240ms var(--ease); }
   .swiping .menu { top: 54px; }
   .sheet { max-height: 30dvh; }
   .date { top: 10px; height: 34px; font-size: 15px; padding: 0 10px; }
-  .area-key { left: 10px; bottom: 10px; width: 220px; }
+  .area-key { left: 10px; bottom: 10px; width: 250px; }
+  .area-key .segments button { flex: 1 1 auto; padding: 0 8px; }
   .world-key .none, .world-key b { display: none; }
   .filters select { font-size: 16px; }
   .proof { grid-template-columns: 1fr 1fr 84px; }
