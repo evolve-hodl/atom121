@@ -145,7 +145,7 @@ export function openWorld(theme) {
       foot(W.theme, t.limits, t.source)), soft);
     paint(null, () => W.map.show(labels(d.countries, "c"), null, { dots: false }));
   };
-  clear(); W.redraw(false); if (W.visited) W.map.world(); W.visited = true;
+  clear(); W.redraw(false); W.map.world();
 }
 function places(list) { return list?.length ? el("ol.places", list.map(([lat, lon, v, name]) => el("li", el("a", { href: `#/at/${lat},${lon}/${encodeURIComponent(name)}` }, name), el("span", `${round(v)} km² a year`)))) : null; }
 function clear() { W.map.mark(); W.map.overlay(null); W.map.imagery(null); W.map.highlight(null); }
