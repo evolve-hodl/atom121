@@ -76,8 +76,8 @@ def read(p, z=None):
     y = np.stack([d[k] for k in OUTPUTS]).copy()
     y[:, np.isnan(a[0]) | np.isnan(b[0])] = 255
     r = d["radar"]
-    e = extra_input(d["sun_before"][i], d["sun_after"][j], day_of_year(d["dates_before"][i]), day_of_year(d["dates_after"][j]), y.shape[1:])
-    return a, b, (r.astype(np.float32).reshape(4, *y.shape[1:]) if r.size else None), e, y
+    suns, days = (d["sun_before"][i], d["sun_after"][j]), (day_of_year(d["dates_before"][i]), day_of_year(d["dates_after"][j]))
+    return a, b, (r.astype(np.float32).reshape(4, *y.shape[1:]) if r.size else None), extra_input(*suns, *days, y.shape[1:]), y, suns, days
 
 
 def side_input(r, e, shape):
@@ -121,7 +121,7 @@ def main():
         z = np.random.default_rng(i)
         O, R, Y = [], [], []
         for _ in range(BATCH):
-            a, b, r, e, y = read(files[z.integers(len(files))], z)
+            a, b, r, e, y, light_of, days = read(files[z.integers(len(files))], z)
             for _ in range(5):  # prefer crops with something new
                 i0, j0 = z.integers(0, y.shape[1] - N + 1), z.integers(0, y.shape[2] - N + 1)
                 if (y[:, i0:i0 + N, j0:j0 + N] == 1).sum() > 60:
@@ -130,7 +130,10 @@ def main():
             a, b, y, e, r = cut(a), cut(b), cut(y).copy(), cut(e), None if r is None else cut(r)
             if z.random() < 0.15:  # the other way round nothing was built or cleared
                 a, b, r = b, a, None if r is None else r[[2, 3, 0, 1]]
+                y[1:][y[1:] == 0] = 255  # may hide the opposite change (bare to green, built to bare), which now runs forwards
                 y[y == 1] = 0
+                if EXTRA:
+                    e = extra_input(*light_of[::-1], *days[::-1], y.shape[1:])
             light = lambda v: v * (1 + 0.1 * z.standard_normal() + 0.04 * z.standard_normal((6, 1, 1))) + 0.01 * z.standard_normal()
             a, b = prepare(light(a), m, s), prepare(light(b), m, s)
             q = side_input(None if r is None or z.random() < 0.33 else r + z.normal(0, 0.4, (4, 1, 1)).astype(np.float32), e, y.shape[1:])
@@ -160,7 +163,7 @@ def main():
     def pairs(n, paths):
         out = []
         for p in paths:
-            a, b, r, e, y = read(p)
+            a, b, r, e, y, *_ = read(p)
             out.append((predict(n, a, b, side_input(r, e, y.shape[1:]), m, s), y))
         return out
 
@@ -168,7 +171,8 @@ def main():
         return {k: best_f1([(p[c], y[c]) for p, y in found]) for c, k in enumerate(OUTPUTS)}
 
     def check(n):
-        return {"score": float(np.mean([v["f1"] for v in per_output(pairs(n, val)).values()]))}
+        f1 = {k: v["f1"] for k, v in per_output(pairs(n, val)).items()}
+        return {"score": (f1["building"] + f1["developed"]) / 2, **f1}  # cleared is too rare to decide which step is best
 
     backbone = [p for n, p in net.named_parameters() if n.startswith("net.backbone.")]
     decoder = [p for n, p in net.named_parameters() if n.startswith("net.") and not n.startswith("net.backbone.")]

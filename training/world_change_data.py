@@ -63,6 +63,7 @@ def reserve():
 def land_cover(lat, lon, year) -> np.ndarray:
     crs, t, _ = wt.grid(lat, lon)
     items = list(s.catalog().search(collections=["io-lulc-annual-v02"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{year}-01-01/{year}-12-31").items())
+    items = [i for i in items if (i.properties.get("start_datetime") or i.properties["datetime"]).startswith(str(year))]  # never the neighbouring year
     if not items:
         raise LookupError("no land cover")
     a = np.zeros((SIZE, SIZE), np.uint8)
@@ -159,11 +160,10 @@ def window(lat, lon, country, seed) -> str:
             return "no development nearby"
         lat, lon = round(lat, 4), round(lon, 4)
         done = D / "train" / f"{lat:.4f}_{lon:.4f}.npz"
+        if done.exists():  # built in an earlier session: neither load it again nor count it as new
+            return "there"
     answer = change(lat, lon)
-    try:
-        b = wt.open_buildings(lat, lon, YEARS)
-    except Exception:
-        b = None
+    b = nbd.retry(lambda: wt.open_buildings(lat, lon, YEARS))  # None = no map here. A failed download must not turn into "unknown" for good
     answer["building"] = b["building"] if b else np.full((SIZE, SIZE), 255, np.uint8)
     if (answer["developed"] == 1).mean() > 0.4:  # more than 40 % of 6.5 km² newly built in five years is almost always a land cover error
         return "implausible"
@@ -186,19 +186,21 @@ def candidates(z) -> list[tuple]:
     reserved = np.array(r["places"])
     own = np.array(EXCLUDED + [(o["lat"], o["lon"]) for o in watchlist.load_places() + test_locations()])
     km = lambda lat, lon, p: 111 * np.hypot(p[:, 0] - lat, (p[:, 1] - lon) * np.cos(np.radians(lat))).min()
-    out = []
+    out, more, z2 = [], [], np.random.default_rng(22)
     for f in nbd.retry(lambda: requests.get(CITIES, timeout=(5, 90)).json())["features"]:
         (lon, lat), p = f["geometry"]["coordinates"][:2], f["properties"]
         if p.get("adm0name", "") in r["countries"] or p.get("pop_max", 0) < 50_000 or abs(lat) > 62:
             continue
-        for k in range(3):  # the city, its edge, the country around it
-            rr, w = (0, 0) if k == 0 else (z.uniform(4, 25), z.uniform(0, 2 * np.pi))
+        for k in range(7):  # the city, its edge, the country around it; from 3 on extra places, 3 per city are too few for 3000 windows
+            g = z if k < 3 else z2
+            rr, w = (0, 0) if k == 0 else (g.uniform(4, 25), g.uniform(0, 2 * np.pi))
             a, b = lat + rr * np.sin(w) / 111, lon + rr * np.cos(w) / (111 * np.cos(np.radians(lat)))
             # 15 km: the window may move up to 5 km, the reserved distance is 10 km
             if km(a, b, reserved) > r["km"] + 5 and km(a, b, own) > 30:
-                out.append((round(a, 4), round(b, 4), p.get("adm0name", "")))
+                (out if k < 3 else more).append((round(a, 4), round(b, 4), p.get("adm0name", "")))
     z.shuffle(out)
-    return out
+    z2.shuffle(more)
+    return out + more  # the extra places come last, so the first ones keep their number and with it their random choices
 
 
 def main():
