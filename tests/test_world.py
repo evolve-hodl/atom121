@@ -42,7 +42,7 @@ def test_half_of_the_growth():
 
 def test_readings_say_nothing_about_prices():
     detail = {"from": {"crops": 60, "forest": 20, "grass": 10, "other": 10}}
-    a = {"built": {**THEME, "dsig": True, "dev": -4.0, "now": 1.0, "before": 5.0}, "forest": {**THEME, "dsig": True, "dev": 80.0, "usual": 55.0, "pct": 1.0}, "crops": THEME}
+    a = {"built": {**THEME, "dsig": True, "dev": -4.0, "now": 1.0, "before": 5.0}, "forest": {**THEME, "dsig": True, "dev": 80.0, "usual": 55.0, "pct": 1.0}, "crops": THEME, "light": {**THEME, "pct": -5.0}}
     texts = w.readings(a, detail, [[y, 10.0] for y in range(2018, 2023)] + [[2023, 5.0], [2024, 5.0]])
     assert len(texts) >= 5
     words = json.dumps(texts).lower()
@@ -56,6 +56,25 @@ def test_step_between_map_versions_is_not_growth(monkeypatch, tmp_path):
     assert slopes(np.array([100.0] * 4 + [130.0] * 4)) == [0, 0]
     source = (ROOT / "worldwide" / "metrics.py").read_text()
     assert "A_,B_=slice(0,4),slice(4,8)" in source
+
+
+def test_light_shared_movement_is_not_growth(monkeypatch, tmp_path):
+    """Sensors that make everything brighter in one year must not show up as scatter, and the drift widens the range."""
+    source = (ROOT / "worldwide" / "metrics.py").read_text()
+    space = {"np": np, "pd": pd, "A_": slice(0, 4), "B_": slice(4, 8), "x": np.arange(4) - 1.5}
+    exec(source[source.index("LY=np.arange"):], space)
+    shared = np.array([0, .05, -.05, 0, 0, .05, -.05, 0])
+    level = np.array([[1.0], [2.0], [5.0], [10.0], [40.0]])
+    a = level * np.r_[np.ones(4), np.exp(shared)] * 1.0
+    d = space["light"](a, shared, 1.0)
+    assert np.allclose(d.pct, 0, atol=1e-6)
+    assert (d.pct_se >= 1.0).all()
+
+
+def test_light_sentences():
+    m = {**THEME, "pct": -12.0, "rate": -1.0}
+    assert w.sentence("light", m) == "Nights get darker by 12% a year"
+    assert "no clear change" in w.sentence("light", {**m, "sig": False})
 
 
 def test_estimate_from_the_check_sample(monkeypatch, tmp_path):

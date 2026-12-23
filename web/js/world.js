@@ -11,7 +11,7 @@ const link = (kind, id) => `#/${kind}/${id}/${W.theme}`;
 
 // ---------------------------------------------------------------- colours of the map
 // Colour is change: how much a year, or how far from what is usual here. Grey is not a small change, it means "cannot tell".
-const LIMIT = { built: { rate: 8, dev: 8 }, forest: { rate: 2, dev: 100 }, crops: { rate: 5, dev: 10 } };
+const LIMIT = { built: { rate: 8, dev: 8 }, light: { rate: 15, dev: 15 }, forest: { rate: 2, dev: 100 }, crops: { rate: 5, dev: 10 } };
 const PALE = [238, 241, 243], rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), UP = rgb(MORE), DOWN = rgb(LESS);
 const shade = x => { const t = Math.min(1, Math.abs(x)) ** .75, c = x < 0 ? DOWN : UP; return `rgb(${PALE.map((p, i) => Math.round(p + (c[i] - p) * t)).join(",")})`; };
 const NONE = "#cfd6da";
@@ -21,7 +21,7 @@ function colour(a, theme, mode) {
   if (mode === "dev") return m.dsig ? shade(m.dev / LIMIT[theme].dev) : NONE;
   return m.sig ? shade(m.pct / LIMIT[theme].rate) : NONE;
 }
-const MODES = { built: [["pace", "Growth a year"], ["dev", "Against own trend"]], forest: [["pace", "Loss a year"], ["dev", "Against usual"]], crops: [["pace", "Growth a year"], ["dev", "Against own trend"]] };
+const MODES = { light: [["pace", "Change a year"]], built: [["pace", "Growth a year"], ["dev", "Against own trend"]], forest: [["pace", "Loss a year"], ["dev", "Against usual"]], crops: [["pace", "Growth a year"], ["dev", "Against own trend"]] };
 function legend() {
   const l = LIMIT[W.theme][W.mode === "dev" ? "dev" : "rate"], dev = W.mode === "dev", forest = W.theme === "forest", one = forest && !dev;
   const title = dev ? (forest ? "Forest loss against 2015 to 2022" : "Faster or slower than 2018 to 2021") : forest ? "Share of the forest lost a year" : `${W.data.names[W.theme][1]}, change a year`, unit = dev && !forest ? " pts" : "%";
@@ -45,10 +45,15 @@ function everything(list, title) {
 }
 const num = t => parseFloat(t.replace("−", "-").replace(/[^\d.-]/g, "")) || 0;
 
-const LINE = { built: "Built-up land", forest: "Forest lost in the year", crops: "Farmland" };
+const LINE = { built: "Built-up land", light: "Light at night", forest: "Forest lost in the year", crops: "Farmland" };
 function series(theme, values, years, direction) {
   const first = years[0], pts = values.map((v, i) => [first + i, v]), forest = theme === "forest";
   if (forest) return bars(pts, direction);
+  if (theme === "light") {
+    const base = pts.find(p => p[0] === 2018)[1]; if (!(base > 0)) return null;
+    return chart({ title: LINE.light, unit: "2018 = 100", decimals: 0, break_after: 2016, series: [{ name: LINE.light, role: "main", points: pts.map(([y, v]) => [y, 100 * v / base]) }],
+      note: "VIIRS satellites, about 1 km. Nearly every country gets brighter at once in 2017, which comes from the sensor. Growth is therefore measured from 2018." }, direction);
+  }
   const [k, unit, decimals] = scale(Math.max(...values)); pts.forEach(p => { p[1] /= k; });
   return chart({ title: LINE[theme], unit, decimals, break_after: 2021, series: [{ name: LINE[theme], role: "main", points: pts }],
     note: "Sentinel-2, one map a year. The gap marks a new version of the map: growth is only measured on either side of it, never across." }, direction);
@@ -84,14 +89,16 @@ function sure(m, theme) {
   if (!m.ok) return "The area is too small for a reliable number.";
   const range = `${theme === "forest" ? "" : "95% range: "}`;
   if (theme === "forest") return `Average of 2023 to 2025. In 2015 to 2022 it was ${round(m.usual)} km² a year.`;
+  if (theme === "light") return `95% range: ${pct(m.pct - 2.31 * m.pct_se)} to ${pct(m.pct + 2.31 * m.pct_se)} a year, average of 2018 to 2025.`;
   const s = 2.31 * m.rate_se;
   return `${range}${round(m.rate - s)} to ${round(m.rate + s)} km² a year, average of 2018 to 2025.`;
 }
 const picture = (m, theme) => theme === "forest" ? (m.dsig ? (m.dev > 0 ? "up" : "down") : "none") : m.sig ? (m.rate > 0 ? "up" : "down") : "none";
 
-function big(m, theme) {
+function big(m, theme, all) {
   if (!m.ok) return null;
   const d = picture(m, theme);
+  if (theme === "light") return el("div.big", el("div", el("b", { style: `color:${d === "none" ? "inherit" : colorOf(d)}` }, pct(m.pct)), el("span", "a year")), el("div", el("b", pct(m.now)), el("span", "a year since 2022")), all ? null : el("div", el("b", m.level < .1 ? "under 0.1%" : `${fmt(m.level / W.data.world.light.level * 100, 1)}%`), el("span", "of the world's light")));
   return el("div.big", el("div", el("b", { style: `color:${d === "none" ? "inherit" : colorOf(d)}` }, `${theme === "forest" ? "" : m.rate > 0 ? "+" : ""}${round(m.rate)} km²`), el("span", theme === "forest" ? "forest lost a year" : "a year")), el("div", el("b", pct(m.pct, theme !== "forest")), el("span", theme === "forest" ? "of the forest a year" : "a year")),
     el("div", el("b", theme === "forest" ? pct(m.dev) : m.dsig || theme === "forest" ? pct(m.now) : pct(m.now)), el("span", theme === "forest" ? "against usual" : "a year since 2022")));
 }
@@ -101,13 +108,14 @@ const foot = (t, limits, source) => [el("section", el("h2", "What this cannot sh
 
 // ---------------------------------------------------------------- map
 function paint(active, names) {
+  if (!MODES[W.theme].some(m => m[0] === W.mode)) W.mode = "pace";
   const list = k => W.data[k === "c" ? "countries" : "regions"].map(a => [a.id, colour(a, W.theme, W.mode)]);
   W.map.areas(list("c"), list("r"), active, legend(), segments("Map shows", MODES[W.theme], W.mode, m => { W.mode = m; paint(active, names); }));
   names();
 }
 function hint(kind, id) {
   const a = W.data[kind === "c" ? "countries" : "regions"].find(x => String(x.id) === String(id)); if (!a) return null;
-  const m = a[W.theme], t = !m.ok ? "Too small to measure" : W.mode === "dev" ? (m.dsig ? (W.theme === "forest" ? `${pct(m.dev)} forest loss against usual` : `${pct(m.now)} a year now, ${pct(m.before)} before`) : "No clear difference to before") : W.theme === "forest" ? `${round(m.rate)} km² lost a year, ${pct(m.pct, false)} of the forest` : m.sig ? `${pct(m.pct)} a year, ${m.rate > 0 ? "+" : ""}${round(m.rate)} km²` : "No clear change";
+  const m = a[W.theme], t = !m.ok ? "Too small to measure" : W.mode === "dev" ? (m.dsig ? (W.theme === "forest" ? `${pct(m.dev)} forest loss against usual` : `${pct(m.now)} a year now, ${pct(m.before)} before`) : "No clear difference to before") : W.theme === "forest" ? `${round(m.rate)} km² lost a year, ${pct(m.pct, false)} of the forest` : m.sig && W.theme === "light" ? `${pct(m.pct)} a year` : m.sig ? `${pct(m.pct)} a year, ${m.rate > 0 ? "+" : ""}${round(m.rate)} km²` : "No clear change";
   return el("div", el("b", a.name), el("div", t));
 }
 // Names on the map with the number the colour stands for, the largest areas first. The map hides what would overlap.
@@ -130,9 +138,9 @@ export function openWorld(theme) {
     const t = d.texts[W.theme], m = d.world[W.theme], direction = picture(m, W.theme);
     document.title = "atom121";
     const top = topic(d.themes, d.names);
-    put(el("div.view.world", el("div.intro", el("h1", tied(t.title)), el("p", t.lead)), top, big(m, W.theme), el("p.sub.range", sure(m, W.theme)), series(W.theme, d.world.series[W.theme], d.years[W.theme], direction),
+    put(el("div.view.world", el("div.intro", el("h1", tied(t.title)), el("p", t.lead)), top, big(m, W.theme, true), el("p.sub.range", sure(m, W.theme)), series(W.theme, d.world.series[W.theme], d.years[W.theme], direction),
       t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} countries that can be measured`), W.theme === "built" ? origin(d.world.from) : null, longView(d.world.history, W.theme, d.years.history),
-      el("section", el("h2", W.theme === "forest" ? "Single places with the most loss" : "Single places with the most building"), W.theme === "crops" ? el("p.hint", "Farmland changes are too uncertain for single places.") : [el("p.hint", "Squares of about 11 km, found by the measurement itself. Open one to see the images."), places(d.spots[W.theme]?.slice(0, 8))]),
+      W.theme === "light" ? null : el("section", el("h2", W.theme === "forest" ? "Single places with the most loss" : "Single places with the most building"), W.theme === "crops" ? el("p.hint", "Farmland changes are too uncertain for single places.") : [el("p.hint", "Squares of about 11 km, found by the measurement itself. Open one to see the images."), places(d.spots[W.theme]?.slice(0, 8))]),
       foot(W.theme, t.limits, t.source)), soft);
     paint(null, () => W.map.show(labels(d.countries, "c"), null, { dots: false }));
   };
@@ -151,7 +159,7 @@ export async function openArea(kind, id, theme) {
     document.title = `${a.name}, atom121`;
     const back = region ? ["c/" + a.country.id, a.country.name] : ["world", "World"];
     put(el("div.view.world", el("div.head", el("a.back", { href: `#/${back[0]}/${W.theme}` }, icon("chevron"), back[1]), el("b", { "aria-hidden": "true" }, a.name)),
-      el("header.subject", el("p.name", a.name), el("p.sub", region ? `Region in ${a.country.name}` : a.continent, `, ${round(a.land)} km² of land`), el("h1", tied(t.sentence)), t.rank ? el("p.lead", W.theme === "forest" ? "" : null, `Number ${t.rank} of ${t.of} ${region ? "regions in " + a.country.name : "countries"} by area ${W.theme === "forest" ? "lost" : "added"}.`) : null),
+      el("header.subject", el("p.name", a.name), el("p.sub", region ? `Region in ${a.country.name}` : a.continent, `, ${round(a.land)} km² of land`), el("h1", tied(t.sentence)), t.rank ? el("p.lead", W.theme === "forest" ? "" : null, `Number ${t.rank} of ${t.of} ${region ? "regions in " + a.country.name : "countries"} by ${W.theme === "light" ? "growth" : W.theme === "forest" ? "area lost" : "area added"}.`) : null),
       topic(a.themes, a.names), big(m, W.theme), el("p.sub.range", sure(m, W.theme)), m.ok ? series(W.theme, a.detail.series[W.theme], a.years[W.theme], direction) : null,
       a.readings.length ? el("section.meaning", el("h2", "What it could mean"), el("p.hint", "Hypotheses from fixed rules. The explanations are not proven."), a.readings.map(reading)) : null,
       t.groups.map(group), everything(t.ranking, `All ${t.ranking.length} regions that can be measured`),

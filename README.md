@@ -1,6 +1,6 @@
 # atom121
 
-A map-based analysis tool for satellite imagery. It starts with the whole world in numbers: where land is built on, where forest is lost, where farmland moves, for every country and region. From there it leads down to single places, where you can compare images and measure what changed. It runs locally in the browser and uses only free data sources, most of them without an account.
+A map-based analysis tool for satellite imagery. It starts with the whole world in numbers: where land is built on, where nights get brighter or darker, where forest is lost, where farmland moves, for every country and region. From there it leads down to single places, where you can compare images and measure what changed. It runs locally in the browser and uses only free data sources, most of them without an account.
 
 The app shows measurements and states how reliable they are. Interpretations are kept separate and labelled as hypotheses: each one shows the measurement, possible explanations, what speaks against them and how often similar patterns came true in the past. Where a pattern did not beat guessing, the app says so and draws no conclusion from it. It gives no price forecasts and no buy or sell advice.
 
@@ -45,6 +45,7 @@ Nobody has to know where to look. The numbers come from complete world maps, pla
 | Theme | Source | Years |
 |---|---|---|
 | Built-up land, farmland | Impact Observatory land cover, Sentinel-2, 10 m | every year, 2018 to 2025 |
+| Light at night | Harmonized Nighttime Lights, VIIRS, about 1 km | every year, 2014 to 2025, growth from 2018 |
 | Forest loss | Global Forest Change, Landsat, 30 m | every year, 2001 to 2025 |
 | Longer view | GLAD GLCLUC, Landsat, 30 m | 2000 to 2020, every five years |
 | Second opinion | emissions from making cement, by country | 2000 to 2025 |
@@ -52,9 +53,10 @@ Nobody has to know where to look. The numbers come from complete world maps, pla
 - **Jumps in the source are not growth.** The land cover map rises between 2021 and 2022 in most countries at once. Growth is therefore measured inside 2018 to 2021 and inside 2022 to 2025, never across. 2017 is left out because its files were reduced in a different way.
 - **Grey means “cannot tell”.** A country or region gets a colour only if its change is clearly larger than its own scatter from year to year, corrected for the number of regions tested.
 - **Against own trend** compares the pace of 2022 to 2025 with 2018 to 2021, minus the shift that all countries share. For forest it compares 2023 to 2025 with the average of 2015 to 2022.
-- **What is still missing:** a check of the world total against images. `worldwide/check_sample.csv` holds a random sample of 400 squares for this. The places in `config/` and the visual test set were picked by hand and cannot answer that question.
+- **Light at night drifts.** In some years most countries get brighter at once, which is the sensor. The shared movement is taken out of the scatter, and the range of every country is widened by what may remain in the trend. North of 60 degrees nothing is reported because of aurora and snow. Growth of light ranks countries only partly like economic growth (rank correlation 0.50, World Bank, 2018 to 2024).
+- **What is still missing:** industry as a theme of its own (the server of the EU building data was down), and a check of the world total against images. `worldwide/check_sample.csv` holds a random sample of 400 squares for this. The places in `config/` and the visual test set were picked by hand and cannot answer that question.
 
-The finished numbers are in `static/world/`. The scripts in `worldwide/` compute them again from the sources (steps 1 to 4, about 380 GB are streamed, a few GB of memory, no graphics card, needs scipy, shapely, pyproj, tifffile, imagecodecs and mapshaper).
+The finished numbers are in `static/world/`. The scripts in `worldwide/` compute them again from the sources (files 1 to 4, about 380 GB are streamed, a few GB of memory, no graphics card, needs scipy, shapely, pyproj, tifffile, imagecodecs and mapshaper).
 
 ## How accurate is it?
 

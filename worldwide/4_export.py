@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np,pandas as pd,glob,json,os,shutil
 from metrics import *
+from shapely.geometry import shape
 OUT=str(Path(__file__).resolve().parent.parent/"static"/"world"); shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT+"/country")
 have_g=len(glob.glob("glad/*.npz"))>=280; have_l=len(glob.glob("loss/*.npz"))>=280; print("history",have_g,"loss",have_l)
 NC=len(CN)+1; cname={a:u.country[u.a3==a].iloc[0] for a in CN}
@@ -37,12 +38,29 @@ def forest(rep):
         sd=np.log(np.maximum(b,1e-6)).std(1,ddof=1); sd=np.sqrt((7*sd**2+7*np.nanmedian(sd[area>500])**2)/14); q=rep*4; srep=q[:,:,-3:].mean(2).std(1,ddof=1)/2
         se=np.sqrt(sd**2*(1/3+1/8)+(srep/n)**2*2)
         d=pd.DataFrame(dict(level=n,usual=us,area=area,pct=100*n/area,dev=100*(n/us-1),rate=n,rate_se=srep,pct_se=100*srep/area,latest=L[:,-1]))
-    d["enough"]=(area>100)&(us>.3); z=np.log(n/us)/se; d["sig"]=d.enough; d["dsig"]=sure(z,d.enough.values); d["z"]=z; return L,d
+    d["enough"]=(area>100)&(us>.3); z=np.log(n/us)/se; d["sig"]=d.enough; d["dsig"]=sure(z,d.enough.values,.1,14); d["z"]=z; return L,d
 if have_l:
     for lv in "rcw":
         M["forest",lv]=forest(HL[lv])
     M["forest","r"][1].loc[0,["enough","sig","dsig"]]=False; print("forest w",M["forest","w"][1].iloc[0].to_dict())
-TH=["built"]+(["forest"] if have_l else [])+["crops"]
+have_n=len([y for y in LY if os.path.exists(f"ntl/{y}.npz")])==12
+if have_n:
+    raw=np.stack([group((lambda s:s.reshape(len(s),-1).sum(1))(np.load(f"ntl/{y}.npz")["sum"]),r_of,NR) for y in LY],-1); raw[0]=0
+    raw*=100/raw.sum(0)[4:].mean(); LI=levels(raw)          # unit: percent of the light of the world
+    lc=np.log(np.maximum(LI["c"][LI["c"][:,4:].mean(1)>1e-3][:,3:],1e-9)); steps=np.median(np.diff(lc,axis=1),axis=0); drift=100*steps[1:].std(ddof=1)/np.sqrt(7)
+    t8=np.arange(8)-3.5; y8=lc[:,1:]-lc[:,1:].mean(1,keepdims=True); common=np.median(y8-(y8*t8).sum(1,keepdims=True)/42*t8,axis=0); print("light: common steps %",(100*steps).round(1),"drift",round(drift,2))
+    LAT={"c":np.zeros(NC),"r":np.zeros(NR)}
+    for f in json.load(open("countries.geojson"))["features"]:
+        if f["geometry"] and f["properties"]["a3"] in CN: LAT["c"][CN.index(f["properties"]["a3"])+1]=shape(f["geometry"]).representative_point().y
+    for f in json.load(open("regions.geojson"))["features"]:
+        if f["geometry"]: LAT["r"][f["properties"]["r"]]=shape(f["geometry"]).representative_point().y
+    LAT["c"][CN.index("RUS")+1]=0                          # most of its light is far south of its middle
+    for lv in "cr":
+        a=LI[lv]; d=light(a,common,drift); d.loc[0,"enough"]=False; d["enough"]&=(d.pct.abs()<40)&(LAT[lv]<60)   # aurora and snow light up the far north
+        mid=float(np.nanmedian(d.pace[d.enough])) if lv=="c" else M["light","c"][1].attrs["common"]; d.attrs["common"]=mid; d["dev"]=d.pace-mid
+        d["sig"]=sure(d.pct/d.pct_se,d.enough.values); d["dsig"]=sure(d.dev/d.pace_se,d.enough.values,.1); M["light",lv]=(a,d); print("light",lv,d.enough.sum(),d.sig.sum(),(d.sig&(d.rate<0)).sum(),d.dsig.sum())
+    wd=light(np.r_[LI["w"],LI["c"]],common*0,drift).iloc[0]; M["light","w"]=(LI["w"],wd); print("light world",wd.to_dict())
+TH=["built"]+(["light"] if have_n else [])+(["forest"] if have_l else [])+["crops"]
 C5=[2000,2005,2010,2015,2020]
 def rec(lv,i):
     o={}
@@ -51,6 +69,7 @@ def rec(lv,i):
         q=dict(level=f_(r.level),rate=f_(r.rate),rate_se=f_(r.rate_se,2),pct=f_(r.pct),pct_se=f_(r.pct_se,2),ok=bool(r.enough))
         if th=="forest": q.update(usual=f_(r.usual),area=f_(r.area),dev=f_(r.dev),latest=f_(r.latest),dsig=bool(r.dsig),sig=bool(r.sig))
         else: q.update(before=f_(r.pct_before),now=f_(r.pct_now),pace_se=f_(r.pace_se,2)); q.update(dev=f_(r.dev),dsig=bool(r.dsig),sig=bool(r.sig)) if lv!="w" else q.update(dev=f_(r.pace),dsig=False,sig=bool(abs(r.pct)>T8*r.pct_se))
+        if th=="light": q["total"]=f_(100*(a[i][-2:].mean()/a[i][4:6].mean()-1)) if a[i][4:6].min()>0 else None   # last two years against 2018 and 2019
         o[th]=q
     return o
 def detail(lv,i):
@@ -84,9 +103,8 @@ def spots(val,mask,n,least):
     return out
 order=np.argsort(cr,kind="stable"); 
 cc=c_of[cr]
-world=dict(years=dict(built=[2018,2025],forest=[2001,2025],crops=[2018,2025],history=C5),themes=TH,world={**rec("w",0),**detail("w",0)},countries=[],regions=[],spots=dict(built=spots(gr,cr>0,40,.05),**(dict(forest=spots(CL[:,1],cr>0,40,.5)) if have_l else {})))
+world=dict(years=dict(built=[2018,2025],forest=[2001,2025],crops=[2018,2025],light=[2014,2025],history=C5),themes=TH,world={**rec("w",0),**detail("w",0)},countries=[],regions=[],spots=dict(built=spots(gr,cr>0,40,.05),**(dict(forest=spots(CL[:,1],cr>0,40,.5)) if have_l else {})))
 geo=json.load(open("countries.geojson"));reg=json.load(open("regions.geojson"))
-from shapely.geometry import shape
 def box(g):
     s=shape(g); ps=list(s.geoms) if s.geom_type=="MultiPolygon" else [s]; big=max(ps,key=lambda p:p.area); ps=[p for p in ps if p.area>.08*big.area and abs(p.centroid.x-big.centroid.x)<70]
     b=np.array([p.bounds for p in ps]); c=big.representative_point(); return [round(float(v),2) for v in(b[:,0].min(),b[:,1].min(),b[:,2].max(),b[:,3].max())],[round(c.y,2),round(c.x,2)]
@@ -117,6 +135,13 @@ if have_g:
     g=HG["c"][:,:,:,7].sum(1); ok=b.enough.values&(g[:,3]>100); a=100*(g[ok,4]/g[ok,3]-1)/5
     from scipy.stats import spearmanr
     world["check"].update(countries=int(ok.sum()),agree=f_(spearmanr(a,b.pct_before[ok])[0],2),glad=f_(100*(g.sum(0)[4]/g.sum(0)[3]-1)/5,2),sentinel=f_(M["built","w"][1].pct_before,3)); print("check",world["check"])
+if have_n:
+    g={}
+    for z in json.load(open("gdp.json"))[1]:
+        if z["value"]: g.setdefault(z["countryiso3code"],{})[z["date"]]=z["value"]
+    d=M["light","c"][1]; pair=[(d.pct[i],100*(np.log(q["2024"])-np.log(q["2018"]))/6) for i,a in enumerate(CN,1) for q in[g.get({"KOS":"XKX","SDS":"SSD","PSX":"PSE"}.get(a,a),{})] if d.enough[i] and "2018" in q and "2024" in q]
+    from scipy.stats import spearmanr
+    world["check"].update(light_gdp=f_(spearmanr(*zip(*pair))[0],2),light_countries=len(pair),light_drift=f_(T8*drift,2)); print(world["check"])
 json.dump(world,open(OUT+"/world.json","w"),separators=(",",":"))
 for n,g,k in(("countries",geo,"a3"),("regions",reg,"r")):
     g["features"]=[dict(type="Feature",properties={"id":f["properties"][k],"name":f["properties"].get("name") or f["properties"]["country"],"a3":f["properties"]["a3"]},geometry=f["geometry"]) for f in g["features"] if f["geometry"] and f["properties"]["a3"]!="ATA"]

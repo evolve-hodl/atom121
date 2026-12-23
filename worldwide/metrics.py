@@ -41,6 +41,16 @@ def annual(rep,min_level):   # rep[n,4,8] km2 per replicate
         step=(np.log(a[:,4]/a[:,3])-(np.diff(np.log(a),axis=1)[:,[0,1,2,4,5,6]]).mean(1))*100
     d["step"]=step
     return a,d
-def sure(z,ok,q=.05):         # Benjamini-Hochberg: at most 5 % of the coloured areas are expected to be chance
-    p=np.where(ok,2*stats.t.sf(np.abs(np.nan_to_num(z)),8),1.); o=np.argsort(p); m=ok.sum(); w=p[o]<=q*np.arange(1,len(p)+1)/max(m,1); n=np.nonzero(w)[0].max()+1 if w.any() else 0
+def sure(z,ok,q=.05,dof=8):         # Benjamini-Hochberg: at most 5 % of the coloured areas are expected to be chance
+    p=np.where(ok,2*stats.t.sf(np.abs(np.nan_to_num(z)),dof),1.); o=np.argsort(p); m=ok.sum(); w=p[o]<=q*np.arange(1,len(p)+1)/max(m,1); n=np.nonzero(w)[0].max()+1 if w.any() else 0
     s=np.zeros(len(p),bool); s[o[:n]]=True; return s
+LY=np.arange(2014,2026)
+def light(a,common,drift):   # a[n,12] light per year, common[8] shared yearly movement 2018 to 2025 in log, drift in % a year
+    """Growth of light, 2018 to 2025. The sensors make most countries brighter or darker in the same year. That shared
+    movement is taken out before the scatter is measured, and what may remain of it in the trend widens the range."""
+    b=a[:,4:]*np.exp(-common); t=np.arange(8)-3.5; lev=b.mean(1); s=(b*t).sum(1)/42; v=((b-lev[:,None]-s[:,None]*t)**2).sum(1)/6
+    ok=lev>1e-3; k=np.polyfit(np.log(lev[ok]),np.log(np.maximum(v[ok],1e-15)),1); v=(v+np.exp(np.polyval(k,np.log(np.maximum(lev,1e-9))))*np.exp(.36))/2
+    with np.errstate(all="ignore"):
+        h=[(b[:,q]*x).sum(1)/5/b[:,q].mean(1)*100 for q in(A_,B_)]; e=100*np.sqrt(v/lev**2)
+        d=pd.DataFrame(dict(level=a[:,-3:].mean(1),rate=s,pct=100*s/lev,pct_se=np.sqrt(e**2/42+drift**2),pct_before=h[0],pct_now=h[1],pace=h[1]-h[0],pace_se=e*np.sqrt(2/5),enough=ok&(lev>0)))
+    d["rate_se"]=d.pct_se*lev/100; return d

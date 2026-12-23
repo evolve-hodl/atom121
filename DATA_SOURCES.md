@@ -64,6 +64,8 @@ No own model and no training. All sources allow commercial use with attribution.
 |---|---|---|
 | Impact Observatory annual land cover 10 m, 2018 to 2025 (public bucket `io-10m-annual-lulc`) | built-up land and farmland per year | CC BY 4.0 |
 | Hansen/UMD Global Forest Change v1.13 | forest loss per year | CC BY 4.0 |
+| Harmonized Nighttime Lights 1992 to 2025 (Chiovelli, Michalopoulos, Papaioannou and Regan 2026, Zenodo 20558766) | light at night per year | CC BY 4.0 |
+| World Bank, GDP at constant prices | only to test how far light follows the economy | CC BY 4.0 |
 | GLAD GLCLUC v2, 2000 to 2020 (Potapov et al. 2022) | longer view | CC BY |
 | Global Carbon Budget, cement, via Our World in Data | second opinion on building activity | CC BY 4.0 |
 | Natural Earth | borders and names. Crimea is counted as Ukraine | public domain |
