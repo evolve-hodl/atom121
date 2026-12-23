@@ -29,7 +29,7 @@ WORLD_LIMITS = {
               "The map maker changed its method between 2021 and 2022. The app leaves this step out, so the total from the first to the last year must not be read as growth.",
               "Scattered villages are partly missed. Where they become denser, the map can suddenly count them, which makes growth in rural Africa and South Asia look faster than it is."],
     "light": ["The sensors themselves drift: in some years most countries get brighter at once. The ranges include this, and comparing countries is safer than reading one number alone.",
-              "Light follows activity, power supply and lamps together. Modern LED lamps give off blue light that the satellite hardly sees, so a city can look darker although it is not.",
+              "Light follows activity, power supply and lamps together. It gave no head start over official economic figures in a test on past years, and in 2022 and 2023 it fell in European countries whose economy was growing. Modern LED lamps give off blue light that the satellite hardly sees, so a city can look darker although it is not.",
               "Gas flares and large fires shine too. North of 60 degrees, aurora and snow drown the lamps, so nothing is reported there. The light of a city also spills into its neighbourhood."],
     "forest": ["Loss means that tall trees disappeared in that year: logging, fire, storm, farming or building. The satellite does not tell which. Planted forests are included, and there the trees usually grow back.",
                "Regrowth is not subtracted. This is loss, not the net change in forest area.",
@@ -179,7 +179,7 @@ def headline(theme: str, d: dict) -> dict:
         clear = [c for c in countries if c[theme]["sig"]]
         up = sum(c[theme]["pct"] > 0 for c in clear)
         return {"title": f"The world's nights get brighter by about {m['pct']:.0f}% a year" if m["sig"] and m["pct"] > 0 else "The world's nights show no clear change",
-                "lead": f"{up} countries clearly get brighter and {len(clear) - up} darker, of {sum(c[theme]['ok'] for c in countries)} that can be measured. Lights follow activity and power supply, so a country that goes dark is worth a closer look."}
+                "lead": f"{up} countries clearly get brighter and {len(clear) - up} darker, of {sum(c[theme]['ok'] for c in countries)} that can be measured. This shows visible change, not the state of the economy: a country also gets darker when it saves energy or changes its lamps."}
     size = alike(abs(m["rate"]), countries)
     like = f"That is about the area of {size}, year after year." if size else ""
     if theme == "built":
@@ -241,7 +241,7 @@ def readings(a: dict, detail: dict, cement: list | None = None) -> list[dict]:
             [f"Built-up land still grows by {percent(b['pct'], False)} a year" if grows(b) else None])
     if grows(b) and n.get("ok") and n.get("sig") and n["pct"] > 0:
         add("More building and more light", f"Built-up land {percent(b['pct'])} a year, light at night {percent(n['pct'])} a year.",
-            "Two independent satellites point the same way, which fits growing towns and more activity. New power lines to places that were already there also add light.")
+            "Two independent satellites point the same way, which fits growing towns. New power lines to places that were already there also add light.")
     if f.get("ok") and f.get("dsig"):
         up = f["dev"] > 0
         add("Much more forest is lost than usual" if up else "Less forest is lost than usual", f"{number(f['rate'])} km² a year in 2023 to 2025, {number(f['usual'])} km² a year in 2015 to 2022.",
