@@ -9,6 +9,7 @@ and metadata (date, satellite, cloud cover).
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import numpy as np
@@ -21,6 +22,8 @@ from rasterio.crs import CRS
 from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform, transform_bounds
 from rasterio.windows import from_bounds
+
+from atom import cache
 
 STAC_URL = "https://planetarycomputer.microsoft.com/api/stac/v1"
 
@@ -256,6 +259,83 @@ def load_scene(item, lat: float, lon: float, radius_km: float, sensor: str) -> d
             "resolution_m": s["resolution_m"],
         },
     }
+
+
+def _sun(item) -> list[float] | None:
+    """Elevation and azimuth of the sun in degrees (Sentinel-2)."""
+    p = item.properties
+    return [round(90 - p["s2:mean_solar_zenith"], 1), round(p["s2:mean_solar_azimuth"], 1)] if {"s2:mean_solar_zenith", "s2:mean_solar_azimuth"} <= set(p) else None
+
+
+def _days_apart(a: int, b: int) -> int:
+    return min(abs(a - b), 365 - abs(a - b))
+
+
+def same_season(scenes: list[list], lat: float) -> list[list]:
+    """Scenes of two years -> both lists sorted so that clear scenes from the same time of the year come first.
+    That time is the one with the clearest pair, close to midsummer outside the tropics."""
+    day = lambda i: i.datetime.timetuple().tm_yday
+    clouds = lambda i: i.properties.get("eo:cloud_cover", 100)
+    summer = 196 if lat > 15 else 15 if lat < -15 else None
+    first, _ = min(((a, b) for a in scenes[0] for b in scenes[1]),
+                   key=lambda q: clouds(q[0]) + clouds(q[1]) + 0.5 * _days_apart(day(q[0]), day(q[1])) + (0.15 * _days_apart(day(q[0]), summer) if summer else 0))
+    return [sorted(s, key=lambda i: clouds(i) + 0.5 * _days_apart(day(i), day(first))) for s in scenes]
+
+
+def matching_images(lat: float, lon: float, since: int, until: int, radius_km: float, count: int = 3, attempts: int = 12) -> tuple[list[dict], list[dict]] | None:
+    """Up to `count` clear Sentinel-2 images of each of the two years, taken at about the same time of the year. None if a year has no clear image."""
+    place = (round(lat, 4), round(lon, 4), radius_km)
+    key = cache.slug("matching", *place, since, until, count)
+    over = date.today().year > until
+    chosen = cache.load_json("matching", key) if over else None
+    if chosen:
+        stored = [[cache.load_image(cache.slug("scene", *place, i)) for i in ids] for ids in chosen]
+        if all(b and not b.get("empty") for s in stored for b in s):
+            return tuple(stored)
+    scenes = []
+    for year in (since, until):
+        found = catalog().search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{year}-01-01/{year}-12-31",
+                                 query={"eo:cloud_cover": {"lt": 40}}, limit=200).items()
+        days = {}  # neighbouring tiles show the same day: the fuller one counts
+        for i in sorted(found, key=lambda i: i.properties.get("s2:nodata_pixel_percentage", 0)):
+            days.setdefault(i.datetime.date(), i)
+        scenes.append(list(days.values()))
+    if not all(scenes):
+        return None
+
+    def load(item):
+        name = cache.slug("scene", *place, item.id)
+        image = cache.load_image(name)
+        if image is None:
+            side = max(16, round(200 * radius_km))
+            classes = _read_window_area(item.assets["SCL"].href, bbox_around_point(lat, lon, radius_km), (side, side), Resampling.nearest)
+            clear = 1 - _keep_bright_roofs(_mask_invalid(classes, "sentinel2"), classes).mean()  # one small read instead of seven for a cloudy scene
+            image = load_scene(item, lat, lon, radius_km, "sentinel2") if clear >= 0.85 else {"empty": True}
+            if "meta" in image:
+                image["meta"]["sun"] = _sun(item)
+            cache.save_image(name, image if "meta" in image else None)
+        return image if "meta" in image and image["meta"]["valid_share"] >= 0.85 else None
+    out, failed = [], None
+    for year in same_season(scenes, lat):
+        got = []
+        for k in range(0, min(len(year), attempts), count):
+            with ThreadPoolExecutor(count) as pool:
+                for job in [pool.submit(load, i) for i in year[k:k + count]]:
+                    try:
+                        got += [b for b in [job.result()] if b]
+                    except Exception as e:  # a single broken scene should not stop everything
+                        print(f"[satellite] {e!r}", flush=True)
+                        failed = e
+            if len(got) >= count:
+                break
+        out.append(got[:count])
+    if not all(out):
+        if failed:
+            raise RuntimeError(f"no scene could be read at {lat}, {lon}") from failed
+        return None
+    if over and not failed:
+        cache.save_json("matching", key, [[b["meta"]["id"] for b in s] for s in out])
+    return tuple(out)
 
 
 def complement(image: dict, lat: float, lon: float) -> bool:

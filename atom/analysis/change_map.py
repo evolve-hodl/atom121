@@ -97,6 +97,7 @@ COLORS = {
     "newly_built": (230, 40, 40), "vegetation_lost": (245, 200, 30), "vegetation_gained": (40, 200, 70),
     "water_gained": (40, 120, 255), "water_lost": (170, 60, 220),
 }
+UNSURE_COLOR, UNSURE_NAME = (250, 175, 165), "Looks new, not confirmed"
 COLOR_NAMES = {"newly_built": "Newly built-up", "vegetation_lost": "Vegetation lost", "vegetation_gained": "New vegetation",
              "water_gained": "New water", "water_lost": "Water lost"}
 LAND_COLORS = {"forest": (38, 115, 60), "grass": (150, 190, 90), "cropland": (235, 200, 90), "built": (225, 70, 60), "bare": (175, 150, 125), "water": (50, 130, 230)}

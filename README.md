@@ -16,7 +16,7 @@ cd atom121
 
 The script creates the Python environment on first launch and opens http://localhost:8522.
 
-**Not included in this repository:** the trained model weights (`models/*.pt` and `models/*.ts`, about 120 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
+**Not included in this repository:** the trained model weights (`models/*.pt`, `models/*.ts` and `models/*.npz`, about 120 MB) and the `data/` folder (cache and training data). Without the weights the app still runs, but falls back to simple spectral rules that are much less accurate. The scripts in `training/` show how the models were trained.
 
 ## Pages
 
@@ -96,7 +96,26 @@ Measured on locations the models had never seen:
 | Buildings on NAIP aerial images (1 m, USA) | 89 % of pixels correct in Delaware. Buildings: 77 % precision, 89 % recall (F1 0.83). Bare soil is weak (F1 0.17) |
 | Residential vs commercial zones, Sentinel-2 | Where buildings stand, 87 % of pixels get the right use. Commercial: 48 % precision, 35 % recall (Spain, Southeast Asia). Commercial area follows the EU value for 2020 at the 20 test locations (correlation 0.80) |
 | New roofs (trial), Sentinel-2, outside Europe and the US | 56 % precision, 41 % recall in countries it never saw (59 % and 48 % with radar, which the app does not use yet). Misses large bright halls, so it is only a second layer |
-| New construction, Sentinel-2 | 53 % precision, 56 % recall in 9 test cities. The previous rule-based method reached 8 % and 7 % |
+| New construction from several kinds of data (from 2017) | 80 % precision, 65 % recall at 116 places worldwide, see below |
+| New construction, images only (used where the one above has no data) | 53 % precision, 56 % recall in 9 test cities, 53 % and 40 % at the 116 places |
+
+### New construction from several kinds of data
+
+One satellite image can mislead: low sun, a dry month or wet ground look like change. `atom/combined.py` therefore looks at four things at once: up to three image pairs of the same season with two infrared bands, the position of the sun, light at night in both years, and how far the yearly AlphaEarth embeddings moved, which sum up all optical, thermal and radar images of a year. Coordinates are left out on purpose, the model would learn places by heart. It is a set of small decision trees, needs no graphics card and was trained on open data that permits commercial use.
+
+Measured at 85 places worldwide that lie far from the training places of all models (2018 against 2023, 6.6 km² each), and with three independent sources of other kinds:
+
+| | False patches per place | New building areas found | Marked land that is really new | New land found | False patches: USA | Netherlands | Africa, Asia, Latin America |
+|---|---|---|---|---|---|---|---|
+| All data | 4.7 | 90 % | 80 % | 73 % | 1.6 | 2.9 | 0.7 |
+| Running year, the last embeddings are a year old | 5.4 | 87 % | 80 % | 70 % | 2.0 | 4.0 | 1.1 |
+| Sentinel-2 images only | 11.2 | 90 % | 69 % | 67 % | 7.8 | 13.3 | 3.4 |
+| Older model | 10.6 | 86 % | 54 % | 41 % | 24.8 | 3.4 | 3.2 |
+
+- **The right answers were drawn by an AI model** on satellite images, with coarse outlines, not by people on the ground. Which data to combine was decided at the same places, so the numbers may be slightly flattering. The 99 places in the USA were added at the end and point the same way.
+- **Single houses are mostly too small.** Building registers count each of them, and there it finds only 15 % (Netherlands) and 2 % (Africa, Asia and Latin America) of all new building areas. The trial layer for new roofs is a little better at that.
+- **The running year is less certain**, because its embeddings come out after the year has ended. Those of the year before are used, and what was built since has to show clearly in the images.
+- The older model still steps in for single months and where clear images of the same season are missing. There, an area counts only if the embeddings moved as well (`atom/second_opinion.py`), the rest is shown as “looks new, not confirmed”.
 
 ### Do the interpretation rules hold up?
 
@@ -142,6 +161,7 @@ Refresh all sites without the user interface (takes hours on a slow connection, 
 ## Known limitations
 
 - One image per year in the long-term series. Seasons, drought and snow can look like change.
+- New single houses are mostly missed, whole new quarters of very small houses sometimes too.
 - Bare soil, construction sites, open-pit mines and desert are hard to tell apart.
 - Landsat 5/7 and 8/9 measure slightly differently, so a small jump around 2013 may not be real.
 - The split between residential and commercial buildings (EU GHSL data) ends in 2020, and the 2020 value is extrapolated by the provider.
@@ -162,6 +182,8 @@ atom/findings.py        turns all measurements into ranked findings with hypothe
 atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
+atom/combined.py        new construction from images, sun, light at night and yearly embeddings at once
+atom/second_opinion.py  whether a place changed at all, from the yearly AlphaEarth embeddings
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses, with their track record
 tests/                  checks for the rules and texts: python -m pytest tests

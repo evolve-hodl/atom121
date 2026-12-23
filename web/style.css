@@ -248,6 +248,7 @@ details .plain { margin-top: 8px; }
 
 /* Results */
 .result { margin-top: 16px; }
+.result > p + p { margin-top: 8px; }
 .result .segments { margin: 14px 0; flex-wrap: wrap; }
 .problem { background: var(--wash); padding: 12px 16px; border-radius: var(--r-in); }
 .problem .link { font-weight: 600; margin-left: 4px; }

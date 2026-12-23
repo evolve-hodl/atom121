@@ -1,0 +1,281 @@
+{
+ "threshold": 0.54,
+ "threshold_running_year": 0.46,
+ "threshold_without_change": 0.24,
+ "test": {
+  "thresholds": {
+   "all data": 0.54,
+   "running year": 0.46,
+   "without change": 0.24,
+   "Sentinel-2 only": 0.14
+  },
+  "checked by eye": {
+   "all places": {
+    "all data": {
+     "areas_found": 0.816,
+     "false_areas_per_place": 4.205,
+     "precision": 0.796,
+     "recall": 0.647,
+     "f1": 0.714,
+     "places": 116.0
+    },
+    "running year": {
+     "areas_found": 0.788,
+     "false_areas_per_place": 4.858,
+     "precision": 0.789,
+     "recall": 0.622,
+     "f1": 0.695,
+     "places": 116.0
+    },
+    "without change": {
+     "areas_found": 0.833,
+     "false_areas_per_place": 6.683,
+     "precision": 0.752,
+     "recall": 0.624,
+     "f1": 0.682,
+     "places": 116.0
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.888,
+     "false_areas_per_place": 10.529,
+     "precision": 0.681,
+     "recall": 0.596,
+     "f1": 0.635,
+     "places": 116.0
+    },
+    "new construction model": {
+     "areas_found": 0.882,
+     "false_areas_per_place": 10.22,
+     "precision": 0.526,
+     "recall": 0.404,
+     "f1": 0.457,
+     "places": 116
+    },
+    "new roofs model": {
+     "areas_found": 0.709,
+     "false_areas_per_place": 5.04,
+     "precision": 0.832,
+     "recall": 0.154,
+     "f1": 0.26,
+     "places": 116
+    }
+   },
+   "far from the training of the old models": {
+    "all data": {
+     "areas_found": 0.897,
+     "false_areas_per_place": 4.727,
+     "precision": 0.8,
+     "recall": 0.733,
+     "f1": 0.765,
+     "places": 85.0
+    },
+    "running year": {
+     "areas_found": 0.871,
+     "false_areas_per_place": 5.44,
+     "precision": 0.795,
+     "recall": 0.697,
+     "f1": 0.743,
+     "places": 85.0
+    },
+    "without change": {
+     "areas_found": 0.878,
+     "false_areas_per_place": 7.219,
+     "precision": 0.767,
+     "recall": 0.73,
+     "f1": 0.748,
+     "places": 85.0
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.904,
+     "false_areas_per_place": 11.152,
+     "precision": 0.691,
+     "recall": 0.674,
+     "f1": 0.682,
+     "places": 85.0
+    },
+    "new construction model": {
+     "areas_found": 0.861,
+     "false_areas_per_place": 10.62,
+     "precision": 0.537,
+     "recall": 0.411,
+     "f1": 0.465,
+     "places": 85
+    },
+    "new roofs model": {
+     "areas_found": 0.713,
+     "false_areas_per_place": 4.81,
+     "precision": 0.842,
+     "recall": 0.166,
+     "f1": 0.278,
+     "places": 85
+    }
+   }
+  },
+  "other sources": {
+   "netherlands": {
+    "all data": {
+     "areas_found": 0.146,
+     "false_areas_per_place": 2.9,
+     "precision": 0.1,
+     "recall": 0.217,
+     "f1": 0.136,
+     "places": 106
+    },
+    "running year": {
+     "areas_found": 0.156,
+     "false_areas_per_place": 4.05,
+     "precision": 0.077,
+     "recall": 0.244,
+     "f1": 0.117,
+     "places": 106
+    },
+    "without change": {
+     "areas_found": 0.165,
+     "false_areas_per_place": 8.2,
+     "precision": 0.039,
+     "recall": 0.28,
+     "f1": 0.069,
+     "places": 106
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.206,
+     "false_areas_per_place": 13.33,
+     "precision": 0.025,
+     "recall": 0.35,
+     "f1": 0.047,
+     "places": 106
+    },
+    "new construction model": {
+     "areas_found": 0.166,
+     "false_areas_per_place": 3.44,
+     "precision": 0.056,
+     "recall": 0.255,
+     "f1": 0.091,
+     "places": 106
+    },
+    "new roofs model": {
+     "areas_found": 0.168,
+     "false_areas_per_place": 2.57,
+     "precision": 0.158,
+     "recall": 0.191,
+     "f1": 0.173,
+     "places": 106
+    }
+   },
+   "open_buildings": {
+    "all data": {
+     "areas_found": 0.016,
+     "false_areas_per_place": 0.7,
+     "precision": 0.239,
+     "recall": 0.075,
+     "f1": 0.114,
+     "places": 100
+    },
+    "running year": {
+     "areas_found": 0.02,
+     "false_areas_per_place": 1.1,
+     "precision": 0.206,
+     "recall": 0.081,
+     "f1": 0.117,
+     "places": 100
+    },
+    "without change": {
+     "areas_found": 0.02,
+     "false_areas_per_place": 1.45,
+     "precision": 0.175,
+     "recall": 0.076,
+     "f1": 0.106,
+     "places": 100
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.028,
+     "false_areas_per_place": 3.44,
+     "precision": 0.112,
+     "recall": 0.098,
+     "f1": 0.104,
+     "places": 100
+    },
+    "new construction model": {
+     "areas_found": 0.043,
+     "false_areas_per_place": 3.16,
+     "precision": 0.078,
+     "recall": 0.109,
+     "f1": 0.091,
+     "places": 100
+    },
+    "new roofs model": {
+     "areas_found": 0.05,
+     "false_areas_per_place": 0.83,
+     "precision": 0.488,
+     "recall": 0.123,
+     "f1": 0.196,
+     "places": 100
+    }
+   },
+   "usa": {
+    "all data": {
+     "areas_found": 0.127,
+     "false_areas_per_place": 1.55,
+     "precision": 0.193,
+     "recall": 0.178,
+     "f1": 0.185,
+     "places": 99
+    },
+    "running year": {
+     "areas_found": 0.126,
+     "false_areas_per_place": 2.02,
+     "precision": 0.165,
+     "recall": 0.176,
+     "f1": 0.17,
+     "places": 99
+    },
+    "without change": {
+     "areas_found": 0.148,
+     "false_areas_per_place": 2.85,
+     "precision": 0.171,
+     "recall": 0.212,
+     "f1": 0.189,
+     "places": 99
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.197,
+     "false_areas_per_place": 7.83,
+     "precision": 0.105,
+     "recall": 0.256,
+     "f1": 0.149,
+     "places": 99
+    },
+    "new construction model": {
+     "areas_found": 0.301,
+     "false_areas_per_place": 24.81,
+     "precision": 0.027,
+     "recall": 0.219,
+     "f1": 0.048,
+     "places": 99
+    },
+    "new roofs model": {
+     "areas_found": 0.082,
+     "false_areas_per_place": 4.91,
+     "precision": 0.161,
+     "recall": 0.085,
+     "f1": 0.111,
+     "places": 99
+    }
+   }
+  }
+ },
+ "inputs": [
+  "colours",
+  "light",
+  "night",
+  "change"
+ ],
+ "models": 3,
+ "training_windows": 928,
+ "years": [
+  2018,
+  2023
+ ],
+ "trained_on": "CPU, not on Kaggle",
+ "data": "Sentinel-2 (Copernicus), Impact Observatory annual land cover (CC BY 4.0), Global Forest Change (Hansen/UMD, CC BY 4.0), Global Renewables Watch (Microsoft, MIT), AlphaEarth Foundations Satellite Embedding (Google and Google DeepMind, CC BY 4.0), VIIRS night light (World Bank Light Every Night, CC BY 4.0)"
+}

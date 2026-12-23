@@ -141,7 +141,7 @@ function measureForm(slot, place, no, sizes) {
     e.preventDefault();
     if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
     button.disabled = true; place.radius_km = size ? +size.value : place.radius_km;
-    fill(out, busy("Comparing satellite images", "Up to six images are loaded. This takes one to two minutes for a new place. You can keep using the map."));
+    fill(out, busy("Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded. This takes a few minutes for a new place. You can keep using the map."));
     try {
       const r = await job("measure", { lat: place.lat, lon: place.lon, radius_km: place.radius_km, since: +since.value, until: +until.value }, () => no === S.no);
       if (r && no === S.no) { result(out, r, +since.value, +until.value); enter(out); }
@@ -155,11 +155,11 @@ function measureForm(slot, place, no, sizes) {
 function result(out, r, since, until) {
   const c = r.changed, built = c.newly_built, names = Object.keys(r.images);
   // Two independent models look at this. When they differ a lot, the single number would claim too much.
-  const net = Math.max(0, ...Object.entries(r.areas).filter(([n]) => n === "Built-up").map(([, a]) => a.after - a.before)), unsure = built >= .05 && built > 2 * net + .05;
-  const sentence = unsure ? `Uncertain: between ${fmt(net, 1)} and ${fmt(built, 1)} km² newly built from ${since} to ${until}` : built >= .05 ? `${fmt(built, built < 10 ? 2 : 0)} km² newly built between ${since} and ${until}` : `Hardly anything newly built between ${since} and ${until}`;
+  const net = Math.max(0, ...Object.entries(r.areas).filter(([n]) => n === "Built-up").map(([, a]) => a.after - a.before)), all = r.combined, unsure = !all && built >= .05 && built > 2 * net + .05;
+  const sentence = unsure ? `Uncertain: between ${fmt(net, 1)} and ${fmt(built, 1)} km² newly built from ${since} to ${until}` : built >= .05 ? `${fmt(built, built < 10 ? 2 : 0)} km² newly ${all ? "developed" : "built"} between ${since} and ${until}` : `Hardly anything newly ${all ? "developed" : "built"} between ${since} and ${until}`;
   const show = k => { S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
-  const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01);
-  fill(out, el("h3", sentence), unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, el("p", `Images from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
+  const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01), second = r.second_opinion, open = second?.not_confirmed_km2 ?? 0;
+  fill(out, el("h3", sentence), open >= .05 ? el("p", `Another ${fmt(open, open < 10 ? 2 : 0)} km² look new in the images, but hardly changed in a second source that sums up all optical and radar images of ${second.since} and of ${second.until}.`, second.complete ? null : ` It ends in ${second.until}, so what was built later cannot be confirmed yet.`) : null, unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, all ? el("p", `Newly developed land means buildings, roads, building sites and solar parks. It was judged from ${all.before.length === 1 ? "one image pair" : `${all.before.length} image pairs`} of the same season${all.night ? `, light at night${all.night[1] < until ? ` (until ${all.night[1]})` : ""}` : ""}${all.change ? " and a yearly summary of all optical and radar images" : ""}.`, all.change === until ? null : all.change ? ` The summary of ${until} is not out yet, so the one of ${all.change} was used. What was built since then is found less often.` : " The yearly summary is missing here, so expect more false patches.") : null, el("p", `${all ? "Everything else: images" : "Images"} from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
     segments("Shown on the map", names.map(k => [k, k]), "Change", show),
     el("div.bars", Object.entries(r.areas).map(([n, a]) => { const d = a.after - a.before, w = Math.abs(d) / biggest * 50; return el("div", el("span", n), el("div.track", el("i", { style: `width:${w}%;${d < 0 ? "right:50%" : "left:50%"};background:${colorOf(d < 0 ? "down" : "up")}` })), el("b", `${fmt(d, 2, true)} km²`)); })),
     el("p.record", el("b", "Reliability: "), r.accuracy, " Check the coloured areas against the aerial images."));

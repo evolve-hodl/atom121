@@ -1,13 +1,21 @@
 """One worldwide model of construction with three outputs per pixel: new building, newly developed land, cleared land.
 
   world_change_training.py [steps] [hours]
-      ATOM_EXTRA=1 also gives the model the sun's elevation and azimuth of both images and the time of year (comparison run).
+      ATOM_EXTRA=light           also gives the model the sun's elevation and azimuth of both images and the time of year ("1" means the same)
+      ATOM_EXTRA=evidence        also gives it the night light of both years and the change that AlphaEarth saw
+      ATOM_EXTRA=light,evidence  both (comparison run)
 
 Data: world_change_data.py. Network: the one of new_buildings_training.py (TerraMind tiny, started from the land cover model),
 with three outputs instead of one. Each output learns only where its source knows the answer (255 = unknown).
+
+Answers are checked first: "developed" and "cleared" come from two yearly land cover maps, and at the 116 places checked by eye only 46 % of
+the pixels called newly developed really were new. Where AlphaEarth saw no change (world_change_evidence.py), such an answer is now unknown:
+73 % are right then. "building" stays as it is, because single houses are too small for the 40 m pixels of that check.
+The validation uses the same checked answers. AlphaEarth is part of them, so the validation makes ATOM_EXTRA=evidence look too good.
+Only the worldwide test can tell whether the extra layers help. They are left out at random while training, so the model also works without.
 Training stops after `hours` and continues from its checkpoint when started again (loop.train), so it can run in stages.
 Validation: about one in eight map cells of 0.3 degrees, chosen by the cell alone (split.py), so it stays the same between stages.
-The real test is the worldwide test on the Mac (world_test_evaluate.py); its places are kept out of the data.
+The real test is the worldwide test on the Mac (world_change_evaluate.py); its places are kept out of the data.
 """
 import json
 import os
@@ -24,22 +32,23 @@ from backbone_comparison import N, W, prepare  # noqa: E402
 from loop import DEVICE, full, half, train  # noqa: E402
 from new_buildings_training import NewBuildings, at, best_f1, block, new_net, radar_input  # noqa: E402
 from split import held_out  # noqa: E402
+from world_change_layers import LAYERS, backwards, check_answers, evidence_input, extra_layers, leave_out, load_evidence  # noqa: E402
 
 D = W / "data/training/world_change"
 OUTPUTS = ("building", "developed", "cleared")
-EXTRA = os.environ.get("ATOM_EXTRA") == "1"
+EXTRA = extra_layers(os.environ.get("ATOM_EXTRA", ""))
+EVIDENCE = load_evidence(D / "evidence.npz")
 BATCH = 8
 
 
 class WorldChange(NewBuildings):
-    """As NewBuildings, but three outputs, and optionally six more input layers that are constant over the image:
-    sin and cos of the sun's elevation and azimuth difference between the images, and of the time of year."""
+    """As NewBuildings, but three outputs, and optionally more input layers next to the radar (extra: names of the groups in LAYERS)."""
 
-    def __init__(self, land_cover, extra: bool):
+    def __init__(self, land_cover, extra: tuple[str, ...]):
         super().__init__(land_cover)
         self.extra = extra
         if extra:
-            self.r1 = block(5 + 6, 32)
+            self.r1 = block(5 + sum(LAYERS[k] for k in extra), 32)
         self.head[-1] = nn.Conv2d(32, len(OUTPUTS), 1)
 
     def forward(self, optical, radar):
@@ -54,7 +63,7 @@ class WorldChange(NewBuildings):
         return self.head(torch.cat([fa - fb, fa, fb, oa, ob, r], 1))
 
 
-def extra_input(sun0, sun1, day0, day1, shape) -> np.ndarray:
+def light_input(sun0, sun1, day0, day1, shape) -> np.ndarray:
     """Six constant layers: sun elevation of both images, their azimuth difference and the time of year of both, as sin/cos."""
     e0, e1 = np.radians(sun0[0]), np.radians(sun1[0])
     v = [np.sin(e0), np.sin(e1), np.cos(np.radians(sun1[1] - sun0[1])), np.sin(2 * np.pi * day0 / 365.25), np.cos(2 * np.pi * day0 / 365.25),
@@ -68,21 +77,24 @@ def day_of_year(d: str) -> int:
 
 
 def read(p, z=None):
-    """One image per year (a random one of the stored ones while training, the first otherwise), radar, extra layers and the answers."""
+    """One image per year (a random one of the stored ones while training, the first otherwise), radar, extra layers and the checked answers."""
     d = np.load(p)
     i = 0 if z is None else z.integers(len(d["before"]))
     j = 0 if z is None else z.integers(len(d["after"]))
     a, b = d["before"][i].astype(np.float32), d["after"][j].astype(np.float32)
     y = np.stack([d[k] for k in OUTPUTS]).copy()
     y[:, np.isnan(a[0]) | np.isnan(b[0])] = 255
+    evidence = EVIDENCE.get(Path(p).name)
+    y = check_answers(y, evidence)
     r = d["radar"]
     suns, days = (d["sun_before"][i], d["sun_after"][j]), (day_of_year(d["dates_before"][i]), day_of_year(d["dates_after"][j]))
-    return a, b, (r.astype(np.float32).reshape(4, *y.shape[1:]) if r.size else None), extra_input(*suns, *days, y.shape[1:]), y, suns, days
+    e = {"light": light_input(*suns, *days, y.shape[1:]), "evidence": evidence_input(evidence, float(d["lat"]), y.shape[1:])}
+    return a, b, (r.astype(np.float32).reshape(4, *y.shape[1:]) if r.size else None), e, y, suns, days
 
 
-def side_input(r, e, shape):
-    q = radar_input(r, shape)
-    return np.concatenate([q, e]) if EXTRA else q
+def side_input(r, e: dict, shape, extra=EXTRA):
+    """Radar and the chosen extra layers. What is missing in e stays 0, which means unknown."""
+    return np.concatenate([radar_input(r, shape), *(e.get(k, np.zeros((LAYERS[k], *shape), np.float32)) for k in extra)])
 
 
 def predict(net, a, b, q, m, s) -> np.ndarray:
@@ -113,9 +125,13 @@ def main():
     cell = lambda p: tuple(int(float(v) // 0.3) for v in p.stem.split("_"))  # neighbouring windows never end up on both sides
     held = held_out(map(cell, files), 8)
     val, files = [p for p in files if cell(p) in held], [p for p in files if cell(p) not in held]
-    name = "world_change_extra" if EXTRA else "world_change"
-    print(f"{DEVICE}: {len(files)} windows for training, {len(val)} for validation, {steps} steps, extra inputs: {EXTRA},",
+    name = "_".join(["world_change", *EXTRA])
+    checked = sum(p.name in EVIDENCE for p in files + val)
+    print(f"{DEVICE}: {len(files)} windows for training, {len(val)} for validation, {steps} steps, extra inputs: {', '.join(EXTRA) or 'none'},",
           "starting from the land cover model" if warm else "starting from TerraMind only", flush=True)
+    print(f"answers checked with AlphaEarth: {checked} of {len(files) + len(val)} windows" if checked else f"{D / 'evidence.npz'} is missing: answers are used unchecked", flush=True)
+    if "evidence" in EXTRA and not checked:
+        sys.exit("ATOM_EXTRA=evidence needs that file, see world_change_evidence.py")
 
     def fetch(i):
         z = np.random.default_rng(i)
@@ -127,15 +143,15 @@ def main():
                 if (y[:, i0:i0 + N, j0:j0 + N] == 1).sum() > 60:
                     break
             cut = lambda v: v[..., i0:i0 + N, j0:j0 + N]
-            a, b, y, e, r = cut(a), cut(b), cut(y).copy(), cut(e), None if r is None else cut(r)
+            a, b, y, e, r = cut(a), cut(b), cut(y).copy(), {k: cut(v) for k, v in e.items()}, None if r is None else cut(r)
             if z.random() < 0.15:  # the other way round nothing was built or cleared
                 a, b, r = b, a, None if r is None else r[[2, 3, 0, 1]]
                 y[1:][y[1:] == 0] = 255  # may hide the opposite change (bare to green, built to bare), which now runs forwards
                 y[y == 1] = 0
-                if EXTRA:
-                    e = extra_input(*light_of[::-1], *days[::-1], y.shape[1:])
+                e = {"light": light_input(*light_of[::-1], *days[::-1], y.shape[1:]), "evidence": backwards(e["evidence"])}
             light = lambda v: v * (1 + 0.1 * z.standard_normal() + 0.04 * z.standard_normal((6, 1, 1))) + 0.01 * z.standard_normal()
             a, b = prepare(light(a), m, s), prepare(light(b), m, s)
+            e["evidence"] = leave_out(e["evidence"], np.random.default_rng([i, len(O)]))  # own dice, so that all runs see the same crops
             q = side_input(None if r is None or z.random() < 0.33 else r + z.normal(0, 0.4, (4, 1, 1)).astype(np.float32), e, y.shape[1:])
             if q[4, 0, 0] and z.random() < 0.3:  # a cloud over one of the images
                 h, w = z.integers(40, 180, 2)
@@ -160,11 +176,11 @@ def main():
             total = total + bce + 1 - (2 * (p * t).sum() + 1) / (p.sum() + (t * g).sum() + 1)
         return total
 
-    def pairs(n, paths):
+    def pairs(n, paths, without=()):
         out = []
         for p in paths:
             a, b, r, e, y, *_ = read(p)
-            out.append((predict(n, a, b, side_input(r, e, y.shape[1:]), m, s), y))
+            out.append((predict(n, a, b, side_input(r, {k: v for k, v in e.items() if k not in without}, y.shape[1:]), m, s), y))
         return out
 
     def per_output(found):
@@ -178,14 +194,18 @@ def main():
     decoder = [p for n, p in net.named_parameters() if n.startswith("net.") and not n.startswith("net.backbone.")]
     rest = [p for n, p in net.named_parameters() if not n.startswith("net.")]
     best_net, best = train(name, net, [(rest, 6e-4), (decoder, 1e-4), (backbone, 3e-5)], fetch, loss_of, check, steps, hours)
-    val_scores = per_output(pairs(best_net, val))  # thresholds chosen on the validation part; the test is world_test_evaluate.py
+    val_scores = per_output(pairs(best_net, val))  # thresholds chosen on the validation part; the test is world_change_evaluate.py
+    alone = per_output(pairs(best_net, val, ("evidence",))) if "evidence" in EXTRA else None  # for the running year, which has no evidence yet
     (W / "models").mkdir(exist_ok=True)
     torch.save(half(best_net.state_dict()), W / f"models/{name}_sentinel2.pt")
     (W / f"models/{name}_sentinel2.json").write_text(json.dumps({
-        "backbone": "terramind_tiny", "outputs": list(OUTPUTS), "extra_inputs": EXTRA, "started_from_land_cover": warm, "steps": steps, "best_step": best["step"],
+        "backbone": "terramind_tiny", "outputs": list(OUTPUTS), "extra_inputs": list(EXTRA), "started_from_land_cover": warm, "steps": steps, "best_step": best["step"],
         "thresholds": {k: v["threshold"] for k, v in val_scores.items()}, "validation": val_scores, "validation_windows": len(val), "history": best["history"],
+        "windows_with_checked_answers": checked, "validation_without_evidence_layers": alone,
         "mean": m.ravel().tolist(), "std": s.ravel().tolist(), "trained_on": os.environ.get("ATOM_TRAINED_ON", "own computer"),
-        "data": "Open Buildings 2.5D Temporal (Google, CC BY 4.0), Impact Observatory annual land cover (CC BY 4.0), Sentinel-1 and Sentinel-2 (Copernicus)",
+        "data": "Open Buildings 2.5D Temporal (Google, CC BY 4.0), Impact Observatory annual land cover (CC BY 4.0), Sentinel-1 and Sentinel-2 (Copernicus)"
+                + (", AlphaEarth Foundations Satellite Embedding (Google and Google DeepMind, CC BY 4.0)" if checked else "")
+                + (", VIIRS night light (World Bank Light Every Night, CC BY 4.0)" if "evidence" in EXTRA else ""),
         "starting_weights": "TerraMind 1.0 (Apache 2.0)"}, indent=1))
     print("VALIDATION", val_scores, flush=True)
 

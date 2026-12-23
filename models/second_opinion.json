@@ -1,0 +1,205 @@
+{
+ "limit": 0.1,
+ "metres": 40,
+ "keep": 0.98,
+ "results": {
+  "new construction model": {
+   "netherlands, building": {
+    "without": {
+     "areas_found": 0.162,
+     "false_areas_per_place": 3.33,
+     "pixel_f1": 0.087,
+     "km2_error_per_place": 0.052,
+     "areas": 2042,
+     "places": 110
+    },
+    "with": {
+     "areas_found": 0.11,
+     "false_areas_per_place": 0.88,
+     "pixel_f1": 0.139,
+     "km2_error_per_place": 0.017,
+     "areas": 2042,
+     "places": 110
+    }
+   },
+   "open_buildings, building": {
+    "without": {
+     "areas_found": 0.044,
+     "false_areas_per_place": 3.12,
+     "pixel_f1": 0.09,
+     "km2_error_per_place": 0.087,
+     "areas": 34851,
+     "places": 105
+    },
+    "with": {
+     "areas_found": 0.018,
+     "false_areas_per_place": 1.2,
+     "pixel_f1": 0.094,
+     "km2_error_per_place": 0.065,
+     "areas": 34851,
+     "places": 105
+    }
+   },
+   "usa, developed": {
+    "without": {
+     "areas_found": 0.31,
+     "false_areas_per_place": 24.85,
+     "pixel_f1": 0.047,
+     "km2_error_per_place": 0.269,
+     "areas": 1444,
+     "places": 100
+    },
+    "with": {
+     "areas_found": 0.213,
+     "false_areas_per_place": 4.33,
+     "pixel_f1": 0.096,
+     "km2_error_per_place": 0.086,
+     "areas": 1444,
+     "places": 100
+    }
+   },
+   "visual, building": {
+    "without": {
+     "areas_found": 0.861,
+     "false_areas_per_place": 10.62,
+     "pixel_f1": 0.184,
+     "km2_error_per_place": 0.232,
+     "areas": 101,
+     "places": 85
+    },
+    "with": {
+     "areas_found": 0.851,
+     "false_areas_per_place": 5.55,
+     "pixel_f1": 0.225,
+     "km2_error_per_place": 0.178,
+     "areas": 101,
+     "places": 85
+    },
+    "limit_chosen_on_other_places": {
+     "areas_found": 0.846,
+     "false_areas_per_place": 5.514,
+     "pixel_f1": 0.225,
+     "km2_error_per_place": 0.178
+    },
+    "limit_from_all_places": 0.1
+   },
+   "visual, developed": {
+    "without": {
+     "areas_found": 0.684,
+     "false_areas_per_place": 9.09,
+     "pixel_f1": 0.465,
+     "km2_error_per_place": 0.288,
+     "areas": 247,
+     "places": 85
+    },
+    "with": {
+     "areas_found": 0.656,
+     "false_areas_per_place": 4.2,
+     "pixel_f1": 0.502,
+     "km2_error_per_place": 0.246,
+     "areas": 247,
+     "places": 85
+    }
+   }
+  },
+  "new roofs model": {
+   "netherlands, building": {
+    "without": {
+     "areas_found": 0.162,
+     "false_areas_per_place": 2.53,
+     "pixel_f1": 0.171,
+     "km2_error_per_place": 0.01,
+     "areas": 2042,
+     "places": 110
+    },
+    "with": {
+     "areas_found": 0.121,
+     "false_areas_per_place": 1.22,
+     "pixel_f1": 0.166,
+     "km2_error_per_place": 0.009,
+     "areas": 2042,
+     "places": 110
+    }
+   },
+   "open_buildings, building": {
+    "without": {
+     "areas_found": 0.052,
+     "false_areas_per_place": 0.78,
+     "pixel_f1": 0.197,
+     "km2_error_per_place": 0.053,
+     "areas": 34851,
+     "places": 105
+    },
+    "with": {
+     "areas_found": 0.027,
+     "false_areas_per_place": 0.21,
+     "pixel_f1": 0.154,
+     "km2_error_per_place": 0.059,
+     "areas": 34851,
+     "places": 105
+    }
+   },
+   "usa, developed": {
+    "without": {
+     "areas_found": 0.095,
+     "false_areas_per_place": 4.88,
+     "pixel_f1": 0.07,
+     "km2_error_per_place": 0.029,
+     "areas": 1444,
+     "places": 100
+    },
+    "with": {
+     "areas_found": 0.086,
+     "false_areas_per_place": 2.71,
+     "pixel_f1": 0.073,
+     "km2_error_per_place": 0.027,
+     "areas": 1444,
+     "places": 100
+    }
+   },
+   "visual, building": {
+    "without": {
+     "areas_found": 0.713,
+     "false_areas_per_place": 4.81,
+     "pixel_f1": 0.481,
+     "km2_error_per_place": 0.021,
+     "areas": 101,
+     "places": 85
+    },
+    "with": {
+     "areas_found": 0.703,
+     "false_areas_per_place": 3.04,
+     "pixel_f1": 0.495,
+     "km2_error_per_place": 0.02,
+     "areas": 101,
+     "places": 85
+    },
+    "limit_chosen_on_other_places": {
+     "areas_found": 0.689,
+     "false_areas_per_place": 2.756,
+     "pixel_f1": 0.497,
+     "km2_error_per_place": 0.02
+    },
+    "limit_from_all_places": 0.12
+   },
+   "visual, developed": {
+    "without": {
+     "areas_found": 0.409,
+     "false_areas_per_place": 3.99,
+     "pixel_f1": 0.278,
+     "km2_error_per_place": 0.319,
+     "areas": 247,
+     "places": 85
+    },
+    "with": {
+     "areas_found": 0.397,
+     "false_areas_per_place": 2.25,
+     "pixel_f1": 0.278,
+     "km2_error_per_place": 0.321,
+     "areas": 247,
+     "places": 85
+    }
+   }
+  }
+ }
+}

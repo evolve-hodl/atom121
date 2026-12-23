@@ -5,7 +5,7 @@ const pc = v => fmt(v * 100) + "%";
 const meter = (name, v, text, guess) => el("div.meter", el("span", name), el("div.track.left", el("i", { style: `width:${v * 100}%` }), guess != null ? el("em", { style: `left:${guess * 100}%`, title: "Guessing" }) : null), el("b", pc(v)), el("span.quiet", text));
 
 export async function reliabilityPage() {
-  const d = await api("reliability"), s2 = d.land_cover.sentinel2, ls = d.land_cover.landsat, nc = d.new_construction.test, b = d.buildings, p = d.schedule?.primary;
+  const d = await api("reliability"), s2 = d.land_cover.sentinel2, ls = d.land_cover.landsat, nc = d.new_construction.test, b = d.buildings, p = d.schedule?.primary, all = d.combined?.["checked by eye"]["all places"];
   const RULES = { commercial_outpaces_housing: "Workplaces grew faster than housing: expected to rise faster", population_outpaces_housing: "People grew faster than housing: expected to rise faster", both_grow: "Housing and workplaces both grew: expected to rise faster", shrinks: "Fewer people: expected to rise more slowly" };
   // The same limits as verdict() in atom/interpretation.py
   const every = Object.values(d.rules).flatMap(r => [r.price, r.rent]), beat = every.filter(r => r.cases >= 100 && r.hits - r.uncertainty > .5).length, few = every.filter(r => r.cases < 100).length, failed = every.filter(r => r.cases >= 100 && r.hits + r.uncertainty < .5).length;
@@ -27,8 +27,11 @@ export async function reliabilityPage() {
     el("section", el("h2", "Measured: how often is the satellite reading right?"), el("p", "Tested at places the models had never seen."),
       s2 ? meter("Built-up land, 10 m", s2.built_precision, `of the reported area is correct, ${pc(s2.built_recall)} of the real area is found`) : null,
       ls ? meter("Built-up land, before 2017", ls.built_precision, `of the reported area is correct, ${pc(ls.built_recall)} is found`) : null,
-      nc ? meter("New construction", nc.precision, `of the marked area is really new, ${pc(nc.recall)} is found${nc.precision < .75 ? ". Use it as a hint" : ""}`) : null,
-      b.building_precision ? meter("Single buildings, USA", b.building_precision, `of the marked roofs are correct, ${pc(b.building_recall)} are found`) : null),
+      all ? [meter("New construction", all["all data"].precision, `of the marked land is really new, ${pc(all["all data"].recall)} is found`),
+        meter("New construction, running year", all["running year"].precision, `of the marked land is really new, ${pc(all["running year"].recall)} is found`)]
+        : nc ? meter("New construction", nc.precision, `of the marked area is really new, ${pc(nc.recall)} is found${nc.precision < .75 ? ". Use it as a hint" : ""}`) : null,
+      b.building_precision ? meter("Single buildings, USA", b.building_precision, `of the marked roofs are correct, ${pc(b.building_recall)} are found`) : null,
+      all ? el("p", `New construction is judged from several kinds of data at once: images with infrared, the position of the sun, light at night and a yearly summary of all optical and radar images. It was tested at ${all["all data"].places} places worldwide. The right answers were drawn by an AI model on satellite images, not by people on the ground. On 6.6 km² it marks ${fmt(all["all data"].false_areas_per_place, 1)} patches where nothing was built, the older model that saw only the images marked ${fmt(all["new construction model"].false_areas_per_place, 1)}. The yearly summary comes out after a year has ended, so the running year is less certain (${fmt(all["running year"].false_areas_per_place, 1)} patches). Single houses are mostly too small to be found.`) : null),
     el("section", el("h2", "Interpreted: what followed after such patterns in the past?"), el("p", `The rules were fixed first and then checked against ${fmt(d.counties)} US counties. The mark at 50% is pure guessing.`),
       el("h3", "House prices, 2018 to 2025"), Object.entries(d.rules).map(([k, r]) => meter(RULES[k] || k, r.price.hits, `± ${fmt(r.price.uncertainty * 100)} points, ${r.price.cases} cases`, .5)),
       el("h3", "Rents, 2021 to 2024"), Object.entries(d.rules).map(([k, r]) => meter(RULES[k] || k, r.rent.hits, `± ${fmt(r.rent.uncertainty * 100)} points, ${r.rent.cases} cases`, .5)),

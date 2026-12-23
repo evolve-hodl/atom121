@@ -1,0 +1,218 @@
+"""New construction from several kinds of data at once. No graphics card needed.
+
+One satellite image can mislead: low sun, a dry month or wet ground look like change. This model therefore sees, for every pixel of 10 m,
+  colours   Sentinel-2 before and after in six bands, two of them infrared, and how they changed, here and in the surroundings
+  light     where the sun stood and the time of year of both images
+  night     light at night around the place in both years (VIIRS)
+  change    how far the yearly embeddings of AlphaEarth moved (atom/second_opinion.py). They sum up all optical, thermal and radar images of a year
+Up to three image pairs of the same season are judged one by one and averaged.
+
+Night light and change were left out at random while training, so the model also works where they are missing.
+The running year has no embeddings yet. Then those of the year before are used, and what was built since has to show in the images alone.
+Coordinates are left out on purpose: the model would learn places by heart instead of what new construction looks like.
+
+The model is a set of small decision trees, trained by training/combined_training.py on open data only and not on Kaggle, so commercial use is
+possible. The trees are in models/new_construction_combined.npz, how good they are is in the .json next to it.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+
+import numpy as np
+from scipy import ndimage
+
+from atom import model, second_opinion
+from atom.sources import night_lights, satellite
+
+NAME = "new_construction_combined"
+FIRST_YEAR = 2017
+GROUPS = {"colours": 50, "light": 7, "night": 4, "change": 3}  # columns of each group, in this order
+ROWS = 1 << 16  # pixels judged at once
+
+
+# What the model sees
+
+def _mean(a: np.ndarray, size: int) -> np.ndarray:
+    return ndimage.uniform_filter(a, (0, size, size), mode="nearest")
+
+
+def _with_indices(x: np.ndarray) -> np.ndarray:
+    """The six bands, then vegetation, built-up, bare soil and water index and the brightness."""
+    blue, green, red, nir, swir, _ = x
+    e = 1e-3
+    return np.concatenate([x, np.stack([(nir - red) / (nir + red + e), (swir - nir) / (swir + nir + e), ((swir + red) - (nir + blue)) / (swir + red + nir + blue + e),
+                                        (green - swir) / (green + swir + e), (blue + green + red) / 3])])
+
+
+def _roughness(x: np.ndarray, size: int, mean: np.ndarray | None = None) -> np.ndarray:
+    mean = _mean(x, size) if mean is None else mean
+    return np.sqrt(np.maximum(_mean(x ** 2, size) - mean ** 2, 0))
+
+
+def colours(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+    """Two images (6, height, width) as reflectance -> 50 layers: both dates, change over 30 m and 90 m, how uneven the change and both images are."""
+    def filled(x):  # gaps get the usual value of the image, they are left out of the result later
+        return np.where(np.isnan(x), np.nan_to_num(np.nanmedian(x, (1, 2), keepdims=True)), x)
+    a, b = (_with_indices(np.clip(filled(x.astype(np.float32)), -0.05, 1.5)) for x in (before, after))
+    d = b - a
+    wide = _mean(d, 9)
+    some = [0, 3, 4, 10]  # blue, near infrared, shortwave infrared, brightness
+    return np.concatenate([a, b, _mean(d, 3), wide, _roughness(d[some], 9, wide[some]), _roughness(a[10:], 5), _roughness(b[10:], 5)])
+
+
+def light(sun_before, sun_after, day_before: str, day_after: str, lat: float) -> np.ndarray:
+    """Seven numbers: height of the sun before, after and the difference, how far it moved sideways, time of year (southern hemisphere shifted by half
+    a year), and how far apart the two dates are within the year. sun = elevation and azimuth in degrees."""
+    (e0, a0), (e1, a1) = sun_before, sun_after
+    d0, d1 = (dt.date.fromisoformat(d).timetuple().tm_yday for d in (day_before, day_after))
+    year = 2 * np.pi / 365.25
+    season = year * (d0 + (182 if lat < 0 else 0))
+    return np.array([e0, e1, e1 - e0, np.cos(np.radians(a1 - a0)), np.cos(season), np.sin(season), np.cos(year * (d1 - d0))], np.float32)
+
+
+def night(boxes, centre, lat: float, shape, metres: float = 10) -> np.ndarray:
+    """Light at night before and after, the difference, and the mean difference of the surroundings (about 5 km). NaN if there is none.
+    boxes: both years, pixels of 15 arc seconds around the place. centre: row and column of the place in them."""
+    out = np.full((4, *shape), np.nan, np.float32)
+    if boxes is None or not np.isfinite(boxes).any((1, 2)).all():
+        return out
+    a, b = np.log1p(np.maximum(np.nan_to_num(boxes), 0))
+    step = metres * 240 / 111_320  # one pixel of the image in pixels of the night light
+    rows, columns = (c + (np.arange(n) - (n - 1) / 2) * step / k for c, n, k in zip(centre, shape, (1, np.cos(np.radians(lat)))))
+
+    def at(v, first=0):  # value at every pixel of the image, in between interpolated
+        r, c = (np.arange(first, first + n) for n in v.shape)
+        v = np.stack([np.interp(rows, r, column) for column in v.T], 1)
+        return np.stack([np.interp(columns, c, row) for row in v])
+    half = night_lights.HALF
+    around = ndimage.uniform_filter(b - a, 2 * half + 1)[half:len(a) - half, half:len(a) - half]
+    out[0], out[1], out[3] = at(a), at(b), at(around, half)
+    out[2] = out[1] - out[0]
+    return out
+
+
+def change(c: np.ndarray | None, shape) -> np.ndarray:
+    """Change of the embeddings here, over 50 m and over 90 m. NaN where it is unknown."""
+    if c is None:
+        return np.full((3, *shape), np.nan, np.float32)
+    c = second_opinion.to_grid(c, shape).astype(np.float32)[None]
+    known = np.isfinite(c).astype(np.float32)
+    share = {k: _mean(known, k) for k in (5, 9)}
+    return np.concatenate([c, *(np.where((known > 0) & (share[k] > 0), _mean(np.nan_to_num(c), k) / np.maximum(share[k], 1e-6), np.nan) for k in (5, 9))]).astype(np.float32)
+
+
+def layers(before, after, light_values, night_layers, change_layers) -> np.ndarray:
+    """Everything for one image pair: (64, height, width), in the order of GROUPS."""
+    constant = np.broadcast_to(np.asarray(light_values, np.float32)[:, None, None], (GROUPS["light"], *before.shape[1:]))
+    return np.concatenate([colours(before, after), constant, night_layers, change_layers]).astype(np.float32)
+
+
+# The trees
+
+def available() -> bool:
+    return (model.FOLDER / f"{NAME}.npz").exists() and (model.FOLDER / f"{NAME}.json").exists()
+
+
+@lru_cache
+def _trees() -> list[dict]:
+    with np.load(model.FOLDER / f"{NAME}.npz", allow_pickle=False) as d:
+        return [{k: d[f"{k}_{i}"] for k in ("feature", "border", "leaf", "bias")} for i in range(int(d["models"]))]
+
+
+def judge(x: np.ndarray, trees: dict) -> np.ndarray:
+    """Probability for every row of x (features, pixels). Every tree asks the same few questions of all pixels, the answers together give the leaf.
+    A missing value answers no."""
+    score = np.full(x.shape[1], trees["bias"], np.float32)
+    leaf = np.empty(x.shape[1], np.uint8)
+    for feature, border, value in zip(trees["feature"], trees["border"], trees["leaf"]):
+        leaf[:] = 0
+        for k, (f, b) in enumerate(zip(feature, border)):
+            leaf |= (x[f] > b).view(np.uint8) << np.uint8(k)
+        score += value[leaf]
+    return 1 / (1 + np.exp(-score))
+
+
+def probability(pairs: list[np.ndarray], valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
+    """Mean over all image pairs (layers() of each) and all trained models, each pixel only over the pairs that show it. NaN where none does."""
+    models = models or _trees()
+    shape = pairs[0].shape[1:]
+    total, count = np.zeros(shape, np.float32).ravel(), np.zeros(shape, np.float32)
+    parts = [slice(i, i + ROWS) for i in range(0, total.size, ROWS)]
+    with ThreadPoolExecutor(8) as pool:  # NumPy lets go of the lock while it compares
+        for x, ok in zip(pairs, valid):
+            flat = x.reshape(len(x), -1)
+            p = np.concatenate(list(pool.map(lambda s: sum(judge(flat[:, s], m) for m in models) / len(models), parts)))
+            total += np.where(ok.ravel(), p, 0)
+            count += ok
+    seen = count > 0
+    p = total.reshape(shape) / np.maximum(count, 1)
+    smooth = ndimage.gaussian_filter(np.where(seen, p, 0), 0.8) / np.maximum(ndimage.gaussian_filter(seen.astype(np.float32), 0.8), 1e-6)
+    return np.where(seen, smooth, np.nan)
+
+
+def running_year(pairs: list[np.ndarray], valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
+    """For layers whose change ends a year before the last images. Land that changed until then is judged with all data. What was built later did not
+    change yet in the embeddings, which would speak against it, so everything is judged once more without them. The higher probability counts."""
+    images_only = []
+    for x in pairs:
+        x = x.copy()
+        x[-GROUPS["change"]:] = np.nan
+        images_only.append(x)
+    return np.fmax(probability(pairs, valid, models), probability(images_only, valid, models))
+
+
+# At a place
+
+def _night_box(radius_km: float, lat: float) -> int:
+    """Half the width of the night light box: the usual surroundings, and more for a larger area."""
+    return night_lights.HALF + max(0, int(np.ceil((radius_km - 1.28) / 0.464 / np.cos(np.radians(lat)))))
+
+
+def _attempt(name: str, f, *a):
+    """A source that cannot be reached is left out, the model works without it."""
+    try:
+        return f(*a)
+    except Exception as e:
+        print(f"[combined] {name}: {e!r}", flush=True)
+        return None
+
+
+def new_construction(place: dict, since: int, until: int) -> dict | None:
+    """Probability of new construction between two years on the pixel grid of the place (NaN = never visible), with the threshold that belongs to it and
+    what it is based on: the days of the images, the last year of the embeddings and the years of the night light, None where one is missing.
+    None if the model or clear images are missing."""
+    if not available() or since < FIRST_YEAR:
+        return None
+    lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
+    with ThreadPoolExecutor(3) as pool:
+        images = pool.submit(satellite.matching_images, lat, lon, since, until, radius)
+        lights = pool.submit(_attempt, "night light", night_lights.two_years, lat, lon, since, until, _night_box(radius, lat))
+        moved = pool.submit(_attempt, "embeddings", _moved, lat, lon, radius, since, until)
+        images, lights, moved = images.result(), lights.result(), moved.result()
+    if images is None:
+        return None
+    shape = images[0][0]["bands"]["red"].shape
+    night_layers = night(lights[0], lights[1], lat, shape) if lights else night(None, None, lat, shape)
+    moved, last = moved or (None, None)
+    change_layers = change(moved, shape)
+    pairs, valid = [], []
+    for a, b in zip(*images):
+        x, y = model.stacked(a), model.stacked(b)
+        sun = [i["meta"].get("sun") or (np.nan, np.nan) for i in (a, b)]
+        pairs.append(layers(x, y, light(*sun, a["meta"]["date"], b["meta"]["date"], lat), night_layers, change_layers))
+        valid.append(~np.isnan(x).any(0) & ~np.isnan(y).any(0))
+    info = json.loads((model.FOLDER / f"{NAME}.json").read_text())
+    way = "threshold_without_change" if last is None else "threshold" if last == until else "threshold_running_year"
+    p = (running_year if way == "threshold_running_year" else probability)(pairs, valid)
+    return {"p": p, "threshold": info[way], "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
+            "change": last, "night": lights[2] if lights else None}
+
+
+def _moved(lat, lon, radius_km, since, until) -> tuple[np.ndarray, int] | None:
+    """Change of the embeddings and its last year, which is an earlier one as long as those of the last year are not out."""
+    covered = second_opinion.covered_years(since, until)
+    c = second_opinion.change(lat, lon, radius_km, *covered[:2]) if covered else None
+    return None if c is None else (c, covered[1])

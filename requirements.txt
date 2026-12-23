@@ -4,6 +4,7 @@ pystac-client
 planetary-computer
 rasterio
 numpy
+scipy
 pandas
 pyyaml
 requests

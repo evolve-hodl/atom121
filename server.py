@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, development, discover, findings, mining_monitor, model, point, watchlist, world_view
+from atom import buildings, cache, combined, development, discover, findings, mining_monitor, model, point, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import crypto, geodata, satellite, wayback
 
@@ -160,7 +160,7 @@ async def api_reliability(request: Request) -> JSONResponse:
     a = model.accuracy()
     w = world_view.read("world.json") or {}
     return JSONResponse(findings._plain({"finds": discover.reliability(), "world": {**w["check"], "area": w["world"]["built"], "able": sum(c["built"]["ok"] for c in w["countries"]), "clear": sum(c["built"]["sig"] for c in w["countries"])} if w.get("check") else None,
-                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "buildings": buildings.accuracy(),
+                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
                                          "rules": (a.get("interpretation") or {}).get("rules", {}), "counties": (a.get("interpretation") or {}).get("counties"), "schedule": mining_monitor.reliability(), "heat": mining_monitor.heat_test()}))
 
 
@@ -288,15 +288,24 @@ async def api_measure(request: Request) -> JSONResponse:
         pair = point.last_year(place) if last_year else point.years(place, since, until, "sentinel2" if since >= 2017 else "landsat")
         if not pair:
             raise Problem("There is no usable image pair for this period, mostly because of clouds. Try other years.")
-        e = point.evaluate(place, pair)
+        e = point.evaluate(place, pair, None if last_year else (since, until))
         e["colors"] = {"Change": [{"color": "rgb({},{},{})".format(*change_map.COLORS[k]), "label": n, "km2": e["changed"][k]} for k, n in change_map.COLOR_NAMES.items()],
                        "Land cover": [{"color": "rgb({},{},{})".format(*change_map.LAND_COLORS[k]), "label": n} for k, n in point.SINGLE.items()]}
+        if e["combined"]:
+            e["colors"]["Change"][0]["label"] = "Newly developed"
+        if e["second_opinion"]:
+            e["colors"]["Change"].insert(1, {"color": "rgb({},{},{})".format(*change_map.UNSURE_COLOR), "label": change_map.UNSURE_NAME, "km2": e["second_opinion"]["not_confirmed_km2"]})
         if e.get("trial_new_buildings_km2") is not None:
             e["colors"][point.TRIAL] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New roof (trial model)", "km2": e["trial_new_buildings_km2"]}]
         g = model.accuracy()
         lc, nc = g.get("land_cover", {}).get(e["sensor"]), g.get("new_construction", {}).get("test")
         e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in cities it had never seen)." if e["new_construction_model"] and nc else
                          f"Built-up land: {lc['built_precision'] * 100:.0f}% of what the model marks is correct (tested at places it had never seen)." if lc and e["model"] else "An older colour rule was used here. It often confuses bare ground with buildings.")
+        if e["combined"]:
+            last = e["combined"]["change"]  # last year of the yearly summary
+            v = g[combined.NAME]["test"]["checked by eye"]["all places"]["without change" if not last else "all data" if last == until else "running year"]
+            e["accuracy"] = (f"New construction: {v['precision'] * 100:.0f}% of the land the model marks is really new, and it finds {v['recall'] * 100:.0f}% of it"
+                             f" ({v['places']:.0f} places worldwide it had never seen, checked by eye). Single houses are mostly too small for it.")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:
             e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"

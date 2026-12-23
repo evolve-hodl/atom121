@@ -13,7 +13,8 @@ The weights are not part of this repository.
 | `buildings_naip.pt` (buildings on US aerial images) | none, trained from zero | NAIP 2013/14 (public domain), Chesapeake Bay land cover (CDLA-Permissive 1.0, credit the Chesapeake Conservancy) | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `built_use_sentinel2.pt` (residential vs commercial) | land cover model v2 | GHSL BUILT-C 2018 (CC BY 4.0), Sentinel-2 | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `new_buildings_sentinel2.pt` (trial layer, new roofs outside Europe and the US) | land cover model v2 | Open Buildings 2.5D Temporal (CC BY 4.0), Sentinel-1, Sentinel-2 | labels yes, but trained on Kaggle, which is for non-commercial use only |
-| `new_construction_sentinel2.pt` | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
+| `new_construction_combined.npz` (new construction from several kinds of data, decision trees) | none, trained from zero without a graphics card and not on Kaggle | Sentinel-2, Impact Observatory land cover (CC BY 4.0), Global Forest Change (CC BY 4.0), Global Renewables Watch (MIT), AlphaEarth embeddings (CC BY 4.0), VIIRS night light (CC BY 4.0) | yes, with attribution |
+| `new_construction_sentinel2.pt` (only where the combined model has no data) | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
 | `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
 
@@ -31,6 +32,11 @@ The weights are not part of this repository.
 | Chesapeake Bay land cover 2013/14, 1 m (Chesapeake Conservancy, read from the Planetary Computer) | CDLA-Permissive 1.0 as published on [LILA BC](https://lila.science/datasets/chesapeakelandcover), credit requested. Confirm before commercial use | yes |
 | GHSL BUILT-C 2018, residential and non-residential (European Union) | CC BY 4.0 | yes, with attribution |
 | Sentinel-1 RTC (Copernicus, processed for the Planetary Computer) | CC BY 4.0 | yes, with attribution |
+| AlphaEarth Foundations satellite embeddings, annual, Google and Google DeepMind (cloud-optimised copy on Source Cooperative, `tge-labs/aef`): checks the answers, input of the combined model. "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind." | CC BY 4.0 | yes, with attribution |
+| VIIRS night light, monthly composites 2012 to June 2025 (World Bank, Light Every Night, public bucket `globalnightlight`): input of the combined model | CC BY 4.0. The entry in the AWS registry links to this licence but calls it ODbL, ask the World Bank before selling a product | yes, with attribution |
+| Impact Observatory annual land cover 10 m (public bucket `io-10m-annual-lulc`): answers for newly developed and cleared land | CC BY 4.0 | yes, with attribution |
+| Global Forest Change v1.13 (Hansen, University of Maryland): shows the combined model what is forest loss and not construction | CC BY 4.0 | yes, with attribution |
+| Global Renewables Watch, solar parks (Microsoft): answers for newly developed land | MIT | yes |
 | OSCD | CC BY-NC-SA 4.0 | **no** |
 | OpenStreetMap | ODbL | needs checking |
 | SpaceNet 7 | labels CC BY-SA 4.0, image rights (Planet) unclear | not used |

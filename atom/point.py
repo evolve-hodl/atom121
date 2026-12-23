@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from atom import pipeline, model
+from atom import combined, pipeline, model, second_opinion
 from atom.analysis import indices, short_term, change_map
 from atom.sources import satellite
 
@@ -90,6 +90,28 @@ def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, flo
     return np.where(present, p, 0).sum(0) / np.maximum(present.sum(0), 1), g["threshold"]
 
 
+def _combined(place: dict, period: tuple[int, int] | None, shape: tuple[int, int]) -> dict | None:
+    """Several kinds of data at once (atom/combined.py). None for single months, before 2017, and if the model or clear images are missing."""
+    try:
+        found = combined.new_construction(place, *period) if period else None
+    except Exception as e:
+        print(f"[point] combined model: {e!r}", flush=True)
+        return None
+    return found if found and found["p"].shape == shape else None
+
+
+def _second_opinion(place: dict, alt: list[dict], new: list[dict]) -> dict | None:
+    """Did the place change in a second source as well (atom/second_opinion.py)? None if it has nothing for these years or cannot be reached."""
+    since, until = int(alt[0]["meta"]["date"][:4]), int(new[-1]["meta"]["date"][:4])
+    try:
+        covered = second_opinion.covered_years(since, until)
+        change = second_opinion.change(place["lat"], place["lon"], place["radius_km"], *covered[:2]) if covered else None
+    except Exception as e:
+        print(f"[point] second opinion: {e!r}", flush=True)
+        return None
+    return None if change is None else {"since": covered[0], "until": covered[1], "complete": covered[2], "change": change}
+
+
 TRIAL, TRIAL_COLOR = "New roofs (trial)", (255, 0, 200)
 
 
@@ -104,8 +126,9 @@ def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np
     return change_map.clean_up(both & (np.nan_to_num(p) > threshold), 3)
 
 
-def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
-    """Areas in km² plus map images: change, land cover, before, after."""
+def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int, int] | None = None) -> dict:
+    """Areas in km² plus map images: change, land cover, before, after. period: the two years that are compared, None if the pair shows single months.
+    New construction comes from the combined model where it can work, otherwise from the older one, which looks at the images only."""
     alt, new = pair
     ka, kb = combine(alt, place["ground"]), combine(new, place["ground"])
     both = ka["valid"] & kb["valid"]
@@ -117,13 +140,18 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
         groups = {"newly_built": (["built"], 1), "vegetation_gained": (["forest", "grass", "cropland"], 1), "vegetation_lost": (["forest", "grass", "cropland"], -1), "water_gained": (["water"], 1), "water_lost": (["water"], -1)}
         for name, (group, direction) in groups.items():
             masks[name] &= direction * (p(kb, group) - p(ka, group)) > MIN_DIFFERENCE
-    nb = _new_construction(alt, new)
+    best = _combined(place, period, both.shape) if new[0]["meta"]["sensor"] == "sentinel2" else None
+    nb = (best["p"], best["threshold"]) if best else _new_construction(alt, new)
     if nb is not None:
         masks["newly_built"] = both & (nb[0] > nb[1])
         for k in masks:
             if k != "newly_built":
                 masks[k] &= ~masks["newly_built"]
     masks = {k: change_map.clean_up(m) for k, m in masks.items()}
+    opinion = _second_opinion(place, alt, new) if nb is not None and not best else None  # the combined model knows that source already
+    unsure = np.zeros_like(both)
+    if opinion:
+        masks["newly_built"], unsure = second_opinion.split(masks["newly_built"], opinion["change"])
     area = pipeline.area(place)
     n = max(int(both.sum()), 1)
 
@@ -137,9 +165,9 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
         rgb = indices.true_color(image["bands"])
         return np.dstack([rgb, np.where(np.isnan(image["bands"]["red"]), 0, 255).astype(np.uint8)])
 
-    as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted([*model.FOLDER.glob("*.pt"), *model.FOLDER.glob("*.ts")]))  # new model, new image
+    as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted(f for kind in ("*.pt", "*.ts", "*.npz") for f in model.FOLDER.glob(kind)))  # new model, new image
     ident = "_".join([as_of] + [str(place[k]) for k in ("lat", "lon", "radius_km", "ground")] + [b["meta"]["id"] for b in alt + new])
-    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()]), ident + "v")}
+    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}" if best else "2" if opinion else ""))}
     if kb["model"]:
         images["Land cover"] = _store(colored([(kb[k], change_map.LAND_COLORS[k]) for k in SINGLE]), ident + "l")
     trial = _trial_new_buildings(place, alt, new, both)
@@ -150,8 +178,10 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]]) -> dict:
     return {
         "since": [b["meta"]["date"] for b in alt], "until": [b["meta"]["date"] for b in new], "resolution": new[0]["meta"]["resolution_m"], "sensor": new[0]["meta"]["sensor"],
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
+        "combined": {k: best[k] for k in ("before", "after", "change", "night")} if best else None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
         "changed": {k: float(m.sum()) / n * area for k, m in masks.items()},
+        "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
         "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
         "corners": satellite.corners(place["lat"], place["lon"], place["radius_km"]), "images": images,
     }
