@@ -122,7 +122,8 @@ async function growthToggle(f, no) {
     if (no !== S.no) return;
     const input = el("input", { type: "checkbox" }), label = el("label.check.growth", input, "New since 2017");
     input.onchange = () => S.map.overlay(input.checked ? { ...g, title: "Built-up since" } : null);
-    S.map.barExtra.replaceChildren(label); input.checked = true; input.onchange();
+    S.map.barExtra.replaceChildren(label);
+    if (!S.map.map.getLayer("result")) { input.checked = true; input.onchange(); }  // a result of its own may lie there already
   } catch (e) { console.warn(e); }
 }
 
@@ -132,6 +133,43 @@ async function remove(f) {
 }
 
 // ---------------------------------------------------------------- measuring a place
+// Slow work goes on when its page is left. Whoever comes back to the place finds it again, and a message says when it is done.
+const tasks = new Map();
+const WORK = {  // title, what is loaded, what to expect, after how many minutes that is no longer true
+  measure: ["Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded.", "A new place takes a few minutes, a large area longer.", 5],
+  buildings: ["Looking for new roofs", "Two aerial images are loaded and compared.", "This takes one to two minutes.", 3],
+};
+
+// Returns begun, what was already asked for here, and start(data). show(result, data) is called on the page that is open when the work is done.
+function slowly(kind, place, no, out, button, show) {
+  const key = `${kind} ${place.lat} ${place.lon}`, [title, loads, usual, long] = WORK[kind], begun = tasks.get(key);
+  const follow = async t => {
+    const box = busy(t.since), stay = " You can leave this page. The result waits here, and a message tells you when it is done.";
+    t.told = () => t.now.state === "waiting" ? box.say("Waiting for another measurement", "", "Only one runs at a time. This one starts by itself once the other is done." + stay)
+      : box.say(title, t.now.step || loads, (Date.now() - t.running > long * 60e3 ? "Still running. It takes as long as the image service needs to deliver the images." : usual) + stay);
+    t.told(); button.disabled = true; fill(out, box);
+    let r, problem;
+    try { r = await t.end; } catch (e) { problem = e.message; }
+    if (no !== S.no) return;
+    tasks.delete(key); button.disabled = false;
+    if (problem) fill(out, el("p.problem", problem)); else { show(r, t.data); enter(out); }
+  };
+  const start = data => {
+    const t = { data, since: Date.now(), running: Date.now(), now: { state: "running" } }, href = location.hash, name = place.name || `${fmt(place.lat, 2)}, ${fmt(place.lon, 2)}`;
+    tasks.set(key, t);
+    t.end = job(kind, { lat: place.lat, lon: place.lon, ...data }, j => { if (j.state !== t.now.state) t.running = Date.now(); t.now = j; t.told(); });
+    follow(t);
+    // The open page comes first. If the task is still here afterwards, nobody has seen the result.
+    const tell = (text, ok) => setTimeout(() => { if (tasks.get(key) === t) toast([`${name}: ${text}`, el("a", { href, onclick: e => e.target.closest(".toast").remove() }, "Open the place")], ok, 20000); });
+    t.end.then(() => tell("the result is ready.", true), e => tell(e.message, false));
+  };
+  if (begun) follow(begun);
+  return { begun: begun?.data, start };
+}
+
+// A result takes the place of the images to compare, and of what was marked on them
+function lay(o) { const mark = S.map.barExtra.querySelector("input"); if (mark) mark.checked = false; S.map.stopSwipe(); S.map.overlay(o); }
+
 // Where the map lies above the text, the way back up to the coloured result
 const upwards = () => document.body.dataset.view === "story" ? el("button.secondary.up", { type: "button", onclick: () => work.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }) }, "Show it on the map") : null;
 const YEARS = () => Array.from({ length: S.info.last_year - S.info.first_year + 1 }, (_, i) => S.info.last_year - i);
@@ -140,18 +178,15 @@ const choice = (name, options, value) => { const s = el("select", { name }, opti
 function measureForm(slot, place, no, sizes) {
   const since = choice("since", YEARS().slice(1).map(y => [y, y]), 2018), until = choice("until", YEARS().slice(0, -1).map(y => [y, y]), S.info.last_year);
   const size = sizes ? choice("size", [1, 2, 3, 5].map(r => [r, `${2 * r} × ${2 * r} km`]), 2) : null, out = el("div.result", { "aria-live": "polite" });
-  const button = el("button.primary", { type: "submit" }, "Measure change here");
-  if (size) size.onchange = () => S.map.mark([place.lat, place.lon, +size.value], [place.lon, place.lat]);
-  const form = el("form.measure", { onsubmit: async e => {
+  const button = el("button.primary", { type: "submit" }, "Measure change here"), task = slowly("measure", place, no, out, button, (r, d) => result(out, r, d.since, d.until)), old = task.begun;
+  if (old) { since.value = old.since; until.value = old.until; }
+  // The whole square has to be visible, a large one does not fit on the map from nearby
+  const fit = zoom => { S.map.mark([place.lat, place.lon, +size.value], [place.lon, place.lat]); S.map.fly(place.lon, place.lat, Math.min(zoom, S.map.whole(place.lat, +size.value))); };
+  if (size) { size.onchange = () => fit(S.map.map.getZoom()); if (old) { size.value = old.radius_km; fit(13); } }
+  const form = el("form.measure", { onsubmit: e => {
     e.preventDefault();
     if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
-    button.disabled = true; place.radius_km = size ? +size.value : place.radius_km;
-    fill(out, busy("Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded. This takes a few minutes for a new place. You can keep using the map."));
-    try {
-      const r = await job("measure", { lat: place.lat, lon: place.lon, radius_km: place.radius_km, since: +since.value, until: +until.value }, () => no === S.no);
-      if (r && no === S.no) { result(out, r, +since.value, +until.value); enter(out); }
-    } catch (x) { if (no === S.no) fill(out, el("p.problem", x.message)); }
-    button.disabled = false;
+    task.start({ radius_km: size ? +size.value : place.radius_km, since: +since.value, until: +until.value });
   } }, el("div.fields", el("label", "From", since), el("label", "To", until), size ? el("label", "Area", size) : null), button);
   slot.replaceChildren(el("section", el("h2", "Compare two years yourself"), el("p.hint", "Measures what was built, cleared or flooded between two years and colours it on the map."), form, out));
   if (place.lat > 17 && place.lat < 50 && place.lon > -161 && place.lon < -65 && S.info.naip_buildings) buildingForm(slot, place, no);
@@ -162,7 +197,7 @@ function result(out, r, since, until) {
   // Two independent models look at this. When they differ a lot, the single number would claim too much.
   const net = Math.max(0, ...Object.entries(r.areas).filter(([n]) => n === "Built-up").map(([, a]) => a.after - a.before)), all = r.combined, unsure = !all && built >= .05 && built > 2 * net + .05;
   const sentence = unsure ? `Uncertain: between ${fmt(net, 1)} and ${fmt(built, 1)} km² newly built from ${since} to ${until}` : built >= .05 ? `${fmt(built, built < 10 ? 2 : 0)} km² newly ${all ? "developed" : "built"} between ${since} and ${until}` : `Hardly anything newly ${all ? "developed" : "built"} between ${since} and ${until}`;
-  const show = k => { S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
+  const show = k => { lay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
   const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01), second = r.second_opinion, open = second?.not_confirmed_km2 ?? 0;
   fill(out, el("h3", sentence), open >= .05 ? el("p", `Another ${fmt(open, open < 10 ? 2 : 0)} km² look new in the images, but hardly changed in a second source that sums up all optical and radar images of ${second.since} and of ${second.until}.`, second.complete ? null : ` It ends in ${second.until}, so what was built later cannot be confirmed yet.`) : null, unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, all ? el("p", `Newly developed land means buildings, roads, building sites and solar parks. It was judged from ${all.before.length === 1 ? "one image pair" : `${all.before.length} image pairs`} of the same season${all.night ? `, light at night${all.night[1] < until ? ` (until ${all.night[1]})` : ""}` : ""}${all.change ? " and a yearly summary of all optical and radar images" : ""}.`, all.change === until ? null : all.change ? ` The summary of ${until} is not out yet, so the one of ${all.change} was used. What was built since then is found less often.` : " The yearly summary is missing here, so expect more false patches.") : null, el("p", `${all ? "Everything else: images" : "Images"} from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
     segments("Shown on the map", names.map(k => [k, k]), "Change", show), upwards(),
@@ -176,19 +211,16 @@ async function buildingForm(slot, place, no) {
   try { years = await api(`naip?lat=${place.lat}&lon=${place.lon}`); } catch { return; }
   if (years.length < 2 || no !== S.no) return;
   const since = choice("since", years.slice(0, -1).map(y => [y, y]), years[0]), until = choice("until", years.slice(1).map(y => [y, y]), years.at(-1)), out = el("div.result", { "aria-live": "polite" }), button = el("button.secondary", { type: "submit" }, "Find new buildings");
+  const task = slowly("buildings", place, no, out, button, r => {
+    fill(out, el("h3", `${fmt(r.new_m2)} m² of new roofs in ${r.patches} patches`), el("p", `Aerial images from ${r.since} and ${r.until}, ${fmt(r.covered)}% of the area in both.`), el("p.record", el("b", "Reliability: "), r.accuracy), upwards());
+    lay({ url: "/static/" + r.images["New buildings"], corners: r.corners, legend: r.colors["New buildings"], title: "Buildings" }); S.map.fly(place.lon, place.lat, 14.6);
+  });
+  if (task.begun) { since.value = task.begun.since; until.value = task.begun.until; }
   slot.append(el("section", el("h2", "Find single buildings (USA)"), el("p.hint", "Looks at 2 × 2 km of aerial images at 1 m per pixel and marks every roof that is new."),
-    el("form.measure", { onsubmit: async e => {
+    el("form.measure", { onsubmit: e => {
       e.preventDefault();
       if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
-      button.disabled = true; fill(out, busy("Looking for new roofs", "Two aerial images are loaded and compared. This takes one to two minutes."));
-      try {
-        const r = await job("buildings", { lat: place.lat, lon: place.lon, since: +since.value, until: +until.value }, () => no === S.no);
-        if (r && no === S.no) {
-          fill(out, el("h3", `${fmt(r.new_m2)} m² of new roofs in ${r.patches} patches`), el("p", `Aerial images from ${r.since} and ${r.until}, ${fmt(r.covered)}% of the area in both.`), el("p.record", el("b", "Reliability: "), r.accuracy), upwards());
-          S.map.stopSwipe(); S.map.overlay({ url: "/static/" + r.images["New buildings"], corners: r.corners, legend: r.colors["New buildings"], title: "Buildings" }); S.map.fly(place.lon, place.lat, 14.6); enter(out);
-        }
-      } catch (x) { if (no === S.no) fill(out, el("p.problem", x.message)); }
-      button.disabled = false;
+      task.start({ since: +since.value, until: +until.value });
     } }, el("div.fields", el("label", "From", since), el("label", "To", until)), button), out));
 }
 
@@ -209,19 +241,22 @@ function openPoint(lat, lon, name) {
     }, novalidate: true }, el("div.fields", el("label", "Name", nameInput), el("label", "Type", type)), save, problem)),
     near.length ? section("Findings nearby", el("div.findings.small", near.map(row))) : null);
   scroll.y = 0; panel.focus({ preventScroll: true }); enter(shown);
-  measureForm(slot, { lat, lon, radius_km: 2, name }, no, true);
   S.map.show(S.data.findings, null); S.map.mark([lat, lon, 2], [lon, lat]); S.map.overlay(null);
   S.map.imagery(2017, lon, lat);
   S.map.fly(lon, lat, Math.max(S.map.map.getZoom(), 13));
+  measureForm(slot, { lat, lon, radius_km: 2, name }, no, true);
 }
 
 // ---------------------------------------------------------------- search
 function search() {
   const input = $("#search"), hits = $(".hits"), form = $(".search");
-  const at = (lat, lon, name) => { hits.hidden = true; input.blur(); go(`/at/${lat.toFixed(5)},${lon.toFixed(5)}/${encodeURIComponent(name)}`); };
+  // What was searched for has done its job once a page opens
+  const empty = () => { input.value = ""; form.dataset.list = "own"; hits.hidden = true; hits.replaceChildren(); };
+  addEventListener("hashchange", empty);
+  const at = (lat, lon, name) => { empty(); input.blur(); go(`/at/${lat.toFixed(5)},${lon.toFixed(5)}/${encodeURIComponent(name)}`); };
   const item = (title, detail, act) => el("li", el("button", { type: "button", onclick: act }, el("b", title), el("span", detail)));
-  const areas = text => [...world.known(text), ...discover.known(text)].map(a => item(a.name, a.detail, () => { hits.hidden = true; input.value = ""; go(a.href); }));
-  const known = text => S.data.findings.filter(f => (f.name + " " + f.sub).toLowerCase().includes(text.toLowerCase())).slice(0, 5).map(f => item(f.name, f.headline, () => { hits.hidden = true; input.value = ""; go("/f/" + f.id); }));
+  const areas = text => [...world.known(text), ...discover.known(text)].map(a => item(a.name, a.detail, () => { empty(); go(a.href); }));
+  const known = text => S.data.findings.filter(f => (f.name + " " + f.sub).toLowerCase().includes(text.toLowerCase())).slice(0, 5).map(f => item(f.name, f.headline, () => { empty(); go("/f/" + f.id); }));
   if (innerWidth < 760) input.placeholder = "Search";
   input.oninput = () => { form.dataset.list = "own"; const t = input.value.trim(), k = t.length > 1 ? [...areas(t), ...known(t)] : []; hits.replaceChildren(...k, ...(t.length > 1 ? [item(`Search the world for “${t}”`, "Press Enter", () => form.requestSubmit())] : [])); hits.hidden = t.length < 2; };
   form.onsubmit = async e => {
@@ -230,8 +265,9 @@ function search() {
     if (c && Math.abs(c[1]) <= 80 && Math.abs(c[2]) <= 180) return at(+c[1], +c[2], "");
     if (t.length < 2) return;
     form.dataset.list = "world"; hits.hidden = false; hits.replaceChildren(el("li.info", el("span.wait", "Searching")));
-    try { const r = await api("search?q=" + encodeURIComponent(t)); if (r.length === 1 && !known(t).length) return at(r[0].lat, r[0].lon, r[0].name); hits.replaceChildren(...known(t), ...r.map(h => item(h.name, h.detail, () => at(h.lat, h.lon, h.name)))); if (!hits.children.length) hits.replaceChildren(el("li.info", `Nothing found for “${t}”. Try a more specific name or coordinates.`)); }
-    catch (x) { hits.replaceChildren(el("li.info", x.message)); }
+    const late = () => input.value.trim() !== t;  // typed on or moved on to another page in the meantime
+    try { const r = await api("search?q=" + encodeURIComponent(t)); if (late()) return; if (r.length === 1 && !known(t).length) return at(r[0].lat, r[0].lon, r[0].name); hits.replaceChildren(...known(t), ...r.map(h => item(h.name, h.detail, () => at(h.lat, h.lon, h.name)))); if (!hits.children.length) hits.replaceChildren(el("li.info", `Nothing found for “${t}”. Try a more specific name or coordinates.`)); }
+    catch (x) { if (!late()) hits.replaceChildren(el("li.info", x.message)); }
   };
   $(".search .clear").onclick = () => clearField(input);
   // Countries, regions and finds are only loaded by the pages that show them. Whoever searches needs them on every page.

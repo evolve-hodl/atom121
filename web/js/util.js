@@ -47,15 +47,15 @@ export async function api(path, options) {
 }
 export const post = (path, data) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
 
-// Starts slow work on the server and waits for it. `still()` returning false stops waiting.
-export async function job(path, data, still = () => true) {
+// Starts slow work on the server and waits for it. `told` hears how it stands: { state: "waiting" or "running", step: what is being done, if the server says so }
+export async function job(path, data, told) {
   const { job: id } = await post(path, data);
   for (;;) {
-    await new Promise(r => setTimeout(r, 1500));
-    if (!still()) return null;
     const j = await api("jobs/" + id);
     if (j.state === "done") return j.result;
     if (j.state === "failed") throw new Error(j.message);
+    told(j);
+    await new Promise(r => setTimeout(r, 1500));
   }
 }
 
@@ -103,21 +103,24 @@ export const bones = kind => el("div.bones", { role: "status", "aria-label": "Lo
   : [bone("40%", 34), bone("35%", 18), bone("90%", 30), bone("65%", 30), bone("100%", 62), bone("100%", 178)]);
 export function later(show, ms = 180) { const t = setTimeout(show, ms); return () => clearTimeout(t); }
 
-// A running job: what happens, and how long it has been running
-export function busy(title, text) {
-  const start = Date.now(), clock = el("span", { "aria-hidden": "true" }, "0:00"), box = el("div.busy", el("b", el("span.wait", title), clock), el("p", text));
-  const t = setInterval(() => { if (!box.isConnected) return clearInterval(t); const s = Math.round((Date.now() - start) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
+// A running job: how long it has been running since `start`, and what box.say() was told last
+export function busy(start) {
+  const title = el("span.wait"), clock = el("span", { "aria-hidden": "true" }), step = el("p.step"), text = el("p"), box = el("div.busy", el("b", title, clock), step, text);
+  const tick = () => { const s = Math.round((Date.now() - start) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const t = setInterval(() => box.isConnected ? tick() : clearInterval(t), 1000);
+  box.say = (...words) => { [title, step, text].forEach((e, i) => { if (e.textContent !== words[i]) e.textContent = words[i]; }); step.hidden = !words[1]; };
+  tick();
   return box;
 }
 
-export function toast(text, ok = false) {
+export function toast(text, ok = false, ms = ok ? 4000 : 7000) {
   const box = document.querySelector("#messages"), t = el(ok ? "div.toast" : "div.toast.plainly", ok ? icon("check") : null, text);
   box.replaceChildren(t);
   if (!calm()) t.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 300, easing: EASE });
   setTimeout(async () => {
     if (t.isConnected && !calm()) await done(t.animate({ opacity: 0, transform: "translateY(8px)" }, { duration: 150, easing: "ease-in", fill: "forwards" }), 250);
     t.remove();
-  }, ok ? 4000 : 7000);
+  }, ms);
 }
 
 export function ask(title, text, yes) {
