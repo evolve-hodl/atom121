@@ -339,11 +339,16 @@ details .plain { margin-top: 8px; }
 .stage .maplibregl-ctrl-group { border-radius: var(--r-in); box-shadow: var(--lift); overflow: hidden; }
 .stage .maplibregl-ctrl-group button { width: 34px; height: 34px; }
 
-/* Short messages and questions */
-.toast { position: fixed; bottom: 28px; inset-inline: 16px; width: fit-content; margin-inline: auto; display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--face); padding: 11px 18px 11px 14px; border-radius: 14px; z-index: 60; max-width: calc(100vw - 32px); }
+/* Messages and questions. At the left edge messages never lie on the controls of the map. */
+#messages { position: fixed; z-index: 60; inset: auto 16px 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; max-width: min(100%, 440px); background: var(--ink); color: var(--face); padding: 11px 18px 11px 14px; border-radius: 14px; pointer-events: auto; }
 .toast.plainly { padding-left: 18px; }
+.toast:has(button) { padding-right: 8px; }
 .toast a { color: inherit; font-weight: 650; white-space: nowrap; }
-.toast path { stroke-dasharray: 1; animation: draw 280ms 120ms var(--ease) backwards; }
+.toast button { flex: none; margin-block: -4px; color: inherit; }
+.toast .round:hover { background: #00000014; }
+.toast > .icon { flex: none; }
+.toast > .icon path { stroke-dasharray: 1; animation: draw 280ms 120ms var(--ease) backwards; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 dialog { border: 0; padding: 24px; width: min(420px, calc(100vw - 32px)); border-radius: var(--r); color: var(--ink); box-shadow: 0 16px 48px #000; }
 dialog::backdrop { background: #000a; }

@@ -113,14 +113,26 @@ export function busy(start) {
   return box;
 }
 
-export function toast(text, ok = false, ms = ok ? 4000 : 7000) {
-  const box = document.querySelector("#messages"), t = el(ok ? "div.toast" : "div.toast.plainly", ok ? icon("check") : null, text);
-  box.replaceChildren(t);
-  if (!calm()) t.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 300, easing: EASE });
-  setTimeout(async () => {
+// A short message goes away by itself. One that `stays` waits for whoever comes back to the page later. Returns how to take it away.
+export function toast(text, ok = false, stays = false) {
+  const box = document.querySelector("#messages"), t = el(ok ? "div.toast" : "div.toast.plainly", ok ? icon("check") : null, el("span", text));
+  const leave = async () => {
     if (t.isConnected && !calm()) await done(t.animate({ opacity: 0, transform: "translateY(8px)" }, { duration: 150, easing: "ease-in", fill: "forwards" }), 250);
     t.remove();
-  }, ms);
+  };
+  if (stays) t.append(el("button.round", { type: "button", "aria-label": "Close message", onclick: leave }, icon("close")));
+  else { box.querySelector(".toast:not(:has(button))")?.remove(); setTimeout(leave, ok ? 4000 : 7000); }
+  box.prepend(t);
+  if (!calm()) t.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 300, easing: EASE });
+  return leave;
+}
+
+// For whoever is looking at another tab: the title of this one says it until the page is seen again
+let title = null;
+export function beckon(text) {
+  if (!document.hidden) return;
+  title ??= document.title; document.title = text;
+  document.addEventListener("visibilitychange", () => { if (title != null) document.title = title; title = null; }, { once: true });
 }
 
 export function ask(title, text, yes) {

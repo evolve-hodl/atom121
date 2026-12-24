@@ -4,7 +4,7 @@
 //   #/places        observed places       #/f/<id>        one finding
 //   #/sites/…       site search           #/site/lat,lon   one square of it
 //   #/at/lat,lon/…  any point             #/countries, #/compare, #/reliability, #/about
-import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField, calm, layout, scroll } from "./util.js";
+import { el, api, post, job, fmt, day, stated, colorOf, toast, beckon, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField, calm, layout, scroll } from "./util.js";
 import { chart, sparkline } from "./charts.js";
 import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
@@ -137,14 +137,14 @@ async function remove(f) {
 // ---------------------------------------------------------------- measuring a place
 // Slow work goes on when its page is left. Whoever comes back to the place finds it again, and a message says when it is done.
 const tasks = new Map();
-const WORK = {  // title, what is loaded, what to expect, after how many minutes that is no longer true
-  measure: ["Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded.", "A new place takes a few minutes, a large area longer.", 5],
-  buildings: ["Looking for new roofs", "Two aerial images are loaded and compared.", "This takes one to two minutes.", 3],
+const WORK = {  // title, what is loaded, what to expect, after how many minutes that is no longer true, what the message says
+  measure: ["Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded.", "A new place takes a few minutes, a large area longer.", 5, "comparison ready."],
+  buildings: ["Looking for new roofs", "Two aerial images are loaded and compared.", "This takes one to two minutes.", 3, "search for new roofs done."],
 };
 
 // Returns begun, what was already asked for here, and start(data). show(result, data) is called on the page that is open when the work is done.
 function slowly(kind, place, no, out, button, show) {
-  const key = `${kind} ${place.lat} ${place.lon}`, [title, loads, usual, long] = WORK[kind], begun = tasks.get(key);
+  const key = `${kind} ${place.lat} ${place.lon}`, [title, loads, usual, long, ready] = WORK[kind], begun = tasks.get(key);
   const follow = async t => {
     const box = busy(t.since), stay = " You can leave this page. The result waits here, and a message tells you when it is done.";
     t.told = () => t.now.state === "waiting" ? box.say("Waiting for another measurement", "", "Only one runs at a time. This one starts by itself once the other is done." + stay)
@@ -153,7 +153,7 @@ function slowly(kind, place, no, out, button, show) {
     let r, problem;
     try { r = await t.end; } catch (e) { problem = e.message; }
     if (no !== S.no) return;
-    tasks.delete(key); button.disabled = false;
+    tasks.delete(key); t.close?.(); button.disabled = false;
     if (problem) fill(out, el("p.problem", problem)); else { show(r, t.data); enter(out); }
   };
   const start = data => {
@@ -161,9 +161,9 @@ function slowly(kind, place, no, out, button, show) {
     tasks.set(key, t);
     t.end = job(kind, { lat: place.lat, lon: place.lon, ...data }, j => { if (j.state !== t.now.state) t.running = Date.now(); t.now = j; t.told(); });
     follow(t);
-    // The open page comes first. If the task is still here afterwards, nobody has seen the result.
-    const tell = (text, ok) => setTimeout(() => { if (tasks.get(key) === t) toast([`${name}: ${text}`, el("a", { href, onclick: e => e.target.closest(".toast").remove() }, "Open the place")], ok, 20000); });
-    t.end.then(() => tell("the result is ready.", true), e => tell(e.message, false));
+    // The open page comes first. If the task is still here afterwards, nobody has seen the result. The message stays until the place is opened.
+    const tell = (text, ok) => { beckon("Done: " + name); setTimeout(() => { if (tasks.get(key) === t) t.close = toast([`${name}: ${text} `, el("a", { href }, "Open the place")], ok, true); }); };
+    t.end.then(() => tell(ready, true), e => tell(e.message, false));
   };
   if (begun) follow(begun);
   return { begun: begun?.data, start };
