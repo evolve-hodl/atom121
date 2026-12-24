@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from atom import combined, pipeline, model, second_opinion
+from atom import combined, pipeline, model, progress, second_opinion
 from atom.analysis import indices, short_term, change_map
 from atom.sources import satellite
 
@@ -28,7 +28,7 @@ def years(place: dict, since: int, until: int, sensor: str = "landsat") -> tuple
     center = (since + until) / 2
     group_a = [j for j in range(since, since + 3) if j < center]
     group_b = [j for j in range(until - 2, until + 1) if j > center]
-    b = change_map.load_years(place, group_a + group_b, sensor, place["radius_km"])
+    b = change_map.load_years(place, group_a + group_b, sensor, place["radius_km"], lambda done, total, _: progress.say(f"Loading satellite images, {done} of {total}"))
     alt, new = ([b[j] for j in g if j in b and b[j]["meta"]["valid_share"] > 0.5] for g in (group_a, group_b))
     return (alt, new) if alt and new else None
 
@@ -104,6 +104,7 @@ def _second_opinion(place: dict, alt: list[dict], new: list[dict]) -> dict | Non
     """Did the place change in a second source as well (atom/second_opinion.py)? None if it has nothing for these years or cannot be reached."""
     since, until = int(alt[0]["meta"]["date"][:4]), int(new[-1]["meta"]["date"][:4])
     try:
+        progress.say("Comparing with a yearly summary of all images")
         covered = second_opinion.covered_years(since, until)
         change = second_opinion.change(place["lat"], place["lon"], place["radius_km"], *covered[:2]) if covered else None
     except Exception as e:
@@ -130,6 +131,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
     """Areas in km² plus map images: change, land cover, before, after. period: the two years that are compared, None if the pair shows single months.
     New construction comes from the combined model where it can work, otherwise from the older one, which looks at the images only."""
     alt, new = pair
+    progress.say("Working out the land cover")
     ka, kb = combine(alt, place["ground"]), combine(new, place["ground"])
     both = ka["valid"] & kb["valid"]
     masks = change_map.from_classes(ka, kb, both)

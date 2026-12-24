@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, development, discover, findings, mining_monitor, model, point, watchlist, world_view
+from atom import buildings, cache, combined, development, discover, findings, mining_monitor, model, point, progress, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import crypto, geodata, satellite, wayback
 
@@ -250,6 +250,7 @@ def start_job(work) -> JSONResponse:
 
     def run():
         jobs[ident] = {"state": "running"}
+        progress.listener.set(lambda text: jobs[ident].update(step=text))
         try:
             jobs[ident] = {"state": "done", "result": findings._plain(work())}
         except Problem as e:
@@ -335,8 +336,10 @@ async def api_buildings(request: Request) -> JSONResponse:
     def work():
         import cv2
         radius = 1.0  # 2 x 2 km at 1 m are 4 million pixels per year, larger areas take too long
+        progress.say("Loading two aerial images")
         with ThreadPoolExecutor(2) as pool:
             (a, days_a), (b, days_b) = pool.map(lambda y: buildings.load(lat, lon, radius, y), (since, until))
+        progress.say("Looking for roofs, metre by metre")
         ca, cb = buildings.classify(a), buildings.classify(b)
         both = (ca != 255) & (cb != 255)
         ca[~both], cb[~both] = 255, 255

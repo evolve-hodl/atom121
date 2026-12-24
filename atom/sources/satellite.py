@@ -23,7 +23,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform, transform_bounds
 from rasterio.windows import from_bounds
 
-from atom import cache
+from atom import cache, progress
 
 STAC_URL = "https://planetarycomputer.microsoft.com/api/stac/v1"
 
@@ -326,6 +326,7 @@ def matching_images(lat: float, lon: float, since: int, until: int, radius_km: f
                     except Exception as e:  # a single broken scene should not stop everything
                         print(f"[satellite] {e!r}", flush=True)
                         failed = e
+                    progress.say(f"Loading image pairs of the same season, {sum(map(len, out)) + min(len(got), count)} of {2 * count}")
             if len(got) >= count:
                 break
         out.append(got[:count])

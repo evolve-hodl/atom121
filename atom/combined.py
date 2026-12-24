@@ -19,12 +19,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from functools import lru_cache
 
 import numpy as np
 from scipy import ndimage
 
-from atom import model, second_opinion
+from atom import model, progress, second_opinion
 from atom.sources import night_lights, satellite
 
 NAME = "new_construction_combined"
@@ -188,10 +189,13 @@ def new_construction(place: dict, since: int, until: int) -> dict | None:
         return None
     lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
     with ThreadPoolExecutor(3) as pool:
-        images = pool.submit(satellite.matching_images, lat, lon, since, until, radius)
+        progress.say("Loading image pairs of the same season")
+        images = pool.submit(copy_context().run, satellite.matching_images, lat, lon, since, until, radius)  # with the context it can say how far it is
         lights = pool.submit(_attempt, "night light", night_lights.two_years, lat, lon, since, until, _night_box(radius, lat))
         moved = pool.submit(_attempt, "embeddings", _moved, lat, lon, radius, since, until)
-        images, lights, moved = images.result(), lights.result(), moved.result()
+        images = images.result()
+        progress.say("Loading light at night and a yearly summary of all images")
+        lights, moved = lights.result(), moved.result()
     if images is None:
         return None
     shape = images[0][0]["bands"]["red"].shape
@@ -204,6 +208,7 @@ def new_construction(place: dict, since: int, until: int) -> dict | None:
         sun = [i["meta"].get("sun") or (np.nan, np.nan) for i in (a, b)]
         pairs.append(layers(x, y, light(*sun, a["meta"]["date"], b["meta"]["date"], lat), night_layers, change_layers))
         valid.append(~np.isnan(x).any(0) & ~np.isnan(y).any(0))
+    progress.say("Judging every pixel")
     info = json.loads((model.FOLDER / f"{NAME}.json").read_text())
     way = "threshold_without_change" if last is None else "threshold" if last == until else "threshold_running_year"
     p = (running_year if way == "threshold_running_year" else probability)(pairs, valid)
