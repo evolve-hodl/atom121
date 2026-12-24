@@ -1,6 +1,7 @@
 """Checks the comparison with the yearly satellite embeddings, without the internet.   python -m pytest tests"""
 import itertools
 import re
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -150,3 +151,10 @@ def test_an_unreadable_file_is_not_a_missing_year(archive):
         so.embeddings(47.1, 9.3, 2, 2020)
     state["broken"] = ()
     assert np.isfinite(so.embeddings(47.1, 9.3, 2, 2020)).all()  # and nothing broken is remembered
+
+
+def test_a_measurement_may_open_enough_connections():
+    pytest.importorskip("resource")
+    code = "import resource as r; r.setrlimit(r.RLIMIT_NOFILE, (256, r.getrlimit(r.RLIMIT_NOFILE)[1])); import atom; print(r.getrlimit(r.RLIMIT_NOFILE)[0])"
+    allowed = subprocess.run([sys.executable, "-c", code], cwd=Path(so.__file__).parent.parent, capture_output=True, text=True, check=True).stdout
+    assert int(allowed) >= 1024 or int(allowed) == -1  # macOS allows 256 by default, which is not enough

@@ -59,8 +59,8 @@ def cache_suffix(sensor: str, year: int) -> str:
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
     "GDAL_HTTP_MULTIPLEX": "YES",
-    "GDAL_HTTP_TIMEOUT": "300",  # a slow line is no reason to give up, only one on which hardly anything arrives: less than 10 kB per second for half a minute
-    "GDAL_HTTP_LOW_SPEED_LIMIT": "10000",
+    "GDAL_HTTP_TIMEOUT": "900",  # a slow line is no reason to give up, only one on which nearly nothing arrives: less than 1 kB per second for half a minute
+    "GDAL_HTTP_LOW_SPEED_LIMIT": "1000",
     "GDAL_HTTP_LOW_SPEED_TIME": "30",
     "GDAL_HTTP_CONNECTTIMEOUT": "10",
     "GDAL_HTTP_MAX_RETRY": "3",

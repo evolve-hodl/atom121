@@ -35,6 +35,7 @@ NONE = -128
 LIMIT = 0.10  # change between two years (0 = none) above which an area counts as confirmed, see models/second_opinion.json
 SHARE = 0.6  # this quantile of the changes inside an area is compared with the limit
 FIRST_YEAR = 2017
+CONNECTIONS = 32  # for each year. The archive is in the west of the USA, from Europe a single connection can be as slow as 30 kB per second
 COLUMNS = ["path", "year", "utm_zone", "wgs84_west", "wgs84_south", "wgs84_east", "wgs84_north"]
 ENV = {**satellite.GDAL_ENV, "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff"}
 
@@ -89,20 +90,17 @@ def unit_vectors(raw: np.ndarray) -> np.ndarray:
     return v
 
 
-def _layers(path: str, numbers: list[int], x: np.ndarray, y: np.ndarray, grid) -> np.ndarray:
-    """Some of the 64 layers of a file at points of the map grid: (layers, *x.shape), NONE outside the file.
-    Not through a WarpedVRT, which always loads all 64 layers."""
+def _layer(path: str, number: int, x: np.ndarray, y: np.ndarray, grid) -> np.ndarray:
+    """One of the 64 layers of a file at points of the map grid, NONE outside the file. Not through a WarpedVRT, which always loads all 64."""
     with rasterio.Env(**ENV), rasterio.open(f"/vsicurl/{SOURCE}{path}", overview_level=OVERVIEW) as src:
         if src.crs != grid:  # the file of a neighbouring map zone
             x, y = (np.reshape(v, x.shape) for v in transform(grid, src.crs, x.ravel(), y.ravel()))
         column, row = (np.floor(v).astype(int) for v in ~src.transform * (x, y))
         inside = (column >= 0) & (column < src.width) & (row >= 0) & (row < src.height)
-        out = np.full((len(numbers), *x.shape), NONE, np.int8)
+        out = np.full(x.shape, NONE, np.int8)
         if inside.any():
             r, c = row[inside], column[inside]
-            window = (r.min(), r.max() + 1), (c.min(), c.max() + 1)
-            for a, k in zip(out, numbers):  # one after the other: GDAL would open a connection for each and take the line away from the images
-                a[inside] = src.read(k, window=window)[r - r.min(), c - c.min()]
+            out[inside] = src.read(number, window=((r.min(), r.max() + 1), (c.min(), c.max() + 1)))[r - r.min(), c - c.min()]
         return out
 
 
@@ -117,9 +115,8 @@ def embeddings(lat: float, lon: float, radius_km: float, year: int) -> np.ndarra
         gaps = (out == NONE).any(0)
         if not gaps.any():
             break
-        groups = [list(range(k, k + 8)) for k in range(1, 65, 8)]  # one connection each, they are stored one after the other
-        with ThreadPoolExecutor(8) as pool:
-            a = np.concatenate(list(pool.map(lambda numbers: satellite.retry_read(_layers, path, numbers, x, y, grid), groups)))
+        with ThreadPoolExecutor(CONNECTIONS) as pool:  # layer by layer, so that only one has to be loaded again if a transfer breaks off
+            a = np.stack(list(pool.map(lambda number: satellite.retry_read(_layer, path, number, x, y, grid), range(1, 65))))
         fill = gaps & (a != NONE).all(0)
         out[:, fill] = a[:, fill]
     return unit_vectors(out) if (out != NONE).all(0).any() else None
