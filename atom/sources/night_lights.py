@@ -20,7 +20,7 @@ import requests
 from rasterio.windows import from_bounds
 
 from atom import cache
-from atom.sources.satellite import GDAL_ENV, bbox_around_point
+from atom.sources.satellite import GDAL_ENV, bbox_around_point, retry_read
 
 RECORD = "https://zenodo.org/api/records/7750174"
 FIRST_YEAR = 2012
@@ -67,7 +67,7 @@ def _monthly_files(year: int) -> tuple[str, ...]:
         r.raise_for_status()
         return next((k for k in re.findall("<Key>([^<]*)", r.text) if "slcorr" in k and k.endswith("avg_rade9.tif")), None)
     with ThreadPoolExecutor(12) as pool:
-        return tuple(k for k in pool.map(one, range(1, 13)) if k)
+        return tuple(k for k in pool.map(lambda month: cache.with_retries(one, month), range(1, 13)) if k)
 
 
 def _around(file: str, lat: float, lon: float, half: int) -> np.ndarray:
@@ -89,7 +89,7 @@ def two_years(lat: float, lon: float, since: int, until: int, half: int = HALF) 
         with np.load(path, allow_pickle=False) as d:
             return d["light"], centre, (since, until)
     with ThreadPoolExecutor(12) as pool:
-        months = [list(pool.map(lambda f: _around(f, lat, lon, half), _monthly_files(y))) for y in (since, until)]
+        months = [list(pool.map(lambda f: retry_read(_around, f, lat, lon, half), _monthly_files(y))) for y in (since, until)]
     light = np.stack([np.nanmedian(m, 0) for m in months]).astype(np.float32)
     np.savez_compressed(path, light=light)
     return light, centre, (since, until)

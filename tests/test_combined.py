@@ -82,6 +82,23 @@ def test_trees_and_missing_values():
     assert (c.judge(x, tree()) > 0.5).tolist() == [False, False, False, True, False]
 
 
+def test_both_verdicts_at_once_are_the_same_as_two_passes():
+    dice = np.random.default_rng(0)
+    trees = {"feature": dice.integers(0, 8, (50, 6)).astype(np.int16), "border": dice.normal(size=(50, 6)).astype(np.float32),
+             "leaf": dice.normal(size=(50, 64)).astype(np.float32), "bias": np.float32(0.1)}
+    x = dice.normal(size=(8, 1000)).astype(np.float32)
+    x[:, ::7] = np.nan
+    without = np.where(np.arange(8)[:, None] < 5, x, np.nan)
+    assert (c.judge(x, trees, 3) == np.stack([c.judge(x, trees), c.judge(without, trees)])).all()
+
+
+def test_a_large_area_is_judged_in_parts(monkeypatch):
+    x, ok = np.random.default_rng(0).random((2, 50, 70), np.float32), np.ones((50, 70), bool)
+    whole = c.probability([x, x], [ok, ok], [tree()])
+    monkeypatch.setattr(c, "ROWS", 64)
+    assert (c.probability(iter([x, x]), [ok, ok], [tree()]) == whole).all()  # the pairs can also be made one after the other
+
+
 def test_every_pixel_counts_only_the_pairs_that_show_it():
     new, old = np.ones((2, 40, 40), np.float32), np.zeros((2, 40, 40), np.float32)
     cloud, clear = np.zeros((40, 40), bool), np.ones((40, 40), bool)
@@ -140,6 +157,7 @@ def test_works_when_the_other_sources_are_out_of_reach(monkeypatch, tmp_path):
     monkeypatch.setattr(c.second_opinion, "covered_years", broken)
     r = c.new_construction(PLACE, 2018, 2023)
     assert r["threshold"] == 0.3 and r["change"] is None and r["night"] is None and r["p"].shape == (64, 64)
+    assert r["unread"] == ["change", "night"]  # they exist, so measuring again can help
 
 
 def test_the_running_year_uses_the_embeddings_of_the_year_before(monkeypatch, tmp_path):
@@ -156,7 +174,9 @@ def test_the_running_year_uses_the_embeddings_of_the_year_before(monkeypatch, tm
     r = c.new_construction(PLACE, 2018, 2026)
     assert seen == [(2018, 2025)] and r["change"] == 2025 and r["threshold"] == 0.4
     assert r["p"][30, 10] > 0.9 and r["p"][30, 55] < 0.1
-    assert c.new_construction(PLACE, 2018, 2025)["threshold"] == 0.5 and c.new_construction(PLACE, 2025, 2026)["change"] is None
+    assert c.new_construction(PLACE, 2018, 2025)["threshold"] == 0.5
+    r = c.new_construction(PLACE, 2025, 2026)
+    assert r["change"] is None and r["unread"] == []  # nothing went wrong, there is just nothing to compare yet
 
 
 def test_what_was_built_since_the_last_embeddings_can_still_be_found():
@@ -179,7 +199,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
         p = np.zeros((64, 64), np.float32)
         p[10:30, 10:30] = 0.9
         p[:5] = np.nan  # never visible
-        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023)}
+        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": []}
     monkeypatch.setattr(point, "IMAGES", tmp_path)
     monkeypatch.setattr(point.model, "FOLDER", tmp_path)  # no weights: the older models stay out of it
     monkeypatch.setattr(point.combined, "new_construction", found)
@@ -189,7 +209,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     r = point.evaluate(place, ([made[0]], [made[1]]), (2018, 2023))
     area = 400 * 1e-4 * 64 / 59  # the hidden part is taken to be like the visible one
     assert asked == [(2018, 2023)] and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)
-    assert r["combined"] == {"before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023)} and r["second_opinion"] is None
+    assert r["combined"] == {"before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": []} and r["second_opinion"] is None
     cloudy = {**made[1], "bands": {k: np.where(np.arange(64)[:, None] < 40, np.nan, v) for k, v in made[1]["bands"].items()}}
     r = point.evaluate(place, ([made[0]], [cloudy]), (2018, 2023))  # a cloud in the images for everything else hides nothing
     assert r["visible"] < 40 and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)

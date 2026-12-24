@@ -181,7 +181,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
     return {
         "since": [b["meta"]["date"] for b in alt], "until": [b["meta"]["date"] for b in new], "resolution": new[0]["meta"]["resolution_m"], "sensor": new[0]["meta"]["sensor"],
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
-        "combined": {k: best[k] for k in ("before", "after", "change", "night")} if best else None,
+        "combined": {k: best[k] for k in ("before", "after", "change", "night", "unread")} if best else None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
         "changed": {k: float(m.sum()) / (max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,

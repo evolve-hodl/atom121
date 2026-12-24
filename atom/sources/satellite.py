@@ -59,12 +59,27 @@ def cache_suffix(sensor: str, year: int) -> str:
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
     "GDAL_HTTP_MULTIPLEX": "YES",
-    "GDAL_HTTP_TIMEOUT": "40",
+    "GDAL_HTTP_TIMEOUT": "300",  # a slow line is no reason to give up, only one on which hardly anything arrives: less than 10 kB per second for half a minute
+    "GDAL_HTTP_LOW_SPEED_LIMIT": "10000",
+    "GDAL_HTTP_LOW_SPEED_TIME": "30",
     "GDAL_HTTP_CONNECTTIMEOUT": "10",
     "GDAL_HTTP_MAX_RETRY": "3",
     "GDAL_HTTP_RETRY_DELAY": "1",
     "VSI_CACHE": "TRUE",
 }
+
+
+def retry_read(read, *a, attempts: int = 4):
+    """read(*a) from the network, tried again after an error. GDAL remembers a transfer that broke off and often answers later reads of the file with
+    the same error, until the app is started again. That is why the further tries let it forget the file."""
+    def again():
+        with rasterio.Env(CPL_VSIL_CURL_NON_CACHED="/vsicurl/"):
+            return read(*a)
+    try:
+        return read(*a)
+    except rasterio.errors.RasterioIOError:
+        return cache.with_retries(again, attempts=attempts - 1)
+
 
 _catalog = None
 
@@ -201,6 +216,10 @@ def corners(lat: float, lon: float, radius_km: float) -> list[list[float]]:
 
 
 def _read_window_area(href: str, bbox, form: tuple[int, int], method: Resampling) -> np.ndarray:
+    return retry_read(_read_once, href, bbox, form, method, attempts=2)  # there are other scenes
+
+
+def _read_once(href: str, bbox, form: tuple[int, int], method: Resampling) -> np.ndarray:
     with rasterio.Env(**GDAL_ENV), rasterio.open(href) as src:
         grid = _grid((bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2)
 

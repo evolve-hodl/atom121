@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from functools import lru_cache
@@ -31,7 +32,8 @@ from atom.sources import night_lights, satellite
 NAME = "new_construction_combined"
 FIRST_YEAR = 2017
 GROUPS = {"colours": 50, "light": 7, "night": 4, "change": 3}  # columns of each group, in this order
-ROWS = 1 << 16  # pixels judged at once
+THREADS = 4  # more than that mostly wait for each other
+ROWS = 1 << 16  # every thread gets at least so many pixels at once, for the same reason
 
 
 # What the model sees
@@ -108,7 +110,7 @@ def change(c: np.ndarray | None, shape) -> np.ndarray:
 def layers(before, after, light_values, night_layers, change_layers) -> np.ndarray:
     """Everything for one image pair: (64, height, width), in the order of GROUPS."""
     constant = np.broadcast_to(np.asarray(light_values, np.float32)[:, None, None], (GROUPS["light"], *before.shape[1:]))
-    return np.concatenate([colours(before, after), constant, night_layers, change_layers]).astype(np.float32)
+    return np.concatenate([colours(before, after), constant, night_layers, change_layers], dtype=np.float32)
 
 
 # The trees
@@ -123,46 +125,52 @@ def _trees() -> list[dict]:
         return [{k: d[f"{k}_{i}"] for k in ("feature", "border", "leaf", "bias")} for i in range(int(d["models"]))]
 
 
-def judge(x: np.ndarray, trees: dict) -> np.ndarray:
+def judge(x: np.ndarray, trees: dict, hide: int = 0) -> np.ndarray:
     """Probability for every row of x (features, pixels). Every tree asks the same few questions of all pixels, the answers together give the leaf.
-    A missing value answers no."""
-    score = np.full(x.shape[1], trees["bias"], np.float32)
+    A missing value answers no.
+    hide: two verdicts (2, pixels), the second as if the last `hide` features were missing. Costs little more than one, the questions are the same."""
+    score = np.full((2 if hide else 1, x.shape[1]), trees["bias"], np.float32)
     leaf = np.empty(x.shape[1], np.uint8)
     for feature, border, value in zip(trees["feature"], trees["border"], trees["leaf"]):
         leaf[:] = 0
         for k, (f, b) in enumerate(zip(feature, border)):
             leaf |= (x[f] > b).view(np.uint8) << np.uint8(k)
-        score += value[leaf]
-    return 1 / (1 + np.exp(-score))
+        score[0] += value[leaf]
+        if hide:
+            shown = np.packbits(feature < len(x) - hide, bitorder="little")[0]  # one bit per question, as in leaf
+            score[1] += value[leaf & shown]
+    p = 1 / (1 + np.exp(-score))
+    return p if hide else p[0]
 
 
-def probability(pairs: list[np.ndarray], valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
-    """Mean over all image pairs (layers() of each) and all trained models, each pixel only over the pairs that show it. NaN where none does."""
-    models = models or _trees()
-    shape = pairs[0].shape[1:]
-    total, count = np.zeros(shape, np.float32).ravel(), np.zeros(shape, np.float32)
-    parts = [slice(i, i + ROWS) for i in range(0, total.size, ROWS)]
-    with ThreadPoolExecutor(8) as pool:  # NumPy lets go of the lock while it compares
-        for x, ok in zip(pairs, valid):
-            flat = x.reshape(len(x), -1)
-            p = np.concatenate(list(pool.map(lambda s: sum(judge(flat[:, s], m) for m in models) / len(models), parts)))
-            total += np.where(ok.ravel(), p, 0)
+def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int = 0) -> list[np.ndarray]:
+    """Mean over all image pairs (layers() of each) and all trained models, each pixel only over the pairs that show it. NaN where none does.
+    One map, or two with `hide` (see judge)."""
+    models, pairs = models or _trees(), iter(pairs)
+    total, count = np.zeros((2 if hide else 1, valid[0].size), np.float32), np.zeros(valid[0].shape, np.float32)
+    rows = max(ROWS, -(-valid[0].size // THREADS))
+    parts = [slice(i, i + rows) for i in range(0, valid[0].size, rows)]
+    with ThreadPoolExecutor(THREADS) as pool:  # NumPy lets go of the lock while it compares
+        for ok in valid:
+            x = next(pairs).reshape(-1, ok.size)
+            p = list(pool.map(lambda s: sum(judge(x[:, s], m, hide) for m in models) / len(models), parts))
+            del x  # before the next pair is made, a large one takes a quarter of a gigabyte
+            total += np.where(ok.ravel(), np.concatenate(p, -1), 0)
             count += ok
     seen = count > 0
-    p = total.reshape(shape) / np.maximum(count, 1)
-    smooth = ndimage.gaussian_filter(np.where(seen, p, 0), 0.8) / np.maximum(ndimage.gaussian_filter(seen.astype(np.float32), 0.8), 1e-6)
-    return np.where(seen, smooth, np.nan)
+    around = np.maximum(ndimage.gaussian_filter(seen.astype(np.float32), 0.8), 1e-6)
+    return [np.where(seen, ndimage.gaussian_filter(np.where(seen, v / np.maximum(count, 1), 0), 0.8) / around, np.nan) for v in total.reshape(-1, *count.shape)]
 
 
-def running_year(pairs: list[np.ndarray], valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
+def probability(pairs, valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
+    """Probability of new construction from the layers() of all image pairs and the pixels that each of them shows."""
+    return _maps(pairs, valid, models)[0]
+
+
+def running_year(pairs, valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
     """For layers whose change ends a year before the last images. Land that changed until then is judged with all data. What was built later did not
     change yet in the embeddings, which would speak against it, so everything is judged once more without them. The higher probability counts."""
-    images_only = []
-    for x in pairs:
-        x = x.copy()
-        x[-GROUPS["change"]:] = np.nan
-        images_only.append(x)
-    return np.fmax(probability(pairs, valid, models), probability(images_only, valid, models))
+    return np.fmax(*_maps(pairs, valid, models, GROUPS["change"]))
 
 
 # At a place
@@ -172,48 +180,54 @@ def _night_box(radius_km: float, lat: float) -> int:
     return night_lights.HALF + max(0, int(np.ceil((radius_km - 1.28) / 0.464 / np.cos(np.radians(lat)))))
 
 
-def _attempt(name: str, f, *a):
-    """A source that cannot be reached is left out, the model works without it."""
-    try:
-        return f(*a)
-    except Exception as e:
-        print(f"[combined] {name}: {e!r}", flush=True)
-        return None
-
-
 def new_construction(place: dict, since: int, until: int) -> dict | None:
     """Probability of new construction between two years on the pixel grid of the place (NaN = never visible), with the threshold that belongs to it and
-    what it is based on: the days of the images, the last year of the embeddings and the years of the night light, None where one is missing.
-    None if the model or clear images are missing."""
+    what it is based on: the days of the images, the last year of the embeddings ("change") and the years of the night light, None where one is missing.
+    unread: which of the two exist but could not be loaded this time. None if the model or clear images are missing."""
     if not available() or since < FIRST_YEAR:
         return None
     lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
+    unread, took = [], {}
+
+    def load(name, f, *a):
+        """A source that cannot be reached is left out, the model works without it. Only the images are needed."""
+        start = time.time()
+        try:
+            return f(*a)
+        except Exception as e:
+            if name == "images":
+                raise
+            print(f"[combined] {name}: {e!r}", flush=True)
+            unread.append(name)
+        finally:
+            took[name] = time.time() - start
     with ThreadPoolExecutor(3) as pool:
         progress.say("Loading image pairs of the same season")
-        images = pool.submit(copy_context().run, satellite.matching_images, lat, lon, since, until, radius)  # with the context it can say how far it is
-        lights = pool.submit(_attempt, "night light", night_lights.two_years, lat, lon, since, until, _night_box(radius, lat))
-        moved = pool.submit(_attempt, "embeddings", _moved, lat, lon, radius, since, until)
+        images = pool.submit(copy_context().run, load, "images", satellite.matching_images, lat, lon, since, until, radius)  # with the context it can say how far it is
+        lights = pool.submit(load, "night", night_lights.two_years, lat, lon, since, until, _night_box(radius, lat))
+        moved = pool.submit(load, "change", _moved, lat, lon, radius, since, until)
         images = images.result()
         progress.say("Loading light at night and a yearly summary of all images")
         lights, moved = lights.result(), moved.result()
     if images is None:
         return None
-    shape = images[0][0]["bands"]["red"].shape
+    start, shape = time.time(), images[0][0]["bands"]["red"].shape
     night_layers = night(lights[0], lights[1], lat, shape) if lights else night(None, None, lat, shape)
     moved, last = moved or (None, None)
     change_layers = change(moved, shape)
-    pairs, valid = [], []
-    for a, b in zip(*images):
-        x, y = model.stacked(a), model.stacked(b)
+
+    def pair(a, b):
         sun = [i["meta"].get("sun") or (np.nan, np.nan) for i in (a, b)]
-        pairs.append(layers(x, y, light(*sun, a["meta"]["date"], b["meta"]["date"], lat), night_layers, change_layers))
-        valid.append(~np.isnan(x).any(0) & ~np.isnan(y).any(0))
+        return layers(model.stacked(a), model.stacked(b), light(*sun, a["meta"]["date"], b["meta"]["date"], lat), night_layers, change_layers)
+    valid = [~np.isnan(model.stacked(a)).any(0) & ~np.isnan(model.stacked(b)).any(0) for a, b in zip(*images)]
     progress.say("Judging every pixel")
     info = json.loads((model.FOLDER / f"{NAME}.json").read_text())
     way = "threshold_without_change" if last is None else "threshold" if last == until else "threshold_running_year"
-    p = (running_year if way == "threshold_running_year" else probability)(pairs, valid)
+    p = (running_year if way == "threshold_running_year" else probability)(map(pair, *images), valid)
+    took["judged"] = time.time() - start
+    print(f"[combined] {lat}, {lon}, {2 * radius:g} km:", ", ".join(f"{k} {v:.0f} s" for k, v in took.items()), flush=True)
     return {"p": p, "threshold": info[way], "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
-            "change": last, "night": lights[2] if lights else None}
+            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread)}
 
 
 def _moved(lat, lon, radius_km, since, until) -> tuple[np.ndarray, int] | None:

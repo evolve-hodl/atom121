@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -57,28 +59,28 @@ def refresh_image(key: str, image: dict, lat: float, lon: float) -> dict:
     return image
 
 
+def with_retries(f, *a, attempts: int = 4):
+    """f(*a), tried again after an error, with a longer pause every time. The last error is passed on."""
+    for v in range(attempts):
+        try:
+            return f(*a)
+        except Exception:
+            if v == attempts - 1:
+                raise
+            time.sleep(3 + 5 * v)
+
+
 def collect(section: str, key: str, tasks: dict, parallel: int = 4, attempts: int = 4) -> dict:
     """Run many small requests and store every result immediately: {name: function without arguments} -> {name: result}.
 
     Network errors are retried. If one request fails for good, the others stay stored and only that one is missing next time.
     """
-    import time
-    from concurrent.futures import ThreadPoolExecutor
-
-    def with_retries(f):
-        for v in range(attempts):
-            try:
-                return f()
-            except Exception:
-                if v == attempts - 1:
-                    raise
-                time.sleep(3 + 5 * v)
     d = load_json(section, key) or {}
     bare = {n: f for n, f in tasks.items() if n not in d}
     failed = None
     if bare:
         with ThreadPoolExecutor(parallel) as pool:
-            for n, future in {n: pool.submit(with_retries, f) for n, f in bare.items()}.items():
+            for n, future in {n: pool.submit(with_retries, f, attempts=attempts) for n, f in bare.items()}.items():
                 try:
                     d[n] = future.result()
                     save_json(section, key, d)

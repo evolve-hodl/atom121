@@ -20,10 +20,8 @@ from pathlib import Path
 import numpy as np
 import rasterio
 import requests
-from rasterio.enums import Resampling
 from rasterio.transform import from_bounds
-from rasterio.vrt import WarpedVRT
-from rasterio.warp import transform_bounds
+from rasterio.warp import transform, transform_bounds
 
 from atom import cache
 from atom.sources import satellite
@@ -38,7 +36,7 @@ LIMIT = 0.10  # change between two years (0 = none) above which an area counts a
 SHARE = 0.6  # this quantile of the changes inside an area is compared with the limit
 FIRST_YEAR = 2017
 COLUMNS = ["path", "year", "utm_zone", "wgs84_west", "wgs84_south", "wgs84_east", "wgs84_north"]
-ENV = {**satellite.GDAL_ENV, "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff", "GDAL_HTTP_MAX_RETRY": "5"}
+ENV = {**satellite.GDAL_ENV, "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff"}
 
 _index = None
 
@@ -91,24 +89,37 @@ def unit_vectors(raw: np.ndarray) -> np.ndarray:
     return v
 
 
-def embeddings(lat: float, lon: float, radius_km: float, year: int, first: np.ndarray | None = None) -> np.ndarray | None:
-    """(64, n, n) unit vectors on the map grid of the place, pixels of about METRES. None if the year is not covered.
-    first: the stored numbers of the first file, if they have been read already."""
+def _layers(path: str, numbers: list[int], x: np.ndarray, y: np.ndarray, grid) -> np.ndarray:
+    """Some of the 64 layers of a file at points of the map grid: (layers, *x.shape), NONE outside the file.
+    Not through a WarpedVRT, which always loads all 64 layers."""
+    with rasterio.Env(**ENV), rasterio.open(f"/vsicurl/{SOURCE}{path}", overview_level=OVERVIEW) as src:
+        if src.crs != grid:  # the file of a neighbouring map zone
+            x, y = (np.reshape(v, x.shape) for v in transform(grid, src.crs, x.ravel(), y.ravel()))
+        column, row = (np.floor(v).astype(int) for v in ~src.transform * (x, y))
+        inside = (column >= 0) & (column < src.width) & (row >= 0) & (row < src.height)
+        out = np.full((len(numbers), *x.shape), NONE, np.int8)
+        if inside.any():
+            r, c = row[inside], column[inside]
+            window = (r.min(), r.max() + 1), (c.min(), c.max() + 1)
+            for a, k in zip(out, numbers):  # one after the other: GDAL would open a connection for each and take the line away from the images
+                a[inside] = src.read(k, window=window)[r - r.min(), c - c.min()]
+        return out
+
+
+def embeddings(lat: float, lon: float, radius_km: float, year: int) -> np.ndarray | None:
+    """(64, n, n) unit vectors on the map grid of the place, pixels of about METRES. None if the year is not covered."""
     grid = satellite._grid(lat, lon)
     box = transform_bounds("EPSG:4326", grid, *satellite.bbox_around_point(lat, lon, radius_km), densify_pts=21)
     n = max(round(2000 * radius_km / METRES), 1)
-    out = np.full((64, n, n), NONE, np.int8) if first is None else first.copy()
-    for path in files(lat, lon, radius_km, year)[first is not None:]:
+    x, y = from_bounds(*box, n, n) * np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5)
+    out = np.full((64, n, n), NONE, np.int8)
+    for path in files(lat, lon, radius_km, year):
         gaps = (out == NONE).any(0)
         if not gaps.any():
             break
-
-        def read(bands, path=path):  # one connection per group of bands, they are stored one after the other
-            with rasterio.Env(**ENV), rasterio.open(f"/vsicurl/{SOURCE}{path}", overview_level=OVERVIEW) as src:
-                with WarpedVRT(src, crs=grid, transform=from_bounds(*box, n, n), width=n, height=n, resampling=Resampling.nearest, nodata=NONE) as vrt:
-                    return vrt.read(bands)
+        groups = [list(range(k, k + 8)) for k in range(1, 65, 8)]  # one connection each, they are stored one after the other
         with ThreadPoolExecutor(8) as pool:
-            a = np.concatenate(list(pool.map(read, [list(range(k, k + 8)) for k in range(1, 65, 8)])))
+            a = np.concatenate(list(pool.map(lambda numbers: satellite.retry_read(_layers, path, numbers, x, y, grid), groups)))
         fill = gaps & (a != NONE).all(0)
         out[:, fill] = a[:, fill]
     return unit_vectors(out) if (out != NONE).all(0).any() else None
