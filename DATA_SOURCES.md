@@ -136,3 +136,30 @@ The images of the start page (`web/home/`) are Sentinel-2 of 2018 and 2025: cont
 - Dutch building register BAG (PDOK), CC0: test only.
 - USGS LCMAP CONUS v1.3, public domain: test only.
 - Hand-drawn outlines of the visual test set: test only, never training.
+
+## Site search (`static/locate/`)
+
+As of 24 December 2026. No own model and no training. All sources allow commercial use with attribution. One of them is share-alike, see below the table.
+
+| Data | Used for | Licence |
+|---|---|---|
+| Kontur Population 2023 (Kontur, via HDX) | people nearby | CC BY |
+| Impact Observatory annual land cover 10 m, 2018 to 2025 | settled squares, new building | CC BY 4.0 |
+| Harmonized Nighttime Lights (Zenodo 20558766) | light at night | CC BY 4.0 |
+| SHIFT floodplains, 90 m (Zenodo 17757266) | flood land | CC BY 4.0 |
+| Terrain Tiles (Mapzen/Tilezen, AWS Open Data) | low land near the sea | open data from several providers, each with its own credit line, see [the list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
+| ERA5 (Copernicus Climate Change Service/ECMWF, public copy of Google Research) | hot and icy days | CC BY since 2 July 2025, before that the Copernicus licence. Both allow commercial use with credit |
+| GEM homogenised earthquake catalogue 2026 (Zenodo 20716759) | quakes | **CC BY-SA 4.0** |
+| IBTrACS v04r01 subset (Zenodo 20628854) | tropical storms | CC BY 4.0 |
+| GFED5 burned area (Zenodo 7668424) | wildfires | CC BY 4.0 |
+| SBTN water layers, with Aqueduct 4.0 of the World Resources Institute (Zenodo 12702261) | water | CC BY 4.0 |
+| SatPM2.5 V6.GL.02.02 (Washington University in St. Louis, AWS Open Data) | clean air | CC BY 4.0 |
+| GRIP4 road density (Zenodo 6420961) | travel times | CC BY 4.0 |
+| Natural Earth | cities, railways, ports, borders | public domain |
+| OurAirports | airports | public domain |
+| GeoNames, through the package geonamescache (MIT) | names of towns | CC BY 4.0 according to geonames.org. Not looked up again for this list |
+| World Bank: GDP per person, price level, Worldwide Governance Indicators | country values | CC BY 4.0 |
+
+**Share-alike:** the earthquake values in `squares.bin.gz` are derived from the GEM catalogue. They are passed on under CC BY-SA 4.0, whatever applies to the rest of this repository. For a product without this condition, take the quakes from another catalogue (USGS ComCat is public domain) and run `worldwide/locate/2_layers.py` for quakes again.
+
+Considered but not used: Aqueduct flood maps (server refuses access), the EU flood maps (server under maintenance), OpenStreetMap (ODbL), the travel time grid Zenodo 11161094 (its values do not read as minutes).

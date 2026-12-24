@@ -26,6 +26,7 @@ The script creates the Python environment on first launch and opens http://local
 | World | The global total, what stands out, and a map of all countries and regions coloured by change. Each country and region has its own page with yearly numbers, uncertainty, possible explanations and the exact places behind the numbers |
 | Discover | Where something unusual is happening, for everybody who does not know where to look. 4,620 finds from a scan of all land, the most unusual first, with filters by kind, place and time. Each find says why it stands out, shows the images from before and after and how certain it is |
 | Places | The places observed in detail, largest change first. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
+| Site search | Which place fits what you need: a home, a business (shop, logistics, factory, data centre) or an investment. 19 criteria, weights and limits you set yourself, a ranking of places and regions with what speaks for and against each, and whether the order survives slightly different weights |
 | Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
 | Countries | Every country in one table, sorted the way you need it |
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
@@ -87,6 +88,31 @@ The page Discover answers the question that comes before all others: where shoul
 - The explanations are general possibilities for each kind and have not been tested. Nothing is said about prices.
 
 The results are in `static/discover/` (`finds.json`, the marked pixels in `marks.zip`, the image pairs in `pictures/`). The scripts in `worldwide/discover/` compute them again (steps, tools and the lists made by hand: [worldwide/discover/README.md](worldwide/discover/README.md)).
+
+## Site search: the right place for a purpose
+
+Compares the 362,015 settled squares of 0.1 degree (11 km from north to south), home to about 95 % of all people. No model and no training, only open maps and plain arithmetic.
+
+1. **Limits first.** A place that breaks a limit is out, no matter how good the rest is. A place where the value is unknown is out as well.
+2. **Points.** Every value becomes 0 to 100 points along a fixed curve, for example 30 minutes to a motorway. The curves are in `worldwide/locate/criteria.json` and are judgement, not measurement.
+3. **Weights.** The score is the average of the points, weighted by how much each one matters to you. Unknown values are left out of the average and named on the page.
+4. **Regions, then places.** A region counts by its ten best squares. Places in the list are at least 60 km apart worldwide and closer together within one country.
+5. **Is it a close call?** Every weight is shifted at random by up to a third, 200 times. The page says how many of the first ten stay among the first ten.
+
+| Group | Criteria |
+|---|---|
+| Development | people nearby, new building, light at night |
+| Nature and risk | flood land, hot days, icy days, quakes, tropical storms, wildfires, water, clean air |
+| Location | minutes to a large city, highway, railway, port, airport |
+| Country | purchasing power, price level, rule of law |
+
+What it cannot do:
+
+- It knows nothing about rents, land prices, taxes, schools, doctors, jobs or competitors. Prices, purchasing power and law are the same for a whole country.
+- A square says something about a town, not about a street or a plot. Flood land ignores dykes.
+- Travel times are estimated from the best kind of road in each square of about 9 km, without borders, traffic or slopes, so they are too short in mountains. They have not been checked against an independent source.
+- Growth of light at night is known for 62 % of the squares only.
+- There is no test yet of whether highly ranked places did better later. The ranking says what fits the chosen criteria, not what will gain in value.
 
 ## How accurate is it?
 
@@ -198,6 +224,7 @@ config/                 locations and location types
 notebooks/              notebooks that run the training on Kaggle
 worldwide/              computes the world numbers from complete world maps, and the random check sample
 worldwide/discover/     scans all land for unusual changes and builds the list for the page Discover
+worldwide/locate/       turns open maps into the criteria of the site search (output in static/locate/)
 training/               training, evaluation and backtest scripts
 models/                 measured accuracy of the models (JSON)
 ```

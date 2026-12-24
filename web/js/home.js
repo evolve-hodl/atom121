@@ -45,7 +45,7 @@ function checked(c) {
     el("div.tally", el("ul", kinds.map(([k, n, t]) => el("li", el("i." + k), el("b", String(n)), " " + t))), el("a", { href: "#/reliability" }, "All tests and their limits")));
 }
 
-const ways = n => [["You know a place", "Search a town or paste coordinates. Compare images from any two years and measure what was built.", "Search", null], ["You know a country", "Built-up land, night light, forest and farmland side by side, for every country.", "All countries", "#/countries"], ["You know neither", `${n} finds from a scan of all land, the most unusual ones first.`, "Browse the finds", "#/discover"], ["You follow a topic", "Ports, mining sites, AI campuses, cities and crop regions, observed all the time.", "Observed places", "#/places"]];
+const ways = n => [["You know a place", "Search a town or paste coordinates. Compare images from any two years and measure what was built.", "Search", null], ["You know a country", "Built-up land, night light, forest and farmland side by side, for every country.", "All countries", "#/countries"], ["You know neither", `${n} finds from a scan of all land, the most unusual ones first.`, "Browse the finds", "#/discover"], ["You are looking for a place", "Every settled place on Earth compared for a home, a business or an investment. You decide what counts.", "Find a place", "#/sites"], ["You follow a topic", "Ports, mining sites, AI campuses, cities and crop regions, observed all the time.", "Observed places", "#/places"]];
 
 export async function homePage(world, finds) {
   const w = await world, d = await finds, tests = await api("reliability").catch(() => ({})), shapes = await fetch("/static/world/countries.geojson").then(r => r.json());

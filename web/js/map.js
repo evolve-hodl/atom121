@@ -65,6 +65,20 @@ async function covers(url, lon, lat) {
 // Drawn above the images. The earlier image covers the left part of the map, so there it gets its own copy of them
 const ABOVE = ["names", "ports", "box-under", "box", "point", "findings"];
 
+// Tiles of the site search are drawn here from one grey value per square of 0.1 degree. From far away several squares fall on
+// one pixel, then their average counts and thinly settled land stays darker.
+let fit = null;
+maplibregl.addProtocol("fit", async ({ url }) => {
+  const [z, x, y] = url.split("/").slice(-3).map(Number), n = 2 ** z, S = 256, k = z < 3 ? 3 : z < 5 ? 2 : 1, image = new ImageData(S, S), out = new Uint32Array(image.data.buffer), cols = Int32Array.from({ length: S * k }, (_, i) => Math.floor((x + (i + .5) / (S * k)) / n * 3600));
+  const rows = Int32Array.from({ length: S * k }, (_, j) => Math.floor((90 - Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + .5) / (S * k)) / n))) * 180 / Math.PI) * 10));
+  if (fit) for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    let sum = 0, seen = 0;
+    for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const q = fit.at[rows[j * k + b] * 3600 + cols[i * k + a]], g = q >= 0 ? fit.grey[q] : 0; if (g) { sum += g; seen++; } }
+    if (seen) { const g = Math.round(sum / seen); out[j * S + i] = (Math.round(255 * seen / (k * k)) << 24 | g << 16 | g << 8 | g) >>> 0; }
+  }
+  return { data: await createImageBitmap(image) };
+});
+
 export class MapView {
   constructor(root, info, on) {
     Object.assign(this, { root, info, on, findings: [], labels: [], divider: .5, swipe: null, layers: new Set(["names"]), background: "imagery", metric: "import", overlayKind: "", overlayYear: new Date().getFullYear() });
@@ -141,10 +155,10 @@ export class MapView {
     this.ready.then(() => {
       const hide = f => f.id === activeId && f.half_km;  // the square marks it already
       this.put("findings", { type: "FeatureCollection", features: findings.filter(f => dots && !hide(f) && (dots !== "at" || f.id.startsWith("at/"))).map(f => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] },
-        properties: { id: f.id, score: f.score, color: colorOf(f.direction), changed: f.direction !== "none", active: f.id === activeId, r: f.direction === "none" ? 3.5 : 5 + Math.min(f.score, 100) / 100 * 9 } })) });
+        properties: { id: f.id, score: f.score, color: f.color || colorOf(f.direction), changed: f.direction !== "none", active: f.id === activeId, r: f.direction === "none" ? 3.5 : 5 + Math.min(f.score, 100) / 100 * 9 } })) });
       this.labels.forEach(l => l.remove()); this.labels = [];
       if (!activeId) for (const f of findings.filter(f => f.direction !== "none" && !f.id.startsWith("at/")).slice(0, 30)) {
-        const l = el("button.label", { onclick: () => this.on.select(f.id), tabindex: -1 }, el("span", f.name.replace(/ \(.*\)/, "").split(",")[0]), el("b", { style: `color:${colorOf(f.direction)}` }, f.value));
+        const l = el("button.label", { onclick: () => this.on.select(f.id), tabindex: -1 }, el("span", f.name.replace(/ \(.*\)/, "").split(",")[0]), el("b", { style: `color:${f.color || colorOf(f.direction)}` }, f.value));
         l.f = f; this.root.append(l); this.labels.push(l);
       }
       this.placeLabels();
@@ -177,6 +191,18 @@ export class MapView {
       this.areaKey?.remove(); this.areaKey = el("div.area-key", choice, legend); this.root.append(this.areaKey); this.placeLabels();
     });
   }
+  // How well each square fits what is searched for: { at: number of the square per cell, grey: 1 to 255, 0 for nothing }, null hides it
+  fit(o, legend) {
+    this.ready.then(() => {
+      const m = this.map; fit = o; this.fitNo = (this.fitNo || 0) + 1;
+      this.areaKey?.remove(); this.areaKey = null;
+      const tiles = [`fit://${this.fitNo}/{z}/{x}/{y}`];
+      if (!o) { if (m.getLayer("fit")) { m.removeLayer("fit"); m.removeSource("fit"); } return; }
+      if (m.getSource("fit")) m.getSource("fit").setTiles(tiles);
+      else { m.addSource("fit", { type: "raster", tiles, tileSize: 256, maxzoom: 7, attribution: "Site search: see the sources of each criterion" }); m.addLayer({ id: "fit", type: "raster", source: "fit", maxzoom: 11, paint: { "raster-resampling": "nearest", "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 6, .95, 8, .7, 9.4, .25, 11, 0] } }, "names"); }
+      this.areaKey = el("div.area-key", legend); this.root.append(this.areaKey); this.placeLabels();
+    });
+  }
   areaHot(id) { this.highlight(id); }
   // `side`: share of the map that stays free on the left, for the earlier image
   box([w, s, e, n], { side = 0, closest = 9, least = 0 } = {}) {
@@ -207,7 +233,7 @@ export class MapView {
   world() { const { lng, lat } = this.map.getCenter(), z = this.worldZoom(); if (Math.abs(lng - 18) + Math.abs(lat - 24) + Math.abs(this.map.getZoom() - z) > .01) this.fly(18, 24, z); }
   mark(square, point) {
     this.ready.then(() => {
-      const [lat, lon, half] = square || [], dy = half / 110.57, dx = half / (111.32 * Math.cos(lat * Math.PI / 180));
+      const [lat, lon, half, wide = half] = square || [], dy = half / 110.57, dx = wide / (111.32 * Math.cos(lat * Math.PI / 180));
       this.put("box", square ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]] } } : EMPTY);
       this.put("point", point ? { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: point } } : EMPTY);
     });
@@ -221,13 +247,14 @@ export class MapView {
     const h = this.hits(e), f = h.find(x => x.layer.id === "findings"), p = h.find(x => x.layer.id === "ports"), at = e.lngLat.wrap();
     if (f) return this.on.select(f.properties.id);
     if (p) { const [lon, lat] = p.geometry.coordinates; return this.on.point(lat, lon, p.properties.name + " port"); }
+    if (this.square?.open(at.lat, at.lng)) return;
     const area = this.areaAt(e); if (area) return this.on.select(area.join("/"));
     this.on.point(+at.lat.toFixed(5), +at.lng.toFixed(5), "");
   }
   hover(e) {
     const h = this.hits(e)[0]; this.map.getCanvas().style.cursor = h ? "pointer" : "";
     this.hint?.remove(); this.over(h?.layer.id === "findings" ? h.properties.id : null);
-    const area = !h && this.areaAt(e), about = area && this.areaHint?.(...area);
+    const area = !h && this.areaAt(e), at = e.lngLat.wrap(), about = area ? this.areaHint?.(...area) : !h && this.square?.hint(at.lat, at.lng);
     if (about) { this.map.getCanvas().style.cursor = "pointer"; this.hint = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, maxWidth: "260px" }).setLngLat(e.lngLat).setDOMContent(about).addTo(this.map); }
     if (!h) return;
     const p = h.properties, f = h.layer.id === "findings" && this.findings.find(x => x.id === p.id), v = p[h.layer.id === "ports" ? "change" : this.metric];

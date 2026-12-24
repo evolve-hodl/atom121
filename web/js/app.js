@@ -2,6 +2,7 @@
 //   #/              start page            #/world, #/c/<country>, #/r/<region>
 //   #/discover      finds of the scan     #/d/<id>        one find
 //   #/places        observed places       #/f/<id>        one finding
+//   #/sites/…       site search           #/site/lat,lon   one square of it
 //   #/at/lat,lon/…  any point             #/countries, #/compare, #/reliability, #/about
 import { el, api, post, job, fmt, day, stated, colorOf, toast, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField, calm, layout, scroll } from "./util.js";
 import { chart, sparkline } from "./charts.js";
@@ -10,6 +11,7 @@ import { comparePage } from "./compare.js";
 import { reliabilityPage } from "./reliability.js";
 import * as world from "./world.js";
 import * as discover from "./discover.js";
+import * as locate from "./locate.js";
 import { homePage } from "./home.js";
 import { countriesPage } from "./countries.js";
 import { aboutPage } from "./about.js";
@@ -311,16 +313,22 @@ const arrangement = kind => kind === "" ? "home" : kind in PAGES ? "page" : ["d"
 async function route() {
   const [, kind = "", a = "", b = ""] = location.hash.slice(1).split("/"), full = kind in PAGES;
   layout(arrangement(kind));
-  page.hidden = !full; mark(full ? kind || "home" : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : "world");
+  page.hidden = !full; mark(full ? kind || "home" : ["places", "f", "at"].includes(kind) ? "places" : ["discover", "d"].includes(kind) ? "discover" : ["sites", "site"].includes(kind) ? "sites" : "world");
   if (!S.map) return full ? openPage(kind, ++S.no) : null;
   S.map.map.cooperativeGestures[document.body.dataset.view === "story" ? "enable" : "disable"]();  // there the wheel scrolls the page
   S.map.highlight(null); if (innerWidth < 760) S.map.toggleMenu(false);
-  if (S.world && ["f", "at", "discover", "d"].includes(kind)) world.leave();
+  const sites = S.world && ["sites", "site"].includes(kind);
+  if (S.world && (sites || ["f", "at", "discover", "d"].includes(kind))) world.leave();
+  if (!sites) locate.leave();
   if (full) { const no = ++S.no; return openPage(kind, no); }
   if (kind === "f" && a) { S.last = decodeURIComponent(a); return openFinding(S.last); }
   if (kind === "discover" || kind === "d") {
     const no = ++S.no;
     try { return await (kind === "d" && a ? discover.openFind(decodeURIComponent(a)) : discover.openList(kind === "d" ? "" : a, b)); } catch (e) { if (no === S.no) { toast(e.message); go(kind === "d" ? "/discover" : "/world"); } return; }
+  }
+  if (sites) {
+    const no = ++S.no;
+    try { return await (kind === "site" ? locate.openSite(a) : locate.openSearch(a, decodeURIComponent(b))); } catch (e) { if (no === S.no) { toast(e.message); go(kind === "site" ? "/sites" : "/world"); } return; }
   }
   const [lat, lon] = a.split(",").map(Number);
   if (kind === "at" && Math.abs(lat) <= 80 && Math.abs(lon) <= 180) { let name = ""; try { name = decodeURIComponent(b); } catch { /* damaged link */ } return openPoint(lat, lon, name); }
@@ -347,8 +355,8 @@ async function start() {
   catch (e) { view(el("h1", "No connection"), el("p.problem", { style: "margin-top:16px" }, e.message, " ", el("button.link", { type: "button", onclick: () => { panel.replaceChildren(); start(); } }, "Try again"))); return; }
   S.map = new MapView(stage, S.info, { select: id => go(id.includes("/") ? "/" + id : "/f/" + id), point: (lat, lon, name) => go(`/at/${lat},${lon}/${encodeURIComponent(name)}`),
     over: id => { for (const r of panel.querySelectorAll(".finding")) r.toggleAttribute("data-hot", r.dataset.id === id); } });
-  world.setup(S.map, panel); discover.setup(S.map, panel, (slot, place, sizes) => measureForm(slot, place, S.no, sizes));
-  for (const box of [panel, work]) box.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = scroll.y; discover.keep(); });
+  world.setup(S.map, panel); locate.setup(S.map, panel); discover.setup(S.map, panel, (slot, place, sizes) => measureForm(slot, place, S.no, sizes));
+  for (const box of [panel, work]) box.addEventListener("scroll", () => { if (location.hash === "#/places") S.scroll = scroll.y; discover.keep(); locate.remember(); });
   search();
   if (!(kindNow() in PAGES)) await route();
   // While the server refreshes data in the background, pick up what is new without disturbing an open finding
