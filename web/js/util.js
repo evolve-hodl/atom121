@@ -127,12 +127,14 @@ export function toast(text, ok = false, stays = false) {
   return leave;
 }
 
-// For whoever is looking at another tab: the title of this one says it until the page is seen again
-let title = null;
+// For whoever is busy in another tab or another program: the title says it until the page is in use again
+let title, said;
 export function beckon(text) {
-  if (!document.hidden) return;
-  title ??= document.title; document.title = text;
-  document.addEventListener("visibilitychange", () => { if (title != null) document.title = title; title = null; }, { once: true });
+  if (!document.hidden && document.hasFocus()) return;
+  if (document.title !== said) title = document.title;
+  document.title = said = text;
+  const back = () => { if (!document.hidden && document.title === said) document.title = title; };
+  addEventListener("focus", back, { once: true }); document.addEventListener("visibilitychange", back, { once: true });
 }
 
 export function ask(title, text, yes) {
