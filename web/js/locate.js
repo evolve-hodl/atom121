@@ -4,6 +4,7 @@
 import { el, fmt, fill, segments, enter, later, bones, icon, tied, upper, scroll, INK } from "./util.js";
 import { world } from "./world.js";
 import * as score from "./locate_score.js";
+import { CLOSE } from "./map.js";
 
 const P = { D: null, load: null, map: null, panel: null, profile: "live", area: "", tab: "places", own: {}, now: null, no: 0, y: 0 };
 const PURPOSES = [["live", "Living"], ["business", "Business"], ["invest", "Investment"]];
@@ -87,10 +88,10 @@ function paint() {
 }
 const under = (la, lo) => { const i = P.D.at[Math.min(1799, Math.max(0, Math.floor((90 - la) * 10 + 1e-6))) * 3600 + ((Math.floor((lo + 180) * 10 + 1e-6) % 3600) + 3600) % 3600]; return i >= 0 ? i : null; };
 function hint(la, lo) {
-  const i = under(la, lo); if (i == null || P.map.map.getZoom() > 11) return null;
+  const i = under(la, lo); if (i == null || P.map.map.getZoom() >= CLOSE) return null;
   const v = P.now.s[i]; return el("div", el("b", spot(i).name), el("div", v < 0 ? "Outside the area or ruled out by a limit" : `${fmt(v)} of 100 points`));
 }
-function open(la, lo) { const i = under(la, lo); if (i == null || P.map.map.getZoom() > 11) return false; location.hash = "#/" + address(i); return true; }
+function open(la, lo) { const i = under(la, lo); if (i == null || P.map.map.getZoom() >= CLOSE) return false; location.hash = "#/" + address(i); return true; }
 
 // ---------------------------------------------------------------- the list
 function row(i, n) {
@@ -209,7 +210,7 @@ export async function openSite(text) {
     strong(r).length ? el("section", el("h2", "What speaks for it"), words(strong(r), "short")) : null,
     el("section", el("h2", "What speaks against it"), words(weak(r), "against") || el("p", "No clear weakness among the criteria you chose. That says nothing about rents, taxes or the street itself.")),
     unknown.length ? el("section", el("h2", "What is not known here"), el("p", `${unknown.map(x => x.c.name).join(", ")}. The score leaves this out, it neither helps nor hurts.`)) : null,
-    el("section", el("h2", "Look closer"), el("div.links", el("a.primary", { href: `#/at/${la.toFixed(4)},${lo.toFixed(4)}/${encodeURIComponent(t.town)}` }, "Images and measuring"), D.regions.has(D.region[i]) ? el("a.secondary", { href: `#/r/${D.region[i]}` }, "How the region changes") : null)),
+    el("section", el("h2", "Look closer"), el("div.links", el("a.primary", { href: `#/at/${la.toFixed(4)},${lo.toFixed(4)}/${encodeURIComponent(upper(t.name))}` }, "Images and measuring"), D.regions.has(D.region[i]) ? el("a.secondary", { href: `#/r/${D.region[i]}` }, "How the region changes") : null)),
     el("section", el("h2", "All points"), el("p.hint", "0 to 100 points each, times how important you find it. The average is the score."), table(used), off.length ? el("details", el("summary", `${off.length} not counted for this purpose`), table(off)) : null),
     foot()));
   new IntersectionObserver(([e]) => head.toggleAttribute("data-on", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 60), { root: P.panel, rootMargin: "-56px 0px 0px" }).observe(P.panel.querySelector("h1"));

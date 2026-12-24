@@ -68,6 +68,7 @@ const ABOVE = ["names", "ports", "box-under", "box", "point", "findings"];
 // Tiles of the site search are drawn here from one grey value per square of 0.1 degree. From far away several squares fall on
 // one pixel, then their average counts and thinly settled land stays darker.
 let fit = null;
+export const CLOSE = 9.3;  // from this zoom on the squares give way to the images
 maplibregl.addProtocol("fit", async ({ url }) => {
   const [z, x, y] = url.split("/").slice(-3).map(Number), n = 2 ** z, S = 256, k = z < 3 ? 3 : z < 5 ? 2 : 1, image = new ImageData(S, S), out = new Uint32Array(image.data.buffer), cols = Int32Array.from({ length: S * k }, (_, i) => Math.floor((x + (i + .5) / (S * k)) / n * 3600));
   const rows = Int32Array.from({ length: S * k }, (_, j) => Math.floor((90 - Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + .5) / (S * k)) / n))) * 180 / Math.PI) * 10));
@@ -199,8 +200,10 @@ export class MapView {
       const tiles = [`fit://${this.fitNo}/{z}/{x}/{y}`];
       if (!o) { if (m.getLayer("fit")) { m.removeLayer("fit"); m.removeSource("fit"); } return; }
       if (m.getSource("fit")) m.getSource("fit").setTiles(tiles);
-      else { m.addSource("fit", { type: "raster", tiles, tileSize: 256, maxzoom: 7, attribution: "Site search: see the sources of each criterion" }); m.addLayer({ id: "fit", type: "raster", source: "fit", maxzoom: 11, paint: { "raster-resampling": "nearest", "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 6, .95, 8, .7, 9.4, .25, 11, 0] } }, "names"); }
-      this.areaKey = el("div.area-key", legend); this.root.append(this.areaKey); this.placeLabels();
+      else { m.addSource("fit", { type: "raster", tiles, tileSize: 256, maxzoom: 7, attribution: "Site search: see the sources of each criterion" }); m.addLayer({ id: "fit", type: "raster", source: "fit", maxzoom: CLOSE, paint: { "raster-resampling": "nearest", "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 6, .95, 8, .7, 9, .5, CLOSE, 0] } }, "names"); }
+      const key = this.areaKey = el("div.area-key", legend); this.root.append(key); this.placeLabels();
+      const seen = () => { if (!key.isConnected) m.off("zoom", seen); else if (key.hidden !== m.getZoom() >= CLOSE) { key.hidden = !key.hidden; this.placeLabels(); } };
+      m.on("zoom", seen); seen();
     });
   }
   areaHot(id) { this.highlight(id); }
