@@ -3,9 +3,9 @@
   .venv-train/bin/python training/world_change_evaluate.py [MODEL.pt ...]      without names: every models/world_change*_sentinel2.pt
   results: models/world_change_evaluation.json, and the counts of every place in data/world_test_counts
 
-This decides which of the short runs gets the long training, and later whether the result replaces the model in the app.
-The rule, fixed before the first run: a change of the training stays only if the F1 for newly developed land rises and the 95 % range of the difference
-lies above 0 at the places checked by eye. Otherwise the version that needs less wins.
+This decides which training goes on, and later whether the result replaces the model in the app. The rules, fixed before the runs they judge:
+  a change of the training stays only if the F1 for newly developed land rises and the 95 % range of the difference lies above 0 at the places checked by eye
+  the long run follows only if the short one is, alone, at least as good as the combined model there (far from the training of the old models: F1 0.765)
 
 Every model is used as the app would use it: without radar, averaged over up to three image pairs of the same season, and a little blurred like the
 combined model. A place counts as new where the output "building" or the output "developed" says so. The output "cleared" is left out: it never learned

@@ -44,4 +44,4 @@ def test_every_file_adds_its_part(monkeypatch, tmp_path):
 def test_only_windows_with_answers_are_replaced(tmp_path):
     known = np.zeros((4, 4), np.uint8)
     np.savez(tmp_path / "b.npz", names=["1_1.npz", "2_2.npz"], building=np.stack([known, known + 255]))
-    assert list(layers.load_buildings(tmp_path / "b.npz")) == ["1_1.npz"] and layers.load_buildings(tmp_path / "missing.npz") == {}
+    assert list(layers.load_answers(tmp_path / "b.npz", "building")) == ["1_1.npz"] and layers.load_answers(tmp_path / "missing.npz", "building") == {}

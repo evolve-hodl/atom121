@@ -3,7 +3,9 @@
   world_change_training.py [steps] [hours]
       ATOM_EXTRA=light           also gives the model the sun's elevation and azimuth of both images and the time of year ("1" means the same)
       ATOM_EXTRA=evidence        also gives it the night light of both years and the change that AlphaEarth saw
-      ATOM_EXTRA=light,evidence  both (comparison run)
+      ATOM_EXTRA=light,evidence  both. This version won the first comparison at the worldwide test
+      ATOM_ANSWERS=agreed        learns newly developed land only where the land cover map and the combined model of the app agree
+      ATOM_START=FILE.pt         goes on from an earlier model with the same extra inputs instead of the land cover model, with half the learning rates
 
 Data: world_change_data.py. Network: the one of new_buildings_training.py (TerraMind tiny, started from the land cover model),
 with three outputs instead of one. Each output learns only where its source knows the answer (255 = unknown).
@@ -16,6 +18,9 @@ Only the worldwide test can tell whether the extra layers help. They are left ou
 Training stops after `hours` and continues from its checkpoint when started again (loop.train), so it can run in stages.
 Validation: about one in eight map cells of 0.3 degrees, chosen by the cell alone (split.py), so it stays the same between stages.
 The real test is the worldwide test on the Mac (world_change_evaluate.py); its places are kept out of the data.
+
+ATOM_ANSWERS=agreed (world_change_answers.py): with the checked map alone the network also learned the map's mistakes, and it never saw that solar parks
+are new. The answers confirmed twice count cleared land and solar parks as newly developed too, so the output "cleared" is not trained then.
 """
 import json
 import os
@@ -32,13 +37,14 @@ from backbone_comparison import N, W, prepare  # noqa: E402
 from loop import DEVICE, full, half, train  # noqa: E402
 from new_buildings_training import NewBuildings, at, best_f1, block, new_net, radar_input  # noqa: E402
 from split import held_out  # noqa: E402
-from world_change_layers import LAYERS, backwards, check_answers, evidence_input, extra_layers, leave_out, load_buildings, load_evidence  # noqa: E402
+from world_change_layers import LAYERS, backwards, check_answers, evidence_input, extra_layers, leave_out, load_answers, load_evidence  # noqa: E402
 
 D = W / "data/training/world_change"
 OUTPUTS = ("building", "developed", "cleared")
 EXTRA = extra_layers(os.environ.get("ATOM_EXTRA", ""))
 EVIDENCE = load_evidence(D / "evidence.npz")
-BUILDINGS = load_buildings(D / "buildings.npz")
+BUILDINGS = load_answers(D / "buildings.npz", "building")
+AGREED = load_answers(D / "developed.npz", "developed") if os.environ.get("ATOM_ANSWERS") == "agreed" else None
 BATCH = 8
 
 
@@ -98,6 +104,9 @@ def read(p, z=None):
     y[:, np.isnan(a[0]) | np.isnan(b[0])] = 255
     evidence = EVIDENCE.get(Path(p).name)
     y = check_answers(y, evidence)
+    if AGREED is not None:
+        y[1], y[2] = AGREED.get(Path(p).name, np.uint8(255)), 255
+        y[:, np.isnan(a[0]) | np.isnan(b[0])] = 255
     r = d["radar"]
     suns, days = (d["sun_before"][i], d["sun_after"][j]), (day_of_year(d["dates_before"][i]), day_of_year(d["dates_after"][j]))
     e = {"light": light_input(*suns, *days, y.shape[1:]), "evidence": evidence_input(evidence, float(d["lat"]), y.shape[1:])}
@@ -132,20 +141,27 @@ def main():
     torch.manual_seed(0)
     land_cover, (m, s), warm = new_net()
     net = WorldChange(land_cover.net, EXTRA)
+    begin = Path(os.environ["ATOM_START"]) if os.environ.get("ATOM_START") else None
+    if begin:
+        net.load_state_dict(full(torch.load(begin, map_location="cpu", weights_only=True)))
     m, s = (np.array(v, np.float32)[:, None, None] for v in (m, s))
     files = sorted((D / "train").glob("*.npz"))
     cell = lambda p: tuple(int(float(v) // 0.3) for v in p.stem.split("_"))  # neighbouring windows never end up on both sides
     held = held_out(map(cell, files), 8)
     val, files = [p for p in files if cell(p) in held], [p for p in files if cell(p) not in held]
-    name = "_".join(["world_change", *EXTRA])
+    name = "_".join(["world_change", *EXTRA, *([] if AGREED is None else ["agreed"])])
     checked = sum(p.name in EVIDENCE for p in files + val)
     print(f"{DEVICE}: {len(files)} windows for training, {len(val)} for validation, {steps} steps, extra inputs: {', '.join(EXTRA) or 'none'},",
-          "starting from the land cover model" if warm else "starting from TerraMind only", flush=True)
+          f"going on from {begin.stem}" if begin else "starting from the land cover model" if warm else "starting from TerraMind only", flush=True)
     print(f"answers checked with AlphaEarth: {checked} of {len(files) + len(val)} windows" if checked else f"{D / 'evidence.npz'} is missing: answers are used unchecked", flush=True)
     completed = sum(p.name in BUILDINGS for p in files + val)
     print(f"building answers completed: {completed} windows" if completed else f"{D / 'buildings.npz'} is missing: building answers have holes", flush=True)
     if "evidence" in EXTRA and not checked:
         sys.exit("ATOM_EXTRA=evidence needs that file, see world_change_evidence.py")
+    if AGREED is not None:
+        print(f"newly developed land only where map and combined model agree: {sum(p.name in AGREED for p in files + val)} windows", flush=True)
+        if not AGREED:
+            sys.exit(f"ATOM_ANSWERS=agreed needs {D / 'developed.npz'}, see world_change_answers.py")
 
     def fetch(i):
         z = np.random.default_rng(i)
@@ -212,19 +228,21 @@ def main():
     backbone = [p for n, p in net.named_parameters() if n.startswith("net.backbone.")]
     decoder = [p for n, p in net.named_parameters() if n.startswith("net.") and not n.startswith("net.backbone.")]
     rest = [p for n, p in net.named_parameters() if not n.startswith("net.")]
-    best_net, best = train(name, net, [(rest, 6e-4), (decoder, 1e-4), (backbone, 3e-5)], fetch, loss_of, check, steps, hours)
+    speed = 0.5 if begin else 1  # a trained model needs smaller steps
+    best_net, best = train(name, net, [(rest, 6e-4 * speed), (decoder, 1e-4 * speed), (backbone, 3e-5 * speed)], fetch, loss_of, check, steps, hours)
     val_scores = per_output(pairs(best_net, val))  # whole windows. Thresholds chosen on the validation part; the test is world_change_evaluate.py
     alone = per_output(pairs(best_net, val, ("evidence",))) if "evidence" in EXTRA else None  # for the running year, which has no evidence yet
     (W / "models").mkdir(exist_ok=True)
     torch.save(half(best_net.state_dict()), W / f"models/{name}_sentinel2.pt")
     (W / f"models/{name}_sentinel2.json").write_text(json.dumps({
-        "backbone": "terramind_tiny", "outputs": list(OUTPUTS), "extra_inputs": list(EXTRA), "started_from_land_cover": warm, "steps": steps, "best_step": best["step"],
+        "backbone": "terramind_tiny", "outputs": list(OUTPUTS), "extra_inputs": list(EXTRA), "started_from_land_cover": warm, "went_on_from": begin.stem if begin else None, "steps": steps, "best_step": best["step"],
         "thresholds": {k: v["threshold"] for k, v in val_scores.items()}, "validation": val_scores, "validation_windows": len(val), "history": best["history"],
-        "windows_with_checked_answers": checked, "validation_without_evidence_layers": alone,
+        "answers": "checked map" if AGREED is None else "checked map and combined model agree", "windows_with_checked_answers": checked, "validation_without_evidence_layers": alone,
         "mean": m.ravel().tolist(), "std": s.ravel().tolist(), "trained_on": os.environ.get("ATOM_TRAINED_ON", "own computer"),
         "data": "Open Buildings 2.5D Temporal (Google, CC BY 4.0), Impact Observatory annual land cover (CC BY 4.0), Sentinel-1 and Sentinel-2 (Copernicus)"
                 + (", AlphaEarth Foundations Satellite Embedding (Google and Google DeepMind, CC BY 4.0)" if checked else "")
-                + (", VIIRS night light (World Bank Light Every Night, CC BY 4.0)" if "evidence" in EXTRA else ""),
+                + (", VIIRS night light (World Bank Light Every Night, CC BY 4.0)" if "evidence" in EXTRA else "")
+                + (", Global Renewables Watch (Microsoft, MIT), and the sources of the combined model of the app" if AGREED else ""),
         "starting_weights": "TerraMind 1.0 (Apache 2.0)"}, indent=1))
     print("VALIDATION", val_scores, flush=True)
 

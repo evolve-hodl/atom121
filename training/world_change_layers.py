@@ -2,6 +2,7 @@
 
 Both use the file written by world_change_evidence.py: for every window the change that AlphaEarth saw between the two years and the night light
 of both years. Without the file the answers are used unchecked and there are no evidence layers.
+agreed() makes the stricter answers of world_change_answers.py: only what the land cover map and the combined model of the app both say.
 """
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import numpy as np
 LAYERS = {"light": 6, "evidence": 6}  # number of layers of each group, always in this order
 NO_CHANGE = 0.16  # up to this change of the embeddings "newly developed" and "cleared" are not believed
 LEFT_OUT = 0.4  # share of the training samples without night light, and independently without change
+SURE_NEW, SURE_OLD = 0.5, 0.1  # how sure the combined model has to be to confirm new land, and land that stayed as it was
 
 
 def extra_layers(text: str) -> tuple[str, ...]:
@@ -29,12 +31,13 @@ def load_evidence(path) -> dict:
         return {str(n): v for n, *v in zip(d["names"], change, d["night"], d["night_centre"])}
 
 
-def load_buildings(path) -> dict[str, np.ndarray]:
-    """Name of the window -> complete building answers (world_change_buildings.py). Only windows where the map knows something."""
+def load_answers(path, name: str) -> dict[str, np.ndarray]:
+    """Name of the window -> better answers of one kind, 255 = unknown: "building" (world_change_buildings.py), "developed" (world_change_answers.py)
+    or "solar" (world_change_solar.py). Only windows where something is known."""
     if not Path(path).exists():
         return {}
     with np.load(path) as d:
-        return {str(n): b for n, b in zip(d["names"], d["building"]) if (b != 255).any()}
+        return {str(n): v for n, v in zip(d["names"], d[name]) if (v != 255).any()}
 
 
 def enlarge(c: np.ndarray, shape) -> np.ndarray:
@@ -49,6 +52,15 @@ def check_answers(y: np.ndarray, evidence) -> np.ndarray:
     y = y.copy()
     y[1:][(y[1:] == 1) & (enlarge(evidence[0], y.shape[1:]) <= NO_CHANGE)] = 255
     return y
+
+
+def agreed(y: np.ndarray, verdict: np.ndarray, solar=None) -> np.ndarray:
+    """One answer for all newly developed land: built up, cleared, or a new solar park, which the land cover map does not know. y: the checked answers
+    (building, developed, cleared), verdict: probability of the combined model, NaN = unknown. 1 or 0 only where both agree, 255 everywhere else."""
+    parts = np.stack([*y[1:], *([] if solar is None else [solar])])
+    new, unknown = (parts == 1).any(0), (parts == 255).any(0)
+    with np.errstate(invalid="ignore"):
+        return np.where(new & (verdict > SURE_NEW), 1, np.where(~new & ~unknown & (verdict < SURE_OLD), 0, 255)).astype(np.uint8)
 
 
 def night_on_grid(box: np.ndarray, centre, lat: float, shape, metres: float = 10) -> np.ndarray:
