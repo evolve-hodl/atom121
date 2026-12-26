@@ -37,6 +37,7 @@ The weights are not part of this repository.
 | Impact Observatory annual land cover 10 m (public bucket `io-10m-annual-lulc`): answers for newly developed and cleared land | CC BY 4.0 | yes, with attribution |
 | Global Forest Change v1.13 (Hansen, University of Maryland): shows the combined model what is forest loss and not construction | CC BY 4.0 | yes, with attribution |
 | Global Renewables Watch, solar parks (Microsoft): answers for newly developed land | MIT | yes |
+| IARPA SMART Heavy Construction Dataset (Johns Hopkins University Applied Physics Laboratory, [GitHub](https://github.com/pubgeo/IARPA-SMART), Goldberg et al. 2023, doi 10.1117/12.2663071): outlines of large construction sites with dates, prepared as further answers for newly developed land, not trained with yet | MIT | yes, with the licence text |
 | OSCD | CC BY-NC-SA 4.0 | **no** |
 | OpenStreetMap | ODbL | needs checking |
 | SpaceNet 7 | labels CC BY-SA 4.0, image rights (Planet) unclear | not used |
