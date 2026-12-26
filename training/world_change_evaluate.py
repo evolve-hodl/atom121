@@ -4,16 +4,18 @@
   results: models/world_change_evaluation.json, and the counts of every place in data/world_test_counts
 
 This decides which of the short runs gets the long training, and later whether the result replaces the model in the app.
-The rule, fixed before the first run: extra inputs stay only if the F1 for newly developed land rises and the 95 % range of the difference lies above 0
-at the places checked by eye. Otherwise the model without them wins, because it needs less.
+The rule, fixed before the first run: a change of the training stays only if the F1 for newly developed land rises and the 95 % range of the difference
+lies above 0 at the places checked by eye. Otherwise the version that needs less wins.
 
-Every model is used as the app would use it: without radar, and averaged over up to three image pairs of the same season. A place counts as new where
-the output "building" or the output "developed" says so. Ways of use that are compared:
+Every model is used as the app would use it: without radar, averaged over up to three image pairs of the same season, and a little blurred like the
+combined model. A place counts as new where the output "building" or the output "developed" says so. The output "cleared" is left out: it never learned
+anything (F1 0.01), and counting it changes nothing. Ways of use that are compared:
   all data            everything the model was trained for
   running year        the embeddings end a year before the last image and the night light two years before (atom/combined.py, running_year)
   one image pair      shows what averaging is worth
+"..._with_combined" is the mean of the model and the combined model of the app.
 
-Needs data/world_test (places), data/world_test/evidence.npz and evidence_running_year.npz (made by world_change_evidence.py).
+Needs data/world_test (places), data/world_test/evidence.npz and evidence_running_year.npz (made by world_change_evidence.py), and the combined model.
 """
 import json
 import sys
@@ -24,9 +26,10 @@ import torch
 
 W = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(W / "training"), str(W)]
+from atom import combined  # noqa: E402
 from loop import DEVICE, full  # noqa: E402
 from new_buildings_training import new_net  # noqa: E402
-from place_scores import COUNTS, THRESHOLDS, answers, average, choose, counts, difference, fair, keep, summary, sun  # noqa: E402
+from place_scores import COUNTS, THRESHOLDS, answers, average, choose, combined_layers, counts, difference, fair, keep, seen, summary, sun  # noqa: E402
 from world_change_layers import evidence_input, load_evidence  # noqa: E402
 from world_change_training import WorldChange, day_of_year, light_input, predict, side_input  # noqa: E402
 
@@ -43,24 +46,22 @@ def load(path: Path):
     return net.to(DEVICE).eval(), *(np.array(info[k], np.float32)[:, None, None] for k in ("mean", "std")), info
 
 
-def place(model, d, evidence, running) -> dict:
-    """Way of use -> counts() of one place."""
+def place(model, d, evidence, running) -> tuple[dict, dict]:
+    """Way of use -> counts() of one place, for the model alone and for its mean with the combined model."""
     net, m, s, info = model
     extra, lat = tuple(info["extra_inputs"]), float(d["lat"])
     before, after = d["before"].astype(np.float32), d["after"].astype(np.float32)
-    n, shape = min(len(before), len(after)), before.shape[2:]
-    valid = np.stack([~np.isnan(before[k]).any(0) & ~np.isnan(after[k]).any(0) for k in range(n)])
+    shape, valid = before.shape[2:], np.stack(seen(d))
 
-    def new(layers, pairs=n):
+    def new(layers, pairs=len(valid)):
         """Probability of new construction, averaged over the image pairs that show a pixel."""
         total = np.zeros(shape, np.float32)
         for k in range(pairs):
             light = light_input(sun(d, "before", k), sun(d, "after", k), day_of_year(d["dates_before"][k]), day_of_year(d["dates_after"][k]), shape)
             building, developed, _ = predict(net, before[k], after[k], side_input(None, {"light": light, "evidence": layers}, shape, extra), m, s)
             total += np.where(valid[k], np.maximum(building, developed), 0)
-        return total / np.maximum(valid[:pairs].sum(0), 1)
-    now = evidence_input(evidence, lat, shape)
-    ways = {"all data": new(now), "one image pair": new(now, 1)}
+        return combined.smooth(total / np.maximum(valid[:pairs].sum(0), 1), valid[:pairs].any(0))
+    ways = {"all data": new(evidence_input(evidence, lat, shape)), "one image pair": new(evidence_input(evidence, lat, shape), 1)}
     if "evidence" in extra:
         old = evidence_input(running, lat, shape)
         images_only = old.copy()
@@ -68,29 +69,33 @@ def place(model, d, evidence, running) -> dict:
         ways["running year"] = np.maximum(new(old), new(images_only))
     else:
         ways["running year"] = ways["all data"]
+    both = {"all data": combined.probability(combined_layers(d, evidence), valid), "running year": combined.running_year(combined_layers(d, running), valid)}
     building, developed = answers(d)
-    return {way: counts(p, building, developed, valid[0]) for way, p in ways.items()}
+    count = lambda p: counts(p, building, developed, valid[0])
+    return {way: count(p) for way, p in ways.items()}, {way: count((p + ways[way]) / 2) for way, p in both.items()}
 
 
 def measure(path: Path):
     """Counts for all places, kept in COUNTS. Done again only if the model is newer."""
-    target = COUNTS / f"{path.stem}.npz"
-    if target.exists() and target.stat().st_mtime > path.stat().st_mtime:
+    targets = COUNTS / f"{path.stem}.npz", COUNTS / f"{path.stem}_with_combined.npz"
+    if all(t.exists() and t.stat().st_mtime > path.stat().st_mtime for t in targets):
         return
     model, evidence, running = load(path), load_evidence(EVIDENCE), load_evidence(RUNNING)
     if not evidence:
         sys.exit(f"{EVIDENCE} is missing, see world_change_evidence.py")
-    names, ways, files = [], {}, sorted(D.glob("*/*.npz"))
+    names, ways, files = [], ({}, {}), sorted(D.glob("*/*.npz"))
     for i, p in enumerate(files, 1):
         d = np.load(p)
         key = next((k for k in (p.name, f"{float(d['lat']):.4f}_{float(d['lon']):.4f}.npz") if k in evidence and k in running), None)
         if key:
             names.append(f"{p.parent.name}/{p.name}")
-            for way, z in place(model, d, evidence[key], running[key]).items():
-                ways.setdefault(way, []).append(z)
+            for all_places, here in zip(ways, place(model, d, evidence[key], running[key])):
+                for way, z in here.items():
+                    all_places.setdefault(way, []).append(z)
         if i % 50 == 0:
             print(f"{path.stem}: {i}/{len(files)}", flush=True)
-    keep(target, names, ways)
+    for target, w in zip(targets, ways):
+        keep(target, names, w)
 
 
 def compare() -> dict:

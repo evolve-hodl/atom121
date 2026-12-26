@@ -22,7 +22,7 @@ import numpy as np
 W = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(W), str(W / "training")]
 from atom import combined as c, model  # noqa: E402
-from place_scores import COUNTS, THRESHOLDS, answers, average, choose, counts, fair, keep, summary, sun  # noqa: E402
+from place_scores import COUNTS, THRESHOLDS, answers, average, choose, combined_layers, counts, fair, keep, seen, summary  # noqa: E402
 from second_opinion_test import MODELS as OLD_MODELS  # noqa: E402
 from world_change_layers import load_evidence  # noqa: E402
 
@@ -34,18 +34,10 @@ WAYS = {"all data": (), "running year": (), "without change": ("change",), "Sent
 def place(job):
     path, evidence, running, old, limits = job
     d = np.load(path)
-    lat, lon, n = float(d["lat"]), float(d["lon"]), min(len(d["before"]), len(d["after"]))
-    before, after = d["before"].astype(np.float32), d["after"].astype(np.float32)
-    shape = before.shape[2:]
-
-    def pairs_with(moved, night, centre):
-        changes, nights = c.change(moved, shape), c.night(night, centre, lat, shape)
-        return [c.layers(before[k], after[k], c.light(sun(d, "before", k), sun(d, "after", k), str(d["dates_before"][k]), str(d["dates_after"][k]), lat), nights, changes) for k in range(n)]
-    pairs = pairs_with(*evidence)
-    valid = [~np.isnan(before[k]).any(0) & ~np.isnan(after[k]).any(0) for k in range(n)]
-    ok, (building, developed) = valid[0], answers(d)
+    pairs, valid, (building, developed) = list(combined_layers(d, evidence)), seen(d), answers(d)
+    ok = valid[0]
     edges = dict(zip(c.GROUPS, np.cumsum([0, *c.GROUPS.values()])))
-    out = {"running year": counts(c.running_year(pairs_with(*running), valid), building, developed, ok)}
+    out = {"running year": counts(c.running_year(combined_layers(d, running), valid), building, developed, ok)}
     for name, without in WAYS.items():
         if name in out:
             continue

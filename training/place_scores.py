@@ -4,12 +4,17 @@ The threshold is the highest one whose F1 for newly developed land stays within 
 judged fairly: chosen on four fifths of the places, applied to the last fifth, in turns.
 """
 import datetime as dt
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-COUNTS = Path(__file__).resolve().parent.parent / "data/world_test_counts"  # one file per model, see keep()
+W = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(W))
+from atom import combined as c  # noqa: E402
+
+COUNTS = W / "data/world_test_counts"  # one file per model, see keep()
 
 THRESHOLDS = np.round(np.arange(0.04, 0.96, 0.02), 2)
 CLOSE = 0.01
@@ -57,6 +62,20 @@ def sun_position(lat: float, day: str) -> tuple[float, float]:
 def sun(d, side: str, k: int) -> tuple[float, float]:
     """The same for image k "before" or "after" of a place, as stored with the images or else calculated."""
     return d["sun_" + side][k] if "sun_" + side in d.files else sun_position(float(d["lat"]), str(d["dates_" + side][k]))
+
+
+def seen(d) -> list[np.ndarray]:
+    """For every image pair of a place the pixels that both images show."""
+    return [~np.isnan(a).any(0) & ~np.isnan(b).any(0) for a, b in zip(d["before"], d["after"])]
+
+
+def combined_layers(d, evidence):
+    """Everything the combined model looks at, for one image pair of a place after the other. evidence: its entry in load_evidence(), None = nothing."""
+    moved, night, centre = evidence or (None, None, None)
+    lat, before, after = float(d["lat"]), d["before"].astype(np.float32), d["after"].astype(np.float32)
+    nights, changes = c.night(night, centre, lat, before.shape[2:]), c.change(moved, before.shape[2:])
+    for k in range(min(len(before), len(after))):
+        yield c.layers(before[k], after[k], c.light(sun(d, "before", k), sun(d, "after", k), str(d["dates_before"][k]), str(d["dates_after"][k]), lat), nights, changes)
 
 
 def summary(z) -> dict:

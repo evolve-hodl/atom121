@@ -143,6 +143,12 @@ def judge(x: np.ndarray, trees: dict, hide: int = 0) -> np.ndarray:
     return p if hide else p[0]
 
 
+def smooth(p: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """A little blur against single pixels. Gaps do not pull down their neighbours and stay NaN."""
+    around = np.maximum(ndimage.gaussian_filter(seen.astype(np.float32), 0.8), 1e-6)
+    return np.where(seen, ndimage.gaussian_filter(np.where(seen, p, 0), 0.8) / around, np.nan)
+
+
 def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int = 0) -> list[np.ndarray]:
     """Mean over all image pairs (layers() of each) and all trained models, each pixel only over the pairs that show it. NaN where none does.
     One map, or two with `hide` (see judge)."""
@@ -157,9 +163,7 @@ def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int =
             del x  # before the next pair is made, a large one takes a quarter of a gigabyte
             total += np.where(ok.ravel(), np.concatenate(p, -1), 0)
             count += ok
-    seen = count > 0
-    around = np.maximum(ndimage.gaussian_filter(seen.astype(np.float32), 0.8), 1e-6)
-    return [np.where(seen, ndimage.gaussian_filter(np.where(seen, v / np.maximum(count, 1), 0), 0.8) / around, np.nan) for v in total.reshape(-1, *count.shape)]
+    return [smooth(v / np.maximum(count, 1), count > 0) for v in total.reshape(-1, *count.shape)]
 
 
 def probability(pairs, valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
