@@ -136,6 +136,18 @@ def test_nothing_without_weights_or_before_sentinel(monkeypatch, tmp_path):
     assert c.new_construction(place, 2018, 2023) is None
 
 
+def test_thresholds_and_trees_of_different_trainings_are_not_mixed(monkeypatch, tmp_path):
+    monkeypatch.setattr(c.model, "FOLDER", tmp_path)
+    trees, info = tmp_path / f"{c.NAME}.npz", tmp_path / f"{c.NAME}.json"
+    trees.write_bytes(b"new trees")
+    info.write_text('{"threshold": 0.9}')
+    assert c.available()  # files from before this check
+    info.write_text('{"threshold": 0.9, "trees": "%s"}' % c.fingerprint())
+    assert c.available()
+    trees.write_bytes(b"old trees")
+    assert not c.available()
+
+
 PLACE = {"lat": 10, "lon": 20, "radius_km": 0.32}
 
 

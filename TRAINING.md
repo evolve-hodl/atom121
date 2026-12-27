@@ -44,4 +44,27 @@ At the 85 places checked by eye that lie far from any training place, all measur
 
 The 116 places have now been used for several decisions, so all of these numbers are slightly too good. The next larger change needs new places.
 
+### The combined model of the app, trained again (27 December 2026)
+
+The small model that the app uses had a gap of its own. A second test shows it, 412 large construction sites that people outlined in six countries without any training place (IARPA SMART, MIT licence): it found 42 % of them, and only 30 % where the land was built up before. More images per year did not help. The reason was in the training answers. The land cover map only knows "open land becomes built-up land", so everything rebuilt was taught as "nothing new".
+
+- **More windows.** 1,062 windows with outlined sites in 25 other countries (`training/world_change_sites.py`) join the 928.
+- **Doubtful land stays open.** 408 areas were checked by eye where the map and the model contradict each other, or where built-up land changed. Of the cases that can be told, the training answer was wrong in 26 to 83 %, depending on the kind. Such land is now left out, `training/combined_training.py` works in two rounds for that. This brings almost all of the gain. Answers corrected by eye on top of it added nothing measurable, so none are used.
+- **Outlined sites alone are not enough.** With them and no other change the model found even more of the reserved sites, but F1 at the 116 places fell from 0.72 to 0.69.
+- **Rule, fixed before these tests:** more of the reserved sites at the same number of false areas, with the whole 95 % range above 0. F1 at the 116 places at most 0.01 lower. At most one more false area per place.
+
+| | Before | Now |
+|---|---|---|
+| Reserved sites found, thresholds as in the app | 42 % | 49 % (+7 points [+4 to +10]) |
+| ... at the same number of false areas as before | 42 % | 52 % (+10 points [+6 to +14]) |
+| ... on land that was built up before, thresholds as in the app | 30 % | 38 % |
+| 116 places checked by eye: F1 for newly developed land | 0.714 | 0.709 (-0.005 [-0.030 to +0.017]) |
+| ... false areas per place | 4.2 | 3.6 |
+| ... running year: F1, false areas per place | 0.695, 4.9 | 0.703, 4.2 |
+| ... Sentinel-2 images only: F1, false areas per place | 0.635, 10.5 | 0.689, 7.1 |
+
+- **A fresh check.** In the reserved countries, 127 marked areas outside the outlines were judged by eye without knowing which model marked them. Of those that only the new model marks (296 areas in 280 windows), 33 of 34 clear cases were really new, another 20 could not be told.
+- **Honest limits.** Seven candidates were measured at both tests on the way, so the numbers are slightly too good. The gain at the reserved sites is far larger than that effect, and the recipe was built twice from scratch with the same result. Sites under one hectare (31 %) and Nigeria (16 %) stay weak.
+- The numbers of number 7 above belong to the combined model before this training. The rule for the long run keeps its limit of 0.765.
+
 Number 2 is the basis for 3 and 4. Only data that permits commercial use is planned for these runs, see [DATA_SOURCES.md](DATA_SOURCES.md).

@@ -11,7 +11,8 @@ import numpy as np
 LAYERS = {"light": 6, "evidence": 6}  # number of layers of each group, always in this order
 NO_CHANGE = 0.16  # up to this change of the embeddings "newly developed" and "cleared" are not believed
 LEFT_OUT = 0.4  # share of the training samples without night light, and independently without change
-SURE_NEW, SURE_OLD = 0.5, 0.1  # how sure the combined model has to be to confirm new land, and land that stayed as it was
+SURE_NEW, SURE_OLD = 0.5, 0.1  # how sure the combined model has to be to confirm new land, and land that stayed as it was (made for its training of 23 December 2026)
+BUILT, BARE, GREEN, NO_DATA = 7, 8, [2, 4, 5, 11], [0, 10]  # Impact Observatory land cover. Green: trees, flooded vegetation, crops, rangeland. No data or clouds.
 
 
 def extra_layers(text: str) -> tuple[str, ...]:
@@ -20,6 +21,15 @@ def extra_layers(text: str) -> tuple[str, ...]:
     if names - set(LAYERS):
         raise ValueError(f"unknown extra layers {sorted(names - set(LAYERS))}, possible are {list(LAYERS)}")
     return tuple(k for k in LAYERS if k in names)
+
+
+def land_cover_answers(old: np.ndarray, new: np.ndarray) -> dict[str, np.ndarray]:
+    """What the land cover maps of two years say, 255 = unknown."""
+    unknown = np.isin(old, NO_DATA) | np.isin(new, NO_DATA)
+    developed = ((new == BUILT) & (old != BUILT)).astype(np.uint8)
+    cleared = (np.isin(old, GREEN) & (new == BARE)).astype(np.uint8)
+    developed[unknown], cleared[unknown] = 255, 255
+    return {"developed": developed, "cleared": cleared}
 
 
 def load_evidence(path) -> dict:

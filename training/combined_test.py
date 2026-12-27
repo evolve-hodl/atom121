@@ -85,8 +85,9 @@ def main():
     (model.FOLDER / f"{c.NAME}.json").write_text(json.dumps({
         "threshold": report["thresholds"]["all data"], "threshold_running_year": report["thresholds"]["running year"],
         "threshold_without_change": report["thresholds"]["without change"], "test": report,
-        "inputs": list(c.GROUPS), "models": len(c._trees()), "training_windows": 928, "years": [2018, 2023], "trained_on": "CPU, not on Kaggle",
+        "inputs": list(c.GROUPS), "models": len(c._trees()), "trees": c.fingerprint(), "training_windows": 1990, "years": [2018, 2023], "trained_on": "CPU, not on Kaggle",
         "data": "Sentinel-2 (Copernicus), Impact Observatory annual land cover (CC BY 4.0), Global Forest Change (Hansen/UMD, CC BY 4.0), Global Renewables Watch (Microsoft, MIT), "
+                "IARPA SMART Heavy Construction Dataset (MIT), "
                 "AlphaEarth Foundations Satellite Embedding (Google and Google DeepMind, CC BY 4.0), VIIRS night light (World Bank Light Every Night, CC BY 4.0)"}, indent=1))
     print(json.dumps(report, indent=1))
 

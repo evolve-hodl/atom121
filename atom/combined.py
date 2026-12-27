@@ -17,6 +17,7 @@ possible. The trees are in models/new_construction_combined.npz, how good they a
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -115,8 +116,21 @@ def layers(before, after, light_values, night_layers, change_layers) -> np.ndarr
 
 # The trees
 
+def fingerprint() -> str:
+    """Tells the trees of one training from those of another."""
+    return hashlib.sha256((model.FOLDER / f"{NAME}.npz").read_bytes()).hexdigest()[:16]
+
+
 def available() -> bool:
-    return (model.FOLDER / f"{NAME}.npz").exists() and (model.FOLDER / f"{NAME}.json").exists()
+    """Both files are there and belong together. The .json is public and the trees are not, so they can arrive at different times, and the thresholds of one
+    training are wrong for the trees of another."""
+    if not (model.FOLDER / f"{NAME}.npz").exists() or not (model.FOLDER / f"{NAME}.json").exists():
+        return False
+    trees = json.loads((model.FOLDER / f"{NAME}.json").read_text()).get("trees")
+    if trees in (None, fingerprint()):
+        return True
+    print(f"[combined] models/{NAME}.npz and its .json come from different trainings, the older model is used instead", flush=True)
+    return False
 
 
 @lru_cache

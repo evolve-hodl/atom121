@@ -43,15 +43,13 @@ from atom.sources import satellite as s  # noqa: E402
 import new_buildings_data as nbd  # noqa: E402
 import world_test as wt  # noqa: E402
 from land_cover_data import CITIES, EXCLUDED  # noqa: E402
+from world_change_layers import land_cover_answers  # noqa: E402
 
 D = ROOT / "data/training/world_change"
 RESERVED = ROOT / "training/reserved_sites.json"
 YEARS = (2018, 2023)
 SIZE, RADIUS = wt.SIZE, wt.RADIUS
 QUIET = 0.25
-BUILT, BARE = 7, 8
-GREEN = [2, 4, 5, 11]  # trees, flooded vegetation, crops, rangeland
-NO_DATA = [0, 10]  # no data, clouds
 
 
 def reserve():
@@ -78,12 +76,7 @@ def land_cover(lat, lon, year) -> np.ndarray:
 
 
 def change(lat, lon) -> dict:
-    old, new = (nbd.retry(lambda y=y: land_cover(lat, lon, y)) for y in YEARS)
-    unknown = np.isin(old, NO_DATA) | np.isin(new, NO_DATA)
-    developed = ((new == BUILT) & (old != BUILT)).astype(np.uint8)
-    cleared = (np.isin(old, GREEN) & (new == BARE)).astype(np.uint8)
-    developed[unknown], cleared[unknown] = 255, 255
-    return {"developed": developed, "cleared": cleared}
+    return land_cover_answers(*(nbd.retry(lambda y=y: land_cover(lat, lon, y)) for y in YEARS))
 
 
 BANDS = ("blue", "green", "red", "nir", "swir", "swir2")
