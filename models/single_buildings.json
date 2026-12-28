@@ -5,49 +5,49 @@
  "test": {
   "way": "nine countries where nothing was ever trained, answers from Google; New Zealand: every city judged by trees that never saw it, answers from laser scans",
   "reserved countries": {
-   "right": 0.687,
+   "right": 0.703,
    "recall": 0.354,
    "windows": 51,
    "under 500 m2": {
-    "found": 0.122,
+    "found": 0.12,
     "areas": 25850
    },
    "500 to 2,000 m2": {
-    "found": 0.558,
+    "found": 0.542,
     "areas": 2123
    },
    "over 2,000 m2": {
-    "found": 0.784,
+    "found": 0.789,
     "areas": 403
    }
   },
   "reserved countries, windows chosen at random": {
-   "right": 0.581,
-   "recall": 0.246,
+   "right": 0.592,
+   "recall": 0.245,
    "windows": 34,
    "under 500 m2": {
-    "found": 0.107,
+    "found": 0.106,
     "areas": 14079
    },
    "500 to 2,000 m2": {
-    "found": 0.504,
+    "found": 0.495,
     "areas": 927
    },
    "over 2,000 m2": {
-    "found": 0.629,
+    "found": 0.66,
     "areas": 97
    }
   },
   "New Zealand": {
-   "right": 0.538,
-   "recall": 0.56,
+   "right": 0.537,
+   "recall": 0.589,
    "windows": 12,
    "under 500 m2": {
-    "found": 0.424,
+    "found": 0.459,
     "areas": 1010
    },
    "500 to 2,000 m2": {
-    "found": 0.658,
+    "found": 0.679,
     "areas": 237
    },
    "over 2,000 m2": {
@@ -182,6 +182,7 @@
      }
     }
    }
-  }
+  },
+  "images": "up to 6 for each half-year, as in the app. The entries without the map, with an outdated map and when half of the marked land is right: up to 12, as in training"
  }
 }

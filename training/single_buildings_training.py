@@ -35,6 +35,7 @@ CITIES = sharp.CITIES | {
 RESERVED = {"nairobi": (-1.25, 36.95), "lima": (-11.95, -77.0), "bangkok": (13.85, 100.65), "lagos": (6.5, 3.55), "bogota": (4.7, -74.15), "daressalaam": (-6.8, 39.15), "guayaquil": (-2.1, -79.95),
             "santacruz": (-17.78, -63.12), "phnompenh": (11.55, 104.85), "kampala": (0.33, 32.6)}
 YEARS, SIZE, RADIUS = (2020, 2023), 256, 1.28
+IMAGES = 12  # of each half-year at most. The app takes six, those of the main model first: average precision 0.550 instead of 0.555 on cities the trees had not seen
 
 
 def km(lat, lon, places):
@@ -59,7 +60,7 @@ def window(path, lat, lon, years, answers=None):
     images = satellite.matching_images(lat, lon, *years, RADIUS)
     if not images:
         return print(path.stem, "no images", flush=True)
-    halves = [satellite.season_images(lat, lon, single_buildings.middle([k["meta"]["date"] for k in i]), RADIUS, single_buildings.HALF_YEAR) or i for i in images]
+    halves = [satellite.season_images(lat, lon, single_buildings.middle([k["meta"]["date"] for k in i]), RADIUS, IMAGES) or i for i in images]
     lights, moved, shape = night_lights.two_years(lat, lon, *years), c._moved(lat, lon, RADIUS, *years), (SIZE, SIZE)
     out = {"answers": answers} if answers is not None else dict(zip(("old", "new"), (wt.building_map(lat, lon, y) for y in years)))
     y, shapes = answers if answers is not None else sharp.answers(out["old"], out["new"]), building_map.outlines(lat, lon, RADIUS)[0]
@@ -121,7 +122,7 @@ def without_new(shapes, y, lat, lon, radius=RADIUS):
     return building_map.draw([shapes[i] for i in order[~gone]], lat, lon, radius, y.shape)
 
 
-def look(path, half=single_buildings.HALF_YEAR):
+def look(path, half=IMAGES):
     """What the model sees in a window, the same with an outdated map, the answers, and the verdict of the app's model. half: images of the half-year."""
     c.THREADS = 1
     d = np.load(path)
@@ -143,7 +144,7 @@ def look(path, half=single_buildings.HALF_YEAR):
     return None, single_buildings.on_the_map(d["outdated"]), y, np.nan_to_num(p)
 
 
-def look_at(paths, half=single_buildings.HALF_YEAR):
+def look_at(paths, half=IMAGES):
     (paths[0].parent / "seen").mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as pool:
         out = list(pool.map(look, paths, [half] * len(paths)))

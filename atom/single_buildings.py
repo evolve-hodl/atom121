@@ -12,6 +12,7 @@ Trained by training/single_buildings_training.py, how good it is: models/single_
 from __future__ import annotations
 
 import json
+import time
 from datetime import date
 from functools import lru_cache
 
@@ -22,7 +23,7 @@ from atom import cache, combined, model, progress
 from atom.sources import building_map, satellite
 
 NAME = "single_buildings"
-HALF_YEAR = 12      # images that are averaged at most, before and after
+HALF_YEAR = 6       # images that are averaged at most, before and after. Trained with twelve, which finds about as much but has to load four times as many
 LARGEST_KM = 3      # half the width of the area, more would take too long to load
 SMALLEST = 2        # pixels of 10 m, smaller areas are left out
 GROUPS = {"combined": 66, "half-year": 47, "map": 7}  # columns of each group, in this order
@@ -99,14 +100,15 @@ def middle(days: list[str]) -> date:
     return date.fromordinal(int(np.median([date.fromisoformat(d).toordinal() for d in days])))
 
 
-def average(place: dict, day: date) -> tuple[np.ndarray, int]:
-    """Mean of the clear images of the half-year around a day, (6, height, width), and how many there were. Kept once the half-year is over."""
-    lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
-    key = cache.slug("half-year", round(lat, 4), round(lon, 4), radius, day, HALF_YEAR)
+def average(place: dict, days: list[str]) -> tuple[np.ndarray, int]:
+    """Mean of clear images of the half-year around some days, (6, height, width), and how many there were. The images of these days are stored already,
+    so they come first. Kept once the half-year is over."""
+    lat, lon, radius, day = place["lat"], place["lon"], place["radius_km"], middle(days)
+    key = cache.slug("half-year", round(lat, 4), round(lon, 4), radius, *days, HALF_YEAR)
     stored = cache.load_image(key)
     if stored and not stored.get("empty"):
         return model.stacked(stored), stored["meta"]["images"]
-    images = satellite.season_images(lat, lon, day, radius, HALF_YEAR)
+    images = satellite.season_images(lat, lon, day, radius, HALF_YEAR, tuple(days))
     if not images:
         raise ValueError(f"no clear image around {day}")
     total = sum(np.nan_to_num(model.stacked(i)) for i in images)
@@ -123,9 +125,12 @@ def new_buildings(place: dict, found: dict) -> dict | None:
     if not possible(place) or "layers" not in found:
         return None
     shape = found["trees"].shape
-    (before, n0), (after, n1) = (average(place, middle(found[k])) for k in ("before", "after"))
+    start = time.monotonic()
+    (before, n0), (after, n1) = (average(place, found[k]) for k in ("before", "after"))
+    images = time.monotonic()
     progress.say("Loading the building map")
     drawn, release = building_map.layers(place["lat"], place["lon"], place["radius_km"], shape)
+    print(f"[single buildings] {place['lat']}, {place['lon']}: images {images - start:.0f} s, building map {time.monotonic() - images:.0f} s", flush=True)
     progress.say("Looking for single new buildings")
     p = probability(features(found["layers"], found["trees"], found["without_change"], before, after, drawn))
     info = json.loads((model.FOLDER / f"{NAME}.json").read_text())

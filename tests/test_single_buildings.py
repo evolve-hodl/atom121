@@ -41,7 +41,7 @@ def ready(tmp_path, monkeypatch):
     single_buildings._trees.cache_clear()
     asked = []
 
-    def images(lat, lon, day, radius, count):
+    def images(lat, lon, day, radius, count, first):
         asked.append(day)
         return [{"bands": {b: np.full(SHAPE, v, np.float32) for b in model.BANDS}} for v in (0.1, 0.3)]
     monkeypatch.setattr(satellite, "season_images", images)
@@ -97,7 +97,7 @@ def test_an_average_leaves_out_what_is_hidden(ready, monkeypatch):
         a[0], b[:2] = np.nan, np.nan
         return [{"bands": {n: v for n in model.BANDS}} for v in (a, b)]
     monkeypatch.setattr(satellite, "season_images", images)
-    mean, count = single_buildings.average(PLACE, date(2021, 6, 1))
+    mean, count = single_buildings.average(PLACE, ["2021-06-01"])
     assert count == 2 and np.isnan(mean[0, 0]).all() and np.allclose(mean[0, 1], 0.1) and np.allclose(mean[0, 5], 0.2)
 
 
@@ -115,8 +115,58 @@ def test_season_images_takes_the_clearest_days(monkeypatch):
     monkeypatch.setattr(satellite, "load_scene", lambda item, *a: {"meta": {"id": item.id, "valid_share": 1}} if item.id != "20-1" else 1 / 0)
     assert [i["meta"]["id"] for i in satellite.season_images(48, 11, date(2024, 6, 1), 0.5, 3)] == ["25-2", "1-5", "8-10"]
     assert asked["datetime"] == "2024-03-02/2024-08-31"
+    assert [i["meta"]["id"] for i in satellite.season_images(48, 11, date(2024, 6, 1), 0.5, 2, ("2024-06-15",))] == ["15-50", "25-2"]  # days asked for come first
     satellite.season_images(48, 11, date.today(), 0.5, 3)
     assert asked["datetime"].endswith(str(date.today()))
+
+
+def test_nothing_is_loaded_that_is_not_needed(monkeypatch, tmp_path):
+    """Stored scenes are taken from the disk, cloudy ones only cost a look at the mask, and no more are loaded than are missing."""
+    monkeypatch.setattr(cache, "CACHE_FOLDER", tmp_path)
+    items = [SimpleNamespace(id=f"s{d}", datetime=datetime(2024, 6, d), properties={"eo:cloud_cover": d}, assets={"SCL": SimpleNamespace(href=f"s{d}")}) for d in range(1, 9)]
+    image = {"bands": {n: np.zeros((100, 100), np.float32) for n in model.BANDS}, "meta": {"id": "s1", "valid_share": 1}}
+    for name, stored in (("s1", image), ("s2", None)):  # one that is clear, one that is known to be cloudy
+        cache.save_image(cache.slug("scene", 48, 11, 0.5, name), stored)
+    looked, loaded = [], []
+
+    def mask(href, bbox, form, method):
+        looked.append(href)
+        return np.full(form, 9 if href == "s3" else 4)
+
+    def load(item, *a):
+        loaded.append(item.id)
+        assert a[-1] is not None  # the mask is not read a second time
+        return {"meta": {"id": item.id, "valid_share": 1}}
+    monkeypatch.setattr(satellite, "catalog", lambda: SimpleNamespace(search=lambda **k: SimpleNamespace(items=lambda: items)))
+    monkeypatch.setattr(satellite, "_read_window_area", mask)
+    monkeypatch.setattr(satellite, "load_scene", load)
+    assert [i["meta"]["id"] for i in satellite.season_images(48, 11, date(2024, 6, 1), 0.5, 3)] == ["s1", "s4", "s5"]
+    assert sorted(loaded) == ["s4", "s5"] and sorted(looked) == ["s3", "s4", "s5", "s6"]
+
+
+def test_the_map_is_read_only_where_the_place_is(monkeypatch, tmp_path):
+    """Two files, one of them far away: only the other one's table of contents is read, and only once."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from pyarrow import fs
+    folder = tmp_path / "bucket" / building_map.RELEASES / "2026-12-16.0" / building_map.PART
+    folder.mkdir(parents=True)
+    near = [house(0, 0, 20), house(30000, 0, 20)]
+    for name, shapes in (("here", near), ("far", [shapely.to_wkb(shapely.box(100, 10, 100.1, 10.1))])):
+        west, south, east, north = shapely.bounds(shapely.from_wkb(shapes)).T
+        box = json.dumps({"columns": {"geometry": {"bbox": [west.min(), south.min(), east.max(), north.max()]}}})
+        table = pa.table({"bbox": [{"xmin": w, "xmax": e, "ymin": s, "ymax": n} for w, s, e, n in zip(west, south, east, north)], "geometry": shapes})
+        pq.write_table(table.replace_schema_metadata({"geo": box}), folder / f"{name}.parquet", row_group_size=1)
+    monkeypatch.setattr(cache, "CACHE_FOLDER", tmp_path / "cache")
+    monkeypatch.setattr(building_map, "_bucket", lambda: fs.SubTreeFileSystem(str(tmp_path / "bucket"), fs.LocalFileSystem()))
+    old = tmp_path / "cache" / "building_map" / "2026-11-18.0.npz"  # as the first version of the app kept it
+    old.parent.mkdir(parents=True)
+    old.touch()
+    assert building_map.outlines(*PLACE.values()) == (near[:1], "2026-12-16.0")
+    kept = old.parent / "2026-12-16.0"
+    assert sorted(p.name for p in kept.iterdir()) == ["here.parquet", "index.json"] and not old.exists()
+    monkeypatch.setattr(building_map, "_box", lambda file: 1 / 0)
+    assert building_map.outlines(*PLACE.values())[0] == near[:1]
 
 
 def test_an_outdated_map_lacks_only_the_new_buildings():

@@ -1,12 +1,16 @@
 """Today's free map of all buildings: Overture Maps, made from OpenStreetMap, Google Open Buildings, Microsoft and others (ODbL, no account needed).
 
 It knows where a building stands to about a metre, but not since when, and the newest ones are often missing.
-A new release comes out every month and only the last two stay in the bucket. To find a place in it, the app first reads what each part of the
-files covers (about 400 MB, once). It then keeps to that release for as long as it exists. Afterwards a place takes a few seconds.
+A new release comes out every month and only the last two stay in the bucket. The app keeps to one for as long as it exists. It is made of about 500
+files, each for one part of the world. To find a place in it, the app reads the end of each file once, where it says what it covers (8 MB in all), and then
+the table of contents of the one or two files that show the place (about 1 MB each, kept as well).
 """
 from __future__ import annotations
 
+import json
 import os
+import re
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -21,6 +25,7 @@ from atom.sources import satellite
 
 RELEASES = "overturemaps-us-west-2/release"
 PART = "theme=buildings/type=building"
+END = 16384         # bytes at the end of a file that are read to see what it covers
 FINE = 4            # the outlines are drawn on pixels of 2.5 m
 _lock = threading.Lock()
 
@@ -31,45 +36,53 @@ def _bucket():
     return fs.S3FileSystem(anonymous=True, region="us-west-2", connect_timeout=20, request_timeout=60, proxy_options=os.environ.get("HTTPS_PROXY") or None)
 
 
-def _extents(path: str) -> np.ndarray:
-    """One row per part of a file: its number, west, east, south, north."""
-    import pyarrow.parquet as pq
-    about = pq.read_metadata(path, filesystem=_bucket())
-    column = {about.schema.column(i).path: i for i in range(about.num_columns)}
-    rows = []
-    for k in range(about.num_row_groups):
-        part = about.row_group(k)
-        west, east, south, north = (part.column(column[f"bbox.{c}"]).statistics for c in ("xmin", "xmax", "ymin", "ymax"))
-        rows.append((k, west.min, east.max, south.min, north.max))
-    return np.array(rows, np.float64)
+def _box(file) -> list[float]:
+    """What a file covers: west, south, east, north. That stands in the last kilobytes, so the long table of contents before it is not needed."""
+    with _bucket().open_input_file(file.path) as f:
+        end = f.read_at(END, max(file.size - END, 0))
+    box = re.search(rb'"bbox": ?\[([^\]]+)\]', end)
+    if not box:
+        raise ValueError(f"{file.path} does not say what it covers")
+    return [float(v) for v in box[1].split(b",")]
 
 
 def index() -> dict:
-    """{"release", "files", "parts": one row per part: file, number, west, east, south, north}"""
+    """{"release", "files", "boxes": what each file covers: west, south, east, north}"""
     from pyarrow import fs
     folder = cache.CACHE_FOLDER / "building_map"
     with _lock:
         there = sorted(f.base_name for f in _bucket().get_file_info(fs.FileSelector(RELEASES)))
         for release in reversed(there):
-            if (folder / f"{release}.npz").exists():
-                return _index_file(folder / f"{release}.npz")
-        progress.say("Reading the table of contents of the building map, only needed about every two months")
-        files = [f.path for f in _bucket().get_file_info(fs.FileSelector(f"{RELEASES}/{there[-1]}/{PART}")) if f.size]
+            if (folder / release / "index.json").exists():
+                return _index_file(folder / release / "index.json")
+        progress.say("Looking up what each file of the building map covers, only needed about every two months")
+        files = [f for f in _bucket().get_file_info(fs.FileSelector(f"{RELEASES}/{there[-1]}/{PART}")) if f.size]
         with ThreadPoolExecutor(32) as pool:
-            parts = list(pool.map(lambda f: cache.with_retries(_extents, f), files))
-        folder.mkdir(parents=True, exist_ok=True)
-        for old in folder.glob("*.npz"):  # of releases that no longer exist
-            old.unlink()
-        draft = folder / "draft.part"
-        with draft.open("wb") as f:
-            np.savez_compressed(f, release=there[-1], files=files, parts=np.concatenate([np.insert(p, 0, i, axis=1) for i, p in enumerate(parts)]))
-        return _index_file(draft.rename(folder / f"{there[-1]}.npz"))
+            boxes = list(pool.map(lambda f: cache.with_retries(_box, f), files))
+        for old in folder.glob("20*"):  # of releases that no longer exist, and of earlier versions of the app
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+        (folder / there[-1]).mkdir(parents=True)
+        draft = folder / there[-1] / "index.part"
+        draft.write_text(json.dumps({"release": there[-1], "files": [f.path for f in files], "boxes": boxes}))
+        return _index_file(draft.rename(draft.with_suffix(".json")))
 
 
 @lru_cache(2)
 def _index_file(path) -> dict:
-    with np.load(path, allow_pickle=False) as d:
-        return {"release": str(d["release"]), "files": d["files"].tolist(), "parts": d["parts"]}
+    d = json.loads(path.read_text())
+    return d | {"boxes": np.array(d["boxes"])}
+
+
+def _contents(release: str, file: str):
+    """The table of contents of a file, kept for the next place in the same part of the world."""
+    import pyarrow.parquet as pq
+    path = cache.CACHE_FOLDER / "building_map" / release / file.rsplit("/", 1)[-1]
+    if not path.exists():
+        about = pq.read_metadata(file, filesystem=_bucket())
+        draft = path.with_suffix(f".{threading.get_ident()}.part")
+        about.write_metadata_file(draft)
+        draft.rename(path)
+    return pq.read_metadata(path)
 
 
 def outlines(lat: float, lon: float, radius_km: float) -> tuple[list[bytes], str]:
@@ -78,13 +91,23 @@ def outlines(lat: float, lon: float, radius_km: float) -> tuple[list[bytes], str
     import pyarrow.parquet as pq
     west, south, east, north = satellite.bbox_around_point(lat, lon, radius_km * 1.05)  # the square of the images is turned a little against the degrees
     found = index()
-    p = found["parts"]
-    here = p[(p[:, 2] < east) & (p[:, 3] > west) & (p[:, 4] < north) & (p[:, 5] > south)]
+    x0, y0, x1, y1 = found["boxes"].T
+    files = [found["files"][k] for k in np.flatnonzero((x0 < east) & (x1 > west) & (y0 < north) & (y1 > south))]
+
+    def parts(file):
+        about = _contents(found["release"], file)
+        column = {about.schema.column(i).path: i for i in range(about.num_columns)}
+        for k in range(about.num_row_groups):
+            w, e, s, n = (about.row_group(k).column(column[f"bbox.{c}"]).statistics for c in ("xmin", "xmax", "ymin", "ymax"))
+            if w.min < east and e.max > west and s.min < north and n.max > south:
+                yield file, about, k
 
     def read(part):
-        table = pq.ParquetFile(found["files"][int(part[0])], filesystem=_bucket()).read_row_group(int(part[1]), columns=["bbox", "geometry"])
-        x0, x1, y0, y1 = (np.asarray(table["bbox"].combine_chunks().field(c)) for c in ("xmin", "xmax", "ymin", "ymax"))
-        return table["geometry"].filter(pa.array((x0 < east) & (x1 > west) & (y0 < north) & (y1 > south))).to_pylist()
+        file, about, k = part
+        table = pq.ParquetFile(file, filesystem=_bucket(), metadata=about).read_row_group(k, columns=["bbox", "geometry"])
+        w, e, s, n = (np.asarray(table["bbox"].combine_chunks().field(c)) for c in ("xmin", "xmax", "ymin", "ymax"))
+        return table["geometry"].filter(pa.array((w < east) & (e > west) & (s < north) & (n > south))).to_pylist()
+    here = sum(cache.with_retries(lambda: [list(parts(f)) for f in files]), [])
     with ThreadPoolExecutor(6) as pool:
         return sum(pool.map(lambda q: cache.with_retries(read, q), here), []), found["release"]
 

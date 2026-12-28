@@ -264,13 +264,15 @@ def _read_once(href: str, bbox, form: tuple[int, int], method: Resampling) -> np
             return target
 
 
-def load_scene(item, lat: float, lon: float, radius_km: float, sensor: str) -> dict:
+def load_scene(item, lat: float, lon: float, radius_km: float, sensor: str, mask_raw: np.ndarray | None = None) -> dict:
+    """mask_raw: the mask of the scene, if it was already read."""
     s = SENSORS[sensor]
     bbox = bbox_around_point(lat, lon, radius_km)
     side = max(16, round(2 * radius_km * 1000 / s["resolution_m"]))
     form = (side, side)
 
-    mask_raw = _read_window_area(item.assets[s["mask"]].href, bbox, form, Resampling.nearest)
+    if mask_raw is None:
+        mask_raw = _read_window_area(item.assets[s["mask"]].href, bbox, form, Resampling.nearest)
     invalid = _mask_invalid(mask_raw, sensor)
     if sensor == "sentinel2":
         invalid = _keep_bright_roofs(invalid, mask_raw)
@@ -377,32 +379,45 @@ def matching_images(lat: float, lon: float, since: int, until: int, radius_km: f
 HALF_YEAR_DAYS = 91  # before and after the day in the middle
 
 
-def season_images(lat: float, lon: float, middle: date, radius_km: float, count: int = 12) -> list[dict]:
-    """The `count` clearest Sentinel-2 images from about six months around a day, as load_scene() returns them."""
-    first, last = middle - timedelta(HALF_YEAR_DAYS), min(middle + timedelta(HALF_YEAR_DAYS), date.today())
-    found = catalog().search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{first}/{last}",
+def season_images(lat: float, lon: float, middle: date, radius_km: float, count: int = 12, first: tuple[str, ...] = ()) -> list[dict]:
+    """The `count` clearest Sentinel-2 images from about six months around a day, as load_scene() returns them. first: days that come before all others,
+    those of images that matching_images() has stored, because they need no download."""
+    start, last = middle - timedelta(HALF_YEAR_DAYS), min(middle + timedelta(HALF_YEAR_DAYS), date.today())
+    square = bbox_around_point(lat, lon, radius_km)
+    found = catalog().search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{start}/{last}",
                              query={"eo:cloud_cover": {"lt": 60}}, limit=200).items()
-    scenes = sorted(one_per_day(found, bbox_around_point(lat, lon, radius_km)), key=lambda i: i.properties.get("eo:cloud_cover", 100))
+    scenes = sorted(one_per_day(found, square), key=lambda i: (i.datetime.date().isoformat() not in first, i.properties.get("eo:cloud_cover", 100)))
     side = max(16, round(200 * radius_km))
 
-    def load(item):
-        try:
-            classes = _read_window_area(item.assets["SCL"].href, bbox_around_point(lat, lon, radius_km), (side, side), Resampling.nearest)
-            if 1 - _keep_bright_roofs(_mask_invalid(classes, "sentinel2"), classes).mean() < 0.9:
-                return None
-            image = load_scene(item, lat, lon, radius_km, "sentinel2")
-            return image if image["meta"]["valid_share"] >= 0.9 else None
-        except Exception as e:  # one broken scene less does not matter
-            print(f"[satellite] {item.id}: {e!r}", flush=True)
-            return None
+    def look(item):
+        """What is needed to load a clear scene, None if it is cloudy. This is one small read, the bands are more than a hundred times as large."""
+        stored = cache.load_image(cache.slug("scene", round(lat, 4), round(lon, 4), radius_km, item.id))
+        if stored:
+            return None if stored.get("empty") else (item, None, stored)
+        classes = _read_window_area(item.assets["SCL"].href, square, (side, side), Resampling.nearest)
+        return (item, classes, None) if 1 - _keep_bright_roofs(_mask_invalid(classes, "sentinel2"), classes).mean() >= 0.9 else None
+
+    def load(clear):
+        item, classes, stored = clear
+        return stored or load_scene(item, lat, lon, radius_km, "sentinel2", classes)
+
+    def attempt(read, some):
+        for item, job in [(s, pool.submit(read, s)) for s in some]:
+            try:
+                yield job.result()
+            except Exception as e:  # one broken scene less does not matter
+                print(f"[satellite] {getattr(item, 'id', None) or item[0].id}: {e!r}", flush=True)
     out = []
     with ThreadPoolExecutor(6) as pool:
         for k in range(0, len(scenes), 6):
-            out += [b for b in pool.map(load, scenes[k:k + 6]) if b]
-            progress.say(f"Loading more images of the same half-year, {min(len(out), count)} of up to {count}")
+            clear = [c for c in attempt(look, scenes[k:k + 6]) if c]
+            while clear and len(out) < count:  # never more than are missing
+                now, clear = clear[:count - len(out)], clear[count - len(out):]
+                out += [b for b in attempt(load, now) if b["meta"]["valid_share"] >= 0.9]
+                progress.say(f"Loading more images of the same half-year, {len(out)} of up to {count}")
             if len(out) >= count:
                 break
-    return out[:count]
+    return out
 
 
 def complement(image: dict, lat: float, lon: float) -> bool:
