@@ -45,7 +45,7 @@ def _files() -> dict[int, str]:
 
 
 def _mean(url: str, bbox) -> float:
-    with rasterio.Env(**GDAL_ENV, CPL_VSIL_CURL_USE_HEAD="NO"), rasterio.open("/vsicurl/" + url) as src:
+    with rasterio.Env(**GDAL_ENV), rasterio.open("/vsicurl/" + url) as src:  # Zenodo tells the size of a file only when it is asked with HEAD
         a = src.read(1, window=from_bounds(*bbox, transform=src.transform), boundless=True, fill_value=0).astype(np.float64)
         a[(a == src.nodata) | (a < 0)] = 0
         return float(a.mean()) * src.scales[0]  # files from 2022 onwards use a different scale
