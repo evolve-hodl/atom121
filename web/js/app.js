@@ -198,26 +198,28 @@ function measureForm(slot, place, no, sizes) {
   if (place.lat > 17 && place.lat < 50 && place.lon > -161 && place.lon < -65 && S.info.naip_buildings) buildingForm(slot, place, no);
 }
 
-// What finished maps know about the place (atom/known.py): which of the new land is a solar park, and where forest was lost
+// What finished maps (atom/known.py) and trees of our own (atom/kinds.py) know about the place: which of the new land is a solar park, and where forest was lost
 const LOST = "#dc6c9a", size = v => `${fmt(v, v < 10 ? 2 : 0)} km²`;
 const when = y => !y.length ? "at an unknown time" : y.length < 2 ? `around ${y[0]}` : y[1] - y[0] > 1 ? `between ${y[0]} and ${y[1]}` : `in ${y[0]} or ${y[1]}`;
 const power = mw => mw ? `, ${fmt(mw, mw < 10 ? 1 : 0)} MW` : "";
 function solarText(s) {  // what is new, and what else the registers know
   const { parks, listed } = s, n = parks.length, all = parks.reduce((a, p) => a + p.km2, 0), them = n > 1 ? "them" : "it", some = (list, text) => list.slice(0, 4).map(text).join("; ") + (list.length > 4 ? `; and ${list.length - 4} more` : "");
-  const start = (building, year) => building ? `still being built in ${s.reports}` : `running since ${year}`, built = p => p.building || p.by === "report" ? start(p.building, p.years[0]) : `built ${when(p.years)}`, reported = parks.filter(p => p.by === "report").length;
+  const start = (building, year) => building ? `still being built in ${s.reports}` : `running since ${year}`, built = p => p.by === "model" ? "recognised in the images, not in the registers" : p.building || p.by === "report" ? start(p.building, p.years[0]) : `built ${when(p.years)}`, reported = parks.filter(p => p.by === "report").length, alone = parks.filter(p => p.by === "model").length;
   return [[n === 1 ? `${size(all)} of it is a solar park${parks[0].name ? ": " + parks[0].name : ""}${power(parks[0].mw)}, ${built(parks[0])}.`
     : n ? `${size(all)} of it are ${n} solar parks: ${some(parks, p => `${p.name || "one without a known name"}${power(p.mw)}, ${size(p.km2)}, ${built(p)}`)}.` : null,
-    reported ? `${n === 1 ? "It has" : reported === n ? "They have" : reported === 1 ? "One of them has" : `${reported} of them have`} no outline yet, so the area is what the models marked near the place named in a report.` : null,
+    reported ? `${n === 1 ? "It has" : reported === n ? "They have" : reported === 1 ? "One of them has" : `${reported} of them have`} no outline yet, so the area is what the models marked near the place named in a report.${alone ? ` The ${alone > 1 ? "parks" : "one"} without a name may be part of ${reported > 1 ? "them" : "it"}.` : ""}` : null,
+    s.maybe >= .005 ? `${n ? "Another " : ""}${size(s.maybe)} look like a solar park, but no register knows it. Only about half of such areas are one.` : null,
     n && s.beside >= Math.max(.01, .1 * all) ? `Another ${size(s.beside)} of new land touch ${them} and may belong to ${them}.` : null],
   [listed.length ? `Reports name ${listed.length > 1 ? `${listed.length} ${n ? "more " : ""}solar parks` : `${n ? "another" : "a"} solar park`} here that could not be measured: ${some(listed, p => `${p.name}${power(p.mw)}, ${start(p.building, p.year)}`)}.` : null,
     s.standing ? `${s.standing === 1 ? "Another solar park here is" : `${s.standing} other solar parks here are`} older or of unknown age and not counted.` : null]].map(x => x.filter(Boolean).join(" "));
 }
 function forestText(f, until, led) {  // led: the headline has the area already
-  const last = f.from + f.by_year.length - 1;
-  if (f.first == null) return `The forest map covers ${f.from} to ${last}, so it says nothing about this period.`;
+  const last = f.from + f.by_year.length - 1, only = f.first == null, own = f.own == null ? null : f.hidden > 90 ? `${only ? "Clouds" : "After that, clouds"} hid the forest in the images.`
+    : (f.own >= .005 ? only ? `The images show ${size(f.own)} of lost forest.` : `After that, another ${size(f.own)} are gone in the images.` : `${only ? "The images show no" : "After that, the images show no more"} lost forest.`) + (f.hidden >= 10 ? ` Clouds hid ${fmt(f.hidden)}% of it.` : "");
+  if (only) return [`The forest map covers ${f.from} to ${last}, so it says nothing about this period.`, own].filter(Boolean).join(" ");
   const years = f.first === f.last ? `in ${f.first}` : `from ${f.first} to ${f.last}`, part = `${f.share < 1 ? "less than 1" : fmt(f.share)}% of what stood here in 2000`, main = f.causes.filter(([, share]) => share >= 25).slice(0, 2).map(([name, share]) => `${name} (${fmt(share)}%)`);
-  return [led ? `That is ${part}, lost ${years}.` : f.km2 < .005 ? `No forest was lost ${years}.` : `${size(f.km2)} of forest were lost ${years}, ${part}.`,
-    f.km2 >= .005 && main.length ? `Main cause${main.length > 1 ? "s" : ""}: ${main.join(" and ")}.` : null, until > last ? `The forest map ends in ${last}.` : null].filter(Boolean).join(" ");
+  return [led && !(f.own >= .005) ? `That is ${part}, lost ${years}.` : f.km2 < .005 ? `No forest was lost ${years}.` : `${size(f.km2)} of forest were lost ${years}, ${part}.`,
+    f.km2 >= .005 && main.length ? `Main cause${main.length > 1 ? "s" : ""}: ${main.join(" and ")}.` : null, until > last ? `The forest map ends in ${last}.` : null, own].filter(Boolean).join(" ");
 }
 const forestChart = f => f.by_year.reduce((a, v) => a + v, 0) < .01 ? null : yearly({ title: "Forest lost in the year", unit: "km²", pts: f.by_year.map((v, i) => [f.from + i, v]), from: f.first, to: f.last, color: LOST,
   inside: f.first === f.last ? String(f.first) : `${f.first} to ${f.last}`, outside: "Other years", note: "Landsat, 30 m. Trees taller than 5 m, before regrowth. The causes come from a map with squares of 1 km. Years before 2015 are counted less completely." });

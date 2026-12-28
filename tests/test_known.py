@@ -234,6 +234,122 @@ def test_an_outline_comes_before_a_report():
     assert [(p["name"], p["by"]) for p in s["parks"]] == [("Again", "report")] and s["standing"] == 1 and new.sum() == 100 * 100
 
 
+def patch(rows, columns):
+    m = np.zeros((N, N), bool)
+    m[rows, columns] = True
+    return m
+
+
+def seen_lost(m):
+    return known.kinds.Lost(np.where(m, 0.9, 0.1).astype(np.float32), np.ones((N, N), np.float32), 0.4, 0.6)
+
+
+def with_our_trees(seen, outlines=(), marked=None, until=2026, listed=(), close=None, shown=None):
+    """close: where the registers know a park nearby. Everywhere if it is left out. shown: what the images alone show."""
+    facts = {"outlines": list(outlines), "listed": list(listed), "close": np.ones((N, N), bool) if close is None else close}
+    return known.solar(facts, 2018, until, patch(0, slice(0, 0)) if marked is None else marked, 10, AREA, True, seen, shown)
+
+
+def test_our_own_trees_find_parks_that_no_register_knows():
+    seen = patch(slice(100, 150), slice(100, 200)) | patch(slice(100, 150), slice(204, 250)) | patch(slice(300, 306), slice(300, 308))  # two fields with a road in between, and 0.48 hectares
+    new, s = with_our_trees(seen, marked=patch(slice(100, 110), slice(100, 200)))  # nobody else has to have marked it
+    assert [(p["by"], p["name"], p["years"], p["mw"]) for p in s["parks"]] == [("model", None, [], None)] and s["beside"] == 0
+    assert (new == seen & ~patch(slice(300, 306), slice(300, 308))).all() and s["parks"][0]["km2"] == pytest.approx(50 * 146 * 1e-4) and s["maybe"] == 0
+    for rare in ({"until": 2024, "shown": seen}, {"close": patch(slice(151, 400), slice(0, 400))}):  # the registers cover the whole period, or no park is nearby: it is only mentioned
+        new, s = with_our_trees(seen, **rare)
+        assert not new.any() and s["parks"] == [] and s["maybe"] == pytest.approx(50 * 146 * 1e-4)
+    assert with_our_trees(seen, close=patch(slice(149, 400), slice(0, 110)))[1]["maybe"] == 0  # a corner of it is near enough
+    assert not known.solar({"outlines": [], "listed": []}, 2018, 2023, patch(0, slice(0, 0)), 10, AREA)[0].any()  # they did not judge
+
+
+def test_a_field_that_the_images_alone_show_needs_no_neighbour():
+    nowhere, large, edge = np.zeros((N, N), bool), patch(slice(0, 20), slice(0, 50)), patch(slice(0, 20), slice(0, 15))  # 10 hectares, 3 of them
+    near, far = patch(slice(0, 10), slice(240, 250)), patch(slice(0, 10), slice(250, 260))  # 1,910 and 2,010 m away
+    named = lambda shown, seen=large: with_our_trees(seen, close=nowhere, shown=shown)  # noqa: E731
+    new, s = named(edge)
+    assert (new == large).all() and [p["by"] for p in s["parks"]] == ["model"] and s["maybe"] == 0
+    for less in (edge & ~patch(0, 0), None):  # one pixel less, or nobody looked at the images alone
+        new, s = named(less)
+        assert not new.any() and s["maybe"] == pytest.approx(0.1)
+    for other, area in ((near, 0), (far, 0.01)):  # it is a neighbour for smaller ones
+        new, s = named(large, large | other)
+        assert new[other].all() == (area == 0) and s["maybe"] == pytest.approx(area)
+
+
+def test_parks_nearby_count_also_outside_the_images(monkeypatch):
+    west, south, east, north = satellite.bbox_around_point(PLACE["lat"], PLACE["lon"], PLACE["radius_km"])
+    wide, high = (east - west) / 4000, (north - south) / 4000  # degrees for a metre
+    ring = lambda x, y: np.array([[west + (x + a) * wide, south + (y + b) * high] for a, b in ((0, 0), (200, 0), (200, 200), (0, 200), (0, 0))])  # 200 x 200 m, metres from the corner
+    inside = lambda box, x, y: box[0] < west + x * wide < box[2] and box[1] < south + y * high < box[3]
+    pixel = lambda x, y: known._pixels([west + x * wide], [south + y * high], PLACE, (N, N))[0]
+    at = {"outline": [(-1200, 2000)], "report": []}
+    monkeypatch.setattr(solar_parks, "outlines", lambda box: [{"rings": [ring(*p)]} for p in at["outline"] if inside(box, *p)])
+    monkeypatch.setattr(solar_parks, "without_outline", lambda box: [{"lon": west + x * wide, "lat": south + y * high} for x, y in at["report"] if inside(box, x, y)])
+    close, (column, row) = known._close(PLACE, (N, N)), pixel(-1000, 2100)  # the park ends 1,000 m west of the images
+    assert close[round(row)].argmin() == pytest.approx(column + 200, abs=2) and not close[:, 120:].any() and close[60, 10] and not close[10, 90]
+    at["outline"], at["report"] = [], [(2000, 5500)]  # a point 1,500 m north of the images
+    close, (column, row) = known._close(PLACE, (N, N)), pixel(2000, 5500)
+    assert close[:, round(column)].argmin() == pytest.approx(row + 200, abs=2) and not close[70:].any()
+    at["report"] = [(2000, 6500)]
+    assert not known._close(PLACE, (N, N)).any()
+
+
+def test_an_outline_that_ends_too_early_is_completed():
+    park_, seen = park(slice(100, 200), slice(100, 200), [2020, 2021], plant=NAMED), patch(slice(100, 200), slice(180, 260))
+    new, s = with_our_trees(seen, [park_], patch(slice(100, 200), slice(100, 300)), until=2023)
+    assert [(p["name"], p["by"]) for p in s["parks"]] == [("Sunny Hill", "registers")] and s["parks"][0]["km2"] == pytest.approx(1.6)
+    assert (new == patch(slice(100, 200), slice(100, 260))).all() and s["beside"] == pytest.approx(0.4)  # the rest next to it stays open
+
+
+def test_an_old_park_is_not_new_because_our_trees_say_so():
+    old, seen = park(slice(100, 200), slice(100, 200), [2016, 2016]), patch(slice(98, 260), slice(98, 202))
+    new, s = with_our_trees(seen, [old])
+    assert s["standing"] == 1 and not new[100:200, 100:200].any() and new[200:260, 98:202].all() and [p["by"] for p in s["parks"]] == ["model"]  # but what was added is
+
+
+def test_a_report_still_gives_its_name_to_what_our_trees_see():
+    seen = patch(slice(100, 200), slice(100, 200))
+    new, s = with_our_trees(seen, listed=[report("Fields", 50.0, 2025, at=(150, 150))])
+    assert [(p["name"], p["by"]) for p in s["parks"]] == [("Fields", "report")] and new.sum() == 100 * 100
+
+
+def test_a_park_that_only_a_report_knows_is_a_neighbour_as_well():
+    marked, seen, nowhere = patch(slice(100, 160), slice(0, 100)), patch(slice(100, 160), slice(290, 350)) | patch(slice(340, 390), slice(300, 350)), np.zeros((N, N), bool)
+    parks = with_our_trees(seen, marked=marked, listed=[report("Fields", 50.0, 2025, at=(20, 130))], close=nowhere)[1]
+    assert [(p["name"], round(p["km2"], 2)) for p in parks["parks"]] == [("Fields", 0.6), (None, 0.36)] and parks["maybe"] == pytest.approx(0.25)  # 1,900 m from its edge, and too far away
+    assert with_our_trees(seen, marked=marked, close=nowhere)[1]["parks"] == []
+
+
+def test_fields_of_a_park_can_lie_apart():
+    first, second, third, far = (patch(slice(100, 160), slice(x, x + 60)) for x in (0, 90, 180, 271))  # two gaps of 300 m, then one of 310
+    told = report("Fields", 50.0, 2025, at=(30, 130))
+    new, s = with_our_trees(second | third | far, marked=first, listed=[told])
+    assert [(p["name"], p["by"], round(p["km2"], 2)) for p in s["parks"]] == [("Fields", "report", 1.08), (None, "model", 0.36)] and s["alone"] == pytest.approx(1.08)
+    assert (new == first | second | third | far).all() and s["maybe"] == 0
+    parks = with_our_trees(second | third | far, marked=first, listed=[told | {"mw": 10.0}])[1]["parks"]  # room for 80 hectares at most
+    assert [(p["name"], round(p["km2"], 2)) for p in parks] == [("Fields", 0.72), (None, 0.36), (None, 0.36)]
+    assert [round(p["km2"], 2) for p in with_our_trees(first | second | third | far)[1]["parks"]] == [1.08, 0.36]  # nobody knows a name
+    between = patch(slice(100, 160), slice(81, 150))
+    two = with_our_trees(between, marked=first | third, listed=[told, report("Others", 90.0, 2025, at=(210, 130))])[1]["parks"]
+    assert {p["name"]: round(p["km2"], 2) for p in two} == {"Fields": round(.36 + .41, 2), "Others": 0.36}  # the closer one gets it
+
+
+def test_our_own_trees_look_for_lost_forest_after_the_last_year_of_the_map():
+    year, trees = np.zeros((N, N), np.int16), patch(slice(0, 300), slice(0, N))
+    year[100:150, 100:200], year[0:10, 0:10] = 2024, 2010
+    seen = seen_lost(patch(slice(90, 170), slice(90, 210)) | patch(slice(290, 310), slice(300, 310)) | patch(slice(290, 305), slice(100, 104)) | patch(slice(0, 10), slice(0, 10)))
+    facts = {"forest": (year, trees), "cause": None}
+    lost, w = known.woods(facts, 2018, 2026, AREA, seen)
+    beside = patch(slice(90, 170), slice(90, 210)) & ~patch(slice(100, 150), slice(100, 200))  # what the map knows is not counted twice
+    late = patch(slice(290, 300), slice(300, 310))  # only where trees stood, and the third area is too small there
+    assert (lost == (year == 2024) | beside | late).all() and w["own"] == pytest.approx((beside | late).sum() * 1e-4)
+    assert (w["first"], w["last"]) == (2019, 2025) and w["km2"] == pytest.approx(0.5) and sum(w["by_year"]) == pytest.approx(0.51)  # numbers of the map stay those of the map
+    assert known.woods(facts, 2018, 2025, AREA, seen)[1]["own"] is None  # up to there the map is better
+    assert known.woods(facts, 2018, 2026, AREA)[1]["own"] is None and known.woods(facts, 2018, 2026, AREA, seen_lost(patch(0, slice(0, 0))))[1]["own"] == 0  # not asked, nothing found
+    cloudy = seen._replace(clear=np.ones((N, N), np.float32) - patch(slice(0, 150), slice(0, N)))
+    assert w["hidden"] == 0 and known.woods(facts, 2018, 2026, AREA, cloudy)[1]["hidden"] == pytest.approx(100 * (150 * N - 50 * 100 - 100) / (300 * N - 50 * 100 - 100))  # share of the forest that still stood
+
+
 @pytest.mark.parametrize("mw, away, hectares, found", [(3, 150, 4, True), (3, 250, 4, False), (100, 700, 150, True), (100, 900, 150, False), (100, 100, 15, False), (3, 100, 0.8, False), (3, 100, 30, False), (None, 150, 4, True), (None, 250, 4, False)])
 def test_distance_and_size_have_to_fit_the_power(mw, away, hectares, found):
     side = round(np.sqrt(hectares * 100))
@@ -289,11 +405,11 @@ def test_without_the_file_the_app_goes_on(monkeypatch, tmp_path):
 
 # ---------------------------------------------------------------- in a measurement
 
-def measure(monkeypatch, tmp_path, facts, period=(2018, 2023), sensor="sentinel2", metres=10):
+def measure(monkeypatch, tmp_path, facts, period=(2018, 2023), sensor="sentinel2", metres=10, own=None):
     def found(place, since, until, keep=False):
         p = np.zeros((N, N), np.float32)
         p[100:200, 100:240] = 0.9
-        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": None, "unread": [], "network": False} if since >= 2017 else None
+        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": None, "unread": [], "network": False, "kinds": own} if since >= 2017 else None
     monkeypatch.setattr(point, "IMAGES", tmp_path)
     monkeypatch.setattr(point.model, "FOLDER", tmp_path)
     monkeypatch.setattr(point.combined, "new_construction", found)
@@ -309,7 +425,7 @@ def measure(monkeypatch, tmp_path, facts, period=(2018, 2023), sensor="sentinel2
 def some_facts():
     year, trees = np.zeros((N, N), np.int16), np.zeros((N, N), bool)
     trees[300:], year[300:350], year[350:360] = True, 2021, 2010
-    return {"forest": (year, trees), "cause": np.full((N, N), 4, np.uint8), "unread": [], "outlines": [park(slice(100, 200), slice(100, 200), [2020, 2021], plant=NAMED)], "listed": []}
+    return {"forest": (year, trees), "cause": np.full((N, N), 4, np.uint8), "unread": [], "outlines": [park(slice(100, 200), slice(100, 200), [2020, 2021], plant=NAMED)], "listed": [], "close": np.ones((N, N), bool)}
 
 
 def test_a_measurement_names_the_park_and_counts_the_forest(monkeypatch, tmp_path):
@@ -323,6 +439,18 @@ def test_a_measurement_names_the_park_and_counts_the_forest(monkeypatch, tmp_pat
     assert "new_solar" not in without["changed"] and "forest_lost" not in without["changed"] and without["known"] is None
     assert without["changed"]["newly_built"] == pytest.approx(c["new_solar"] + c["newly_built"])  # the same land, only with a name
     assert without["images"]["Change"] != r["images"]["Change"]
+
+
+def test_a_measurement_shows_what_our_own_trees_see(monkeypatch, tmp_path):
+    facts, own = some_facts(), {"solar": patch(slice(0, 20), slice(0, 50)), "lost": seen_lost(patch(slice(370, 400), slice(0, 100)))}
+    without = measure(monkeypatch, tmp_path, facts, (2018, 2026))
+    r = measure(monkeypatch, tmp_path, facts, (2018, 2026), own=own)
+    assert r["changed"]["forest_lost"] == pytest.approx(without["changed"]["forest_lost"] + 0.3) and r["changed"]["new_solar"] == pytest.approx(without["changed"]["new_solar"] + 0.1)
+    assert r["changed"]["newly_built"] == pytest.approx(without["changed"]["newly_built"]) and [p["by"] for p in r["known"]["solar"]["parks"]] == ["registers", "model"]
+    f = r["known"]["forest"]
+    assert f["own"] == pytest.approx(0.3) and [(q["label"], round(q["km2"], 2)) for q in f["legend"]] == [("2001 to 2018", 0.4), ("2019 to 2025", 2.0), ("After 2025, seen in the images", 0.3)]
+    assert r["images"][point.LOSS] != without["images"][point.LOSS] and r["images"]["Change"] != without["images"]["Change"]
+    assert "kinds" not in r["combined"]
 
 
 def test_years_before_sentinel(monkeypatch, tmp_path):

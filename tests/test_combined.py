@@ -92,11 +92,33 @@ def test_both_verdicts_at_once_are_the_same_as_two_passes():
     assert (c.judge(x, trees, 3) == np.stack([c.judge(x, trees), c.judge(without, trees)])).all()
 
 
+class Listener:
+    """In the place of kinds.Panel: two more judges, who only repeat the first two layers. Remembers what it hears about every image pair."""
+
+    def __init__(self):
+        self.heard = []
+
+    def questions(self, x):
+        return [(k, lambda part, k=k: x[k].ravel()[part]) for k in range(2)]
+
+    def listen(self, answers, seen):
+        self.heard.append((answers, seen))
+
+    def areas(self):
+        return {"solar": self.heard[-1][0][0] > 0.5, "lost": None}
+
+
 def test_a_large_area_is_judged_in_parts(monkeypatch):
-    x, ok = np.random.default_rng(0).random((2, 50, 70), np.float32), np.ones((50, 70), bool)
-    whole = c.probability([x, x], [ok, ok], [tree()])
+    x, ok = np.random.default_rng(0).random((2, 2, 50, 70), np.float32), np.ones((2, 50, 70), bool)
+    ok[1, :9] = False
+    first, second = Listener(), Listener()
+    whole = c._maps(x, ok, [tree(), tree()], 1, first)
     monkeypatch.setattr(c, "ROWS", 64)
-    assert (c.probability(iter([x, x]), [ok, ok], [tree()]) == whole).all()  # the pairs can also be made one after the other
+    monkeypatch.setattr(c, "MOST", 300)
+    parts = c._maps(iter(x), ok, [tree(), tree()], 1, second)  # the pairs can also be made one after the other
+    assert len(whole) == 2 and all((a == b).all() for a, b in zip(whole, parts))
+    for heard in (first.heard, second.heard):
+        assert all((answers == pair).all() and (seen == visible).all() for (answers, seen), pair, visible in zip(heard, x, ok, strict=True))
 
 
 def test_every_pixel_counts_only_the_pairs_that_show_it():
@@ -202,6 +224,25 @@ def test_what_was_built_since_the_last_embeddings_can_still_be_found():
     assert (x[-3:] == 1).all()  # the layers themselves stay as they are
 
 
+def test_other_judges_say_more_about_the_same_pixels(monkeypatch, tmp_path):
+    """Recognising solar parks and lost forest must not change what counts as new construction."""
+    dice = np.random.default_rng(0)
+    ready(monkeypatch, tmp_path, {"feature": dice.integers(0, 60, (30, 6)).astype(np.int16), "border": dice.uniform(0, 0.4, (30, 6)).astype(np.float32), "leaf": dice.normal(size=(30, 64)).astype(np.float32), "bias": np.float32(0)})
+    monkeypatch.setattr(night_lights, "two_years", lambda *a: None)
+    monkeypatch.setattr(c.second_opinion, "years", lambda: (2017, 2025))
+    monkeypatch.setattr(c.second_opinion, "change", lambda *a: np.full((16, 16), 0.3))
+    for period, way in (((2018, 2023), "all data"), ((2018, 2026), "running year"), ((2025, 2026), "without change")):
+        monkeypatch.setattr(c.kinds, "panel", lambda *a: None)
+        alone = c.new_construction(PLACE, *period)
+        asked, panel = [], Listener()
+        monkeypatch.setattr(c.kinds, "panel", lambda *a: asked.append(a) or panel)
+        both, kept = c.new_construction(PLACE, *period), c.new_construction(PLACE, *period, keep=True)
+        assert alone["kinds"] is None and asked[0][:2] == (way, period[1]) and asked[0][-2:] == ((64, 64), [1])  # its images are from the first and from the second of July
+        for r in (both, kept):
+            assert (r["p"] == alone["p"]).all() and r["threshold"] == alone["threshold"] and r["kinds"]["lost"] is None and r["kinds"]["solar"].shape == (64, 64)
+        assert (panel.heard[-1][0] == kept["layers"][:2]).all() and panel.heard[-1][1].all()  # its own maps, not those of the trees
+
+
 def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     from atom import point
     asked = []
@@ -211,7 +252,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
         p = np.zeros((64, 64), np.float32)
         p[10:30, 10:30] = 0.9
         p[:5] = np.nan  # never visible
-        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": [], "network": True}
+        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": [], "network": True, "kinds": None}
     monkeypatch.setattr(point, "IMAGES", tmp_path)
     monkeypatch.setattr(point.model, "FOLDER", tmp_path)  # no weights: the older models stay out of it
     monkeypatch.setattr(point.combined, "new_construction", found)

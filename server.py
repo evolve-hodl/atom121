@@ -30,9 +30,9 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, sharp, single_buildings, watchlist, world_view
+from atom import buildings, cache, combined, construction_network, development, discover, findings, kinds, mining_monitor, model, point, progress, sharp, single_buildings, watchlist, world_view
 from atom.analysis import change_map
-from atom.sources import cbers, crypto, geodata, satellite, wayback
+from atom.sources import cbers, crypto, forest, geodata, satellite, wayback
 
 ROOT = Path(__file__).resolve().parent
 PORT = 8522
@@ -160,7 +160,7 @@ async def api_reliability(request: Request) -> JSONResponse:
     a = model.accuracy()
     w = world_view.read("world.json") or {}
     return JSONResponse(findings._plain({"finds": discover.reliability(), "world": {**w["check"], "area": w["world"]["built"], "able": sum(c["built"]["ok"] for c in w["countries"]), "clear": sum(c["built"]["sig"] for c in w["countries"])} if w.get("check") else None,
-                                         "maps": a.get("known_maps"), "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(construction_network.NAME if combined.second_judge() else combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
+                                         "maps": a.get("known_maps"), "kinds": (kinds.info() or {}).get("test"), "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(construction_network.NAME if combined.second_judge() else combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
                                          "rules": (a.get("interpretation") or {}).get("rules", {}), "counties": (a.get("interpretation") or {}).get("counties"), "schedule": mining_monitor.reliability(), "heat": mining_monitor.heat_test()}))
 
 
@@ -321,18 +321,25 @@ async def api_measure(request: Request) -> JSONResponse:
             e["accuracy"] = (f"New construction: {v['precision'] * 100:.0f}% of the marked land is really new, and {v['recall'] * 100:.0f}% of it is found"
                              f" ({v['places']:.0f} places worldwide the model{'s' if two else ''} had never seen, checked by eye). Single houses are mostly too small to be found."
                              f"{' Non-commercial use only.' if two else ''}")
-        maps = g.get("known_maps", {})
+        maps, own = g.get("known_maps", {}), g.get(kinds.NAME, {}).get("test")
         if maps and "new_solar" in e["changed"]:
             v, w = maps["by eye"]["new solar parks"], maps["by eye"]["parks named by a report"]
             by = {p["by"] for p in e["known"]["solar"]["parks"]}
-            if by - {"report"}:
+            if by - {"report", "model"}:
                 e["accuracy"] += f" Solar parks from registers: {v['right']} of {v['judged']} that count as new were really new between 2018 and 2023 (images compared by an AI model)."
             if "report" in by:
                 e["accuracy"] += f" Newly developed land named by a report: {w['right']} of {w['judged']} patches were solar parks (images compared by an AI model)."
-        if maps and "forest_lost" in e["changed"]:
+            if own and e["known"]["solar"]["alone"]:
+                v = own["solar parks"]["no register knows it"]["2023 to 2026"]["named"]
+                e["accuracy"] += f" Solar parks that only the images show: {v['right']} of {v['judged']} such areas at places worldwide were new solar parks between 2023 and 2026 (images compared by an AI model)."
+        if maps and "forest_lost" in e["changed"] and e["known"]["forest"]["km2"]:
             v = maps["by eye"]["forest loss"]
             e["accuracy"] += (f" Forest loss from a published map: {v['right']} of {v['judged']} marked areas were really lost between 2018 and 2023 (images compared by an AI model). Its causes were right at {maps['causes']['right'] * 100:.0f}%"
                               f" of {maps['causes']['points']:,} points judged by people.")
+        if own and "forest_lost" in e["changed"] and e["known"]["forest"]["own"]:
+            v = own["lost forest"]["running year"]["with the rule about the time of the year"]
+            e["accuracy"] += (f" Forest loss after {forest.LAST} is recognised in the images: at places worldwide {v['last year']['share'] * 100:.0f}% of the areas lost in the last year were found,"
+                              f" and a later map confirmed {v['confirmed_by_the_later_map'] * 100:.0f}% of what was marked.")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:
             e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"

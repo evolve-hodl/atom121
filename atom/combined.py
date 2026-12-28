@@ -14,7 +14,8 @@ Coordinates are left out on purpose: the model would learn places by heart inste
 The model is a set of small decision trees, trained by training/combined_training.py on open data only and not on Kaggle, so commercial use is
 possible. The trees are in models/new_construction_combined.npz, how good they are is in the .json next to it.
 
-If its files are there, a network that sees shapes judges the same pairs too, and the mean of both counts (atom/construction_network.py).
+If its files are there, a network that sees shapes judges the same pairs too, and the mean of both counts (atom/construction_network.py). More trees of the
+same kind say on the way what is a new solar park and where forest was lost (atom/kinds.py).
 """
 from __future__ import annotations
 
@@ -26,10 +27,11 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from functools import lru_cache
 
+import cv2
 import numpy as np
 from scipy import ndimage
 
-from atom import construction_network, model, progress, second_opinion
+from atom import construction_network, kinds, model, progress, second_opinion
 from atom.sources import night_lights, satellite
 
 NAME = "new_construction_combined"
@@ -37,7 +39,8 @@ FIRST_YEAR = 2017
 GROUPS = {"colours": 50, "light": 7, "night": 4, "change": 3}  # columns of each group, in this order
 THRESHOLD = {"all data": "threshold", "running year": "threshold_running_year", "without change": "threshold_without_change"}  # names in the .json
 THREADS = 4  # more than that mostly wait for each other
-ROWS = 1 << 16  # every thread gets at least so many pixels at once, for the same reason
+ROWS = 1 << 16  # for the same reason there is only one thread for so many pixels
+MOST = 1 << 19  # pixels that a thread judges at once, to save memory
 
 
 # What the model sees
@@ -151,20 +154,21 @@ def _trees() -> list[dict]:
         return [{k: d[f"{k}_{i}"] for k in ("feature", "border", "leaf", "bias")} for i in range(int(d["models"]))]
 
 
-def judge(x: np.ndarray, trees: dict, hide: int = 0) -> np.ndarray:
-    """Probability for every row of x (features, pixels). Every tree asks the same few questions of all pixels, the answers together give the leaf.
-    A missing value answers no.
+def judge(x, trees: dict, hide: int = 0) -> np.ndarray:
+    """Probability for every pixel of x (features, pixels), which can also be a list of rows. Every tree asks the same few questions of all pixels, the answers
+    together give the leaf. A missing value answers no.
     hide: two verdicts (2, pixels), the second as if the last `hide` features were missing. Costs little more than one, the questions are the same."""
-    score = np.full((2 if hide else 1, x.shape[1]), trees["bias"], np.float32)
-    leaf = np.empty(x.shape[1], np.uint8)
+    score = np.full((2 if hide else 1, len(x[0])), trees["bias"], np.float32)
+    leaf, values = np.empty(len(x[0]), np.uint8), np.zeros(256, np.float32)
     for feature, border, value in zip(trees["feature"], trees["border"], trees["leaf"]):
         leaf[:] = 0
         for k, (f, b) in enumerate(zip(feature, border)):
             leaf |= (x[f] > b).view(np.uint8) << np.uint8(k)
-        score[0] += value[leaf]
+        values[:len(value)] = value
+        score[0] += cv2.LUT(leaf, values).ravel()  # value[leaf], but faster
         if hide:
             shown = np.packbits(feature < len(x) - hide, bitorder="little")[0]  # one bit per question, as in leaf
-            score[1] += value[leaf & shown]
+            score[1] += cv2.LUT(leaf & shown, values).ravel()
     p = 1 / (1 + np.exp(-score))
     return p if hide else p[0]
 
@@ -185,20 +189,26 @@ def _average(verdicts, valid: list[np.ndarray]) -> list[np.ndarray]:
     return [smooth(v / np.maximum(count, 1), count > 0) for v in total]
 
 
-def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int = 0) -> list[np.ndarray]:
-    """Mean over all image pairs (layers() of each) and all trained models. One map, or two with `hide` (see judge)."""
-    models, shape = models or _trees(), valid[0].shape
-    rows = max(ROWS, -(-valid[0].size // THREADS))
-    parts = [slice(i, i + rows) for i in range(0, valid[0].size, rows)]
+def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int = 0, also=None) -> list[np.ndarray]:
+    """Mean over all image pairs (layers() of each) and all trained models. One map, or two with `hide` (see judge).
+    also: judges that say more about the same pixels (kinds.Panel). They are asked on the way and keep their answers."""
+    models, shape, size, own = models or _trees(), valid[0].shape, valid[0].size, 2 if hide else 1
+    parts = [slice(i, i + MOST) for i in range(0, size, MOST)]
 
-    def verdicts(pool):
-        for x in pairs:
-            x = x.reshape(len(x), -1)
-            p = list(pool.map(lambda s: sum(judge(x[:, s], m, hide) for m in models) / len(models), parts))
-            del x  # before the next pair is made, a large one takes a quarter of a gigabyte
-            yield np.concatenate(p, -1).reshape(-1, *shape)
-    with ThreadPoolExecutor(THREADS) as pool:  # NumPy lets go of the lock while it compares
-        return _average(verdicts(pool), valid)
+    def verdict(x, seen) -> np.ndarray:
+        """Of all judges on one image pair. Every thread asks one set of trees about as many pixels as possible."""
+        more = also.questions(x) if also else []
+        x = x.reshape(len(x), -1)
+        jobs = [(k, f, part) for k, f in [(slice(own), lambda part, m=m: judge(x[:, part], m, hide)) for m in models] + [(own + k, f) for k, f in more] for part in parts]
+        p = np.zeros((own + len({k for k, _ in more}), size), np.float32)
+        for (k, _, part), said in zip(jobs, pool.map(lambda job: job[1](job[2]), jobs)):
+            p[k, part] += said
+        p = p.reshape(-1, *shape)
+        if also:
+            also.listen(p[own:], seen)
+        return p[:own] / len(models)
+    with ThreadPoolExecutor(min(THREADS, max(1, size // ROWS))) as pool:  # NumPy lets go of the lock while it compares
+        return _average(map(verdict, pairs, valid), valid)  # one pair after the other, a large one takes a quarter of a gigabyte
 
 
 def probability(pairs, valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
@@ -230,7 +240,8 @@ def _night_box(radius_km: float, lat: float) -> int:
 def new_construction(place: dict, since: int, until: int, keep: bool = False) -> dict | None:
     """Probability of new construction between two years on the pixel grid of the place (NaN = never visible), with the threshold that belongs to it and
     what it is based on: the days of the images, the last year of the embeddings ("change") and the years of the night light, None where one is missing.
-    unread: which of the two exist but could not be loaded this time. network: whether it had a say. None if the model or clear images are missing.
+    unread: which of the two exist but could not be loaded this time. network: whether it had a say. kinds: what more judges say about new "solar" parks and
+    "lost" forest (kinds.Panel.areas), None if there are none. None if the model or clear images are missing.
     keep: also return what the trees saw and said, for atom/sharp.py: the mean "layers" of the pairs, their verdict "trees" and the one "without_change"."""
     if not available() or since < FIRST_YEAR:
         return None
@@ -263,6 +274,7 @@ def new_construction(place: dict, since: int, until: int, keep: bool = False) ->
     night_layers = night(lights[0], lights[1], lat, shape) if lights else night(None, None, lat, shape)
     moved, last = moved or (None, None)
     change_layers = change(moved, shape)
+    described = kinds.descriptions(lat, lon, radius, since, last)
 
     total = 0
 
@@ -278,12 +290,13 @@ def new_construction(place: dict, since: int, until: int, keep: bool = False) ->
     valid = [~np.isnan(model.stacked(a)).any(0) & ~np.isnan(model.stacked(b)).any(0) for a, b in zip(*images)]
     progress.say("Judging every pixel")
     way = "without change" if last is None else "all data" if last == until else "running year"
-    if keep:
-        both = _maps(map(pair, *images), valid, None, GROUPS["change"])
-        p = np.fmax(*both) if way == "running year" else both[0]
-        kept = {"layers": total, "trees": p, "without_change": both[1]}
-    else:
-        p, kept = (running_year if way == "running year" else probability)(map(pair, *images), valid), {}
+    day = lambda i: dt.date.fromisoformat(i["meta"]["date"]).timetuple().tm_yday  # noqa: E731
+    panel = kinds.panel(way, until, *described, shape, [satellite._days_apart(day(a), day(b)) for a, b in zip(*images)])
+    hide = GROUPS["change"] if keep or way == "running year" else 0
+    maps = _maps(map(pair, *images), valid, None, hide, panel)
+    p = np.fmax(*maps[:2]) if way == "running year" else maps[0]  # see running_year()
+    kept = {"layers": total, "trees": p, "without_change": maps[1]} if keep else {}
+    own = panel.areas() if panel else None
     threshold = json.loads((model.FOLDER / f"{NAME}.json").read_text())[THRESHOLD[way]]
     took["judged"] = time.time() - start
     known = (second_judge() or {}).get("thresholds", {})
@@ -301,7 +314,7 @@ def new_construction(place: dict, since: int, until: int, keep: bool = False) ->
         took["network"] = time.time() - start
     print(f"[combined] {lat}, {lon}, {2 * radius:g} km:", ", ".join(f"{k} {v:.0f} s" for k, v in took.items()), flush=True)
     return {"p": p, "threshold": threshold, "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
-            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread), "network": network_asked, **kept}
+            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread), "network": network_asked, "kinds": own, **kept}
 
 
 def _moved(lat, lon, radius_km, since, until) -> tuple[np.ndarray, int] | None:

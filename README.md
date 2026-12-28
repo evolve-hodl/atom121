@@ -63,7 +63,39 @@ The models say where something new was built, not what it is, and they do not lo
 | Areas that count as lost forest, 2019 to 2023, images compared | 32 of 39 clear ones were really lost, 12 more were unclear |
 | Causes of forest loss at 3,574 points judged by people | 75 % right. Wildfire 88 %, shifting cultivation 61 % |
 
-The images were compared by an AI model, not by people on the ground. The reports behind the names draw on the same US data as the official register. Without them the numbers for the USA are 93 % and 77 %. `worldwide/known_check.py` computes the table again.
+**What these maps do not know yet.** They end: the outlines of solar parks in mid-2024, the forest map with 2025. What came after that only shows in the images. So small decision trees of our own answer two more questions about the same image pairs that new construction is judged by (`atom/kinds.py`). They need no graphics card and were trained on open data that permits commercial use.
+
+- **Is it a solar park?** New land that touches a known park and looks like one is added to it. If the period ends after 2024, there are no outlines of the newest parks. Then a field that no register knows is called a solar park as well if the images alone, without the yearly summary, show at least 3 hectares of it, or if another park lies within 2 km. All others are only mentioned in the text, because many of them are something else, such as halls with dark roofs, dark fields or bare slopes. Fields that lie up to 300 m apart count as one park.
+- **Is the forest gone?** Only asked where the forest map still saw trees, and only for the time after its last year. Images with clouds that the usual filter missed have no say, and the text says how much of the forest was hidden. Images from the same time of the year have to agree, because trees that are still bare look felled.
+
+| Test at places worldwide that the trees had never seen, 2018 against 2023 | Goal | Result |
+|---|---|---|
+| New solar parks found, 102 parks | 75 % | 81 %, in a year that has not ended yet 68 %. The models for new construction alone marked 58 %, without saying what it is |
+| Areas called a solar park that are one, images of 87 areas compared | 80 % | 86 % |
+| Forest lost in the last year found, 307 areas that the trees did not know | 50 % | 68 % |
+| Forest marked as lost by mistake, 52 places of 6.6 km² where nothing was lost | 2 ha per place | 0.13 ha |
+
+- **The goals were fixed before the training**, and the places of the test were used once, at the end. All lie at least 30 km from those of the training. The images were compared without knowing which areas had been called a solar park.
+- **Some rules changed on the way.** After a first round, at places of the training only: each question got trees of its own for the running year, an area needs a sure core and then counts as a whole, areas that no register knows were judged by eye because the registers miss some parks, and cloudy images have no say about forest. Three rules came after the test, chosen at places of the training again:
+  - Images from the same time of the year have to agree on lost forest. Bare trees in Alabama had counted as 69 hectares of it, now 8 are left. With this rule 67 % instead of 68 % of the losses in the test are found.
+  - Which field may be called a solar park. The first version always asked for an older park within 2 km, but only about one in ten of the parks since 2025 has one. This does not touch the table above.
+  - Where the images nearly rule out a solar park, the yearly summary cannot add one. Around a park in the desert of Utah it had marked 497 hectares, now 199 are left. At the places of the training this takes away 15 % of the marked land outside of every known park, and 1 % of that inside. It was made after the check below had shown the problem, and it only applies to periods that end after 2024 as well.
+- **Marked losses are mostly real.** The trees did not know the map after 2021. It confirms 86 % of the 1,452 hectares that they marked at the places of the test. In six managed forests in the USA, 2023 to 2026, about 90 % of the 71 hectares that were marked are real clearings (images compared, here with the marks in view). In 16 protected or calm forests nothing was marked.
+- Periods of one or two years were not tested. The trees learned from 3,011 windows of 2018 and 2023 (`training/kinds_training.py`).
+
+The registers know most parks of that test. The trees are made for the time after that, so there was a second check, 2023 against 2026, with the reports hidden from the app:
+
+| New solar parks that no register knows, 2023 against 2026 | Result |
+|---|---|
+| 48 random parks worldwide that a report calls running since 2025, 41 of them can be seen in the images | 38 got the name from the images alone, 40 with the reports |
+| All areas that were called a solar park, images compared without knowing which ones | 77 of 82 are one. With the last rule above, which was made afterwards, 78 of 80 |
+| Areas that were only mentioned | 6 of 9 are one |
+| 119 random places that were chosen for other reasons | Two areas got the name, both are solar parks. Three others were only mentioned, all of them roofs |
+
+- **What still goes wrong.** All five wrong areas were bare or dry ground near a real park. The last rule was made after that, two small ones of 2 and 7 hectares are left. Around such parks the area still comes out too large: 199 hectares in Utah, where the panels and the ways between them cover about 130, and 26 instead of about 13 in Colorado. Of the three visible parks without a name one was not recognised at all. The images alone did not show one of 35 hectares, and only 2.8 hectares of another one.
+- **Up to 2024 our own trees give no field that name on their own**, they only mention it. Of the areas that no register knows only about half are a solar park.
+
+The images were compared by an AI model, not by people on the ground, in all tables. The reports behind the names draw on the same US data as the official register. Without them the numbers for the USA are 93 % and 77 %. `worldwide/known_check.py` computes the first table again.
 
 The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
 
@@ -150,6 +182,7 @@ Measured on locations the models had never seen:
 | Residential vs commercial zones, Sentinel-2 | Where buildings stand, 87 % of pixels get the right use. Commercial: 48 % precision, 35 % recall (Spain, Southeast Asia). Commercial area follows the EU value for 2020 at the 20 test locations (correlation 0.80) |
 | New roofs (trial), Sentinel-2, outside Europe and the US | 56 % precision, 41 % recall in countries it never saw (59 % and 48 % with radar, which the app does not use yet). Misses large bright halls, so it is only a second layer |
 | New construction from several kinds of data (from 2017) | 80 % precision, 64 % recall at 116 places worldwide, see below |
+| New solar parks and forest loss that finished maps do not know yet (from 2017) | 81 % of 102 new parks and 68 % of 307 fresh forest losses found worldwide, 86 % of the areas called a solar park are one, [see above](#solar-parks-and-lost-forest) |
 | New construction, images only (used where the one above has no data) | 53 % precision, 56 % recall in 9 test cities, 53 % and 40 % at the 116 places |
 
 ### New construction from several kinds of data
@@ -242,6 +275,7 @@ atom/model.py           applies the trained models
 atom/combined.py        new construction from images, sun, light at night and yearly embeddings at once
 atom/construction_network.py  the worldwide network as a second judge next to it, if it is there
 atom/known.py           what finished maps know about a place: new solar parks with their names, forest loss by year and cause
+atom/kinds.py           recognises new solar parks and lost forest in the images, for the time after these maps end
 atom/second_opinion.py  whether a place changed at all, from the yearly AlphaEarth embeddings
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses, with their track record

@@ -14,6 +14,7 @@ import numpy as np
 FILE = Path(__file__).resolve().parent.parent.parent / "static" / "known" / "solar_parks.npz"
 FIRST = 2017  # the satellite images start here: the year 2017 means "2017 or before", unless a report knows better
 REPORTS = "February 2026"  # what the reports say is as of then. The outlines end earlier, in mid-2024
+OUTLINES = 2024  # last year in which the outlines know most new parks
 METRES = 111_320  # one degree of latitude
 
 

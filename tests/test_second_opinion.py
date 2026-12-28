@@ -153,6 +153,18 @@ def test_an_unreadable_file_is_not_a_missing_year(archive):
     assert np.isfinite(so.embeddings(47.1, 9.3, 2, 2020)).all()  # and nothing broken is remembered
 
 
+def test_the_description_itself_is_kept(archive, monkeypatch, tmp_path):
+    monkeypatch.setattr(cache, "_path", lambda folder, name, end: tmp_path / f"{name}.{end}")
+    make, state = archive
+    make(47.1, 9.3, 32632)
+    raw = so.described(47.1, 9.3, 2, 2020)
+    assert raw.dtype == np.int8 and np.array_equal(so.unit_vectors(raw), so.embeddings(47.1, 9.3, 2, 2020), equal_nan=True)
+    sent = state["sent"]
+    assert (so.described(47.1, 9.3, 2, 2020) == raw).all() and (so.change(47.1, 9.3, 2, 2020, 2020) < 1e-5).all() and state["sent"] == sent  # loaded once for both
+    monkeypatch.setattr(so, "files", lambda *a: [])
+    assert so.described(47.1, 9.3, 2, 2016) is None and len(list(tmp_path.glob("*.npz"))) == 2  # a missing year is not remembered, it may come
+
+
 def test_a_measurement_may_open_enough_connections():
     pytest.importorskip("resource")
     code = "import resource as r; r.setrlimit(r.RLIMIT_NOFILE, (256, r.getrlimit(r.RLIMIT_NOFILE)[1])); import atom; print(r.getrlimit(r.RLIMIT_NOFILE)[0])"

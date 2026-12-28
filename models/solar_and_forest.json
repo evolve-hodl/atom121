@@ -1,0 +1,218 @@
+{
+ "trees": "c460355c8e4d27f8",
+ "inputs": {
+  "solar": "+likeness",
+  "lost": "images",
+  "solar, running year": "images+context",
+  "lost, running year": "+describe"
+ },
+ "thresholds": {
+  "solar": [
+   0.4,
+   0.88
+  ],
+  "lost": [
+   0.4,
+   0.4
+  ],
+  "solar, running year": [
+   0.4,
+   0.88
+  ],
+  "lost, running year": [
+   0.4,
+   0.4
+  ]
+ },
+ "test": {
+  "windows": 3011,
+  "period": [
+   2018,
+   2023
+  ],
+  "solar parks": {
+   "today": {
+    "found": 59,
+    "of": 102,
+    "share": 0.578,
+    "range": [
+     0.48,
+     0.68
+    ]
+   },
+   "finished years": {
+    "found": 83,
+    "of": 102,
+    "share": 0.814,
+    "range": [
+     0.74,
+     0.89
+    ]
+   },
+   "running year": {
+    "found": 69,
+    "of": 102,
+    "share": 0.676,
+    "range": [
+     0.59,
+     0.76
+    ]
+   },
+   "by eye": {
+    "right": 75,
+    "judged": 87,
+    "areas": 88
+   },
+   "no register knows it": {
+    "as if the registers had ended": {
+     "training": {
+      "named": {
+       "right": 117,
+       "judged": 127
+      },
+      "only mentioned": {
+       "right": 12,
+       "judged": 24
+      },
+      "new parks with a name": 0.9
+     },
+     "test": {
+      "named": {
+       "right": 65,
+       "judged": 71
+      },
+      "only mentioned": {
+       "right": 8,
+       "judged": 9
+      }
+     },
+     "421 ordinary places": {
+      "named": {
+       "right": 9,
+       "judged": 10
+      },
+      "only mentioned": {
+       "right": 2,
+       "judged": 9
+      }
+     }
+    },
+    "2023 to 2026": {
+     "parks since 2025": {
+      "places": 48,
+      "visible": 41,
+      "named": 38,
+      "with the reports": 40
+     },
+     "named": {
+      "right": 77,
+      "judged": 82
+     },
+     "only mentioned": {
+      "right": 6,
+      "judged": 9
+     },
+     "ordinary places": {
+      "places": 120,
+      "with images": 119,
+      "named": 2,
+      "named right": 2,
+      "only mentioned": 3
+     },
+     "named, with the rule that was made afterwards": {
+      "right": 78,
+      "judged": 80
+     }
+    }
+   }
+  },
+  "lost forest": {
+   "finished years": {
+    "last year": {
+     "found": 153,
+     "of": 307,
+     "share": 0.498,
+     "range": [
+      0.44,
+      0.55
+     ]
+    },
+    "by eye": {
+     "found": 24,
+     "of": 34,
+     "share": 0.706,
+     "range": [
+      0.56,
+      0.85
+     ]
+    },
+    "since 2019": {
+     "found": 296,
+     "of": 896,
+     "share": 0.33,
+     "range": [
+      0.3,
+      0.36
+     ]
+    },
+    "wrong_ha": 0.05,
+    "places": 52
+   },
+   "running year": {
+    "last year": {
+     "found": 208,
+     "of": 307,
+     "share": 0.678,
+     "range": [
+      0.63,
+      0.73
+     ]
+    },
+    "by eye": {
+     "found": 28,
+     "of": 34,
+     "share": 0.824,
+     "range": [
+      0.68,
+      0.94
+     ]
+    },
+    "since 2019": {
+     "found": 378,
+     "of": 896,
+     "share": 0.422,
+     "range": [
+      0.39,
+      0.46
+     ]
+    },
+    "wrong_ha": 0.13,
+    "places": 52,
+    "with the rule about the time of the year": {
+     "last year": {
+      "found": 206,
+      "of": 307,
+      "share": 0.671,
+      "range": [
+       0.62,
+       0.73
+      ]
+     },
+     "by eye": {
+      "found": 28,
+      "of": 34,
+      "share": 0.824,
+      "range": [
+       0.68,
+       0.94
+      ]
+     },
+     "wrong_ha": 0.12,
+     "places": 52,
+     "marked_ha": 1452,
+     "confirmed_by_the_later_map": 0.86
+    }
+   }
+  }
+ }
+}

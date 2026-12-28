@@ -104,8 +104,9 @@ def _layer(path: str, number: int, x: np.ndarray, y: np.ndarray, grid) -> np.nda
         return out
 
 
-def embeddings(lat: float, lon: float, radius_km: float, year: int) -> np.ndarray | None:
-    """(64, n, n) unit vectors on the map grid of the place, pixels of about METRES. None if the year is not covered."""
+def _load(lat: float, lon: float, radius_km: float, year: int) -> np.ndarray | None:
+    """The embeddings of a year as they are stored: (64, n, n) whole numbers on the map grid of the place, pixels of about METRES, NONE where there is
+    nothing. None if the year is not covered."""
     grid = satellite._grid(lat, lon)
     box = transform_bounds("EPSG:4326", grid, *satellite.bbox_around_point(lat, lon, radius_km), densify_pts=21)
     n = max(round(2000 * radius_km / METRES), 1)
@@ -119,7 +120,25 @@ def embeddings(lat: float, lon: float, radius_km: float, year: int) -> np.ndarra
             a = np.stack(list(pool.map(lambda number: satellite.retry_read(_layer, path, number, x, y, grid), range(1, 65))))
         fill = gaps & (a != NONE).all(0)
         out[:, fill] = a[:, fill]
-    return unit_vectors(out) if (out != NONE).all(0).any() else None
+    return out if (out != NONE).all(0).any() else None
+
+
+def embeddings(lat: float, lon: float, radius_km: float, year: int) -> np.ndarray | None:
+    """The same as unit vectors, NaN where there is nothing."""
+    raw = _load(lat, lon, radius_km, year)
+    return None if raw is None else unit_vectors(raw)
+
+
+def described(lat: float, lon: float, radius_km: float, year: int) -> np.ndarray | None:
+    """What _load() returns, kept in the cache: atom/kinds.py needs the description itself, not only how far it moved."""
+    path = cache._path("embeddings", cache.slug("described", round(lat, 4), round(lon, 4), radius_km, year, METRES), "npz")
+    if path.exists():
+        with np.load(path, allow_pickle=False) as d:
+            return d["raw"]
+    raw = _load(lat, lon, radius_km, year)
+    if raw is not None:
+        np.savez(path, raw=raw)
+    return raw
 
 
 def change(lat: float, lon: float, radius_km: float, since: int, until: int) -> np.ndarray | None:
@@ -130,10 +149,10 @@ def change(lat: float, lon: float, radius_km: float, since: int, until: int) -> 
         with np.load(path, allow_pickle=False) as d:
             return d["change"].astype(np.float32)
     with ThreadPoolExecutor(2) as pool:
-        a, b = pool.map(lambda y: embeddings(lat, lon, radius_km, y), (since, until))
+        a, b = pool.map(lambda y: described(lat, lon, radius_km, y), (since, until))
     if a is None or b is None:
         return None
-    c = 1 - (a * b).sum(0)
+    c = 1 - (unit_vectors(a) * unit_vectors(b)).sum(0)
     np.savez_compressed(path, change=c.astype(np.float16))
     return c
 
