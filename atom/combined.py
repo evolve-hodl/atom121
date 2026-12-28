@@ -13,6 +13,8 @@ Coordinates are left out on purpose: the model would learn places by heart inste
 
 The model is a set of small decision trees, trained by training/combined_training.py on open data only and not on Kaggle, so commercial use is
 possible. The trees are in models/new_construction_combined.npz, how good they are is in the .json next to it.
+
+If its files are there, a network that sees shapes judges the same pairs too, and the mean of both counts (atom/construction_network.py).
 """
 from __future__ import annotations
 
@@ -27,12 +29,13 @@ from functools import lru_cache
 import numpy as np
 from scipy import ndimage
 
-from atom import model, progress, second_opinion
+from atom import construction_network, model, progress, second_opinion
 from atom.sources import night_lights, satellite
 
 NAME = "new_construction_combined"
 FIRST_YEAR = 2017
 GROUPS = {"colours": 50, "light": 7, "night": 4, "change": 3}  # columns of each group, in this order
+THRESHOLD = {"all data": "threshold", "running year": "threshold_running_year", "without change": "threshold_without_change"}  # names in the .json
 THREADS = 4  # more than that mostly wait for each other
 ROWS = 1 << 16  # every thread gets at least so many pixels at once, for the same reason
 
@@ -133,6 +136,15 @@ def available() -> bool:
     return False
 
 
+def second_judge() -> dict | None:
+    """What is known about the network of atom/construction_network.py. None if it is missing, has no say or was measured together with other trees."""
+    info = construction_network.info() if available() else None
+    if info and info.get("trees") != fingerprint():
+        print(f"[combined] models/{construction_network.NAME}.json was not measured with these trees, the network is not used", flush=True)
+        return None
+    return info if info and info["thresholds"] else None
+
+
 @lru_cache
 def _trees() -> list[dict]:
     with np.load(model.FOLDER / f"{NAME}.npz", allow_pickle=False) as d:
@@ -163,21 +175,30 @@ def smooth(p: np.ndarray, seen: np.ndarray) -> np.ndarray:
     return np.where(seen, ndimage.gaussian_filter(np.where(seen, p, 0), 0.8) / around, np.nan)
 
 
+def _average(verdicts, valid: list[np.ndarray]) -> list[np.ndarray]:
+    """verdicts: one or more maps (maps, height, width) for one image pair after the other. Mean of every map over the pairs, each pixel only over those that
+    show it, and a little blurred. NaN where none does."""
+    total, count = 0, np.zeros(valid[0].shape, np.float32)
+    for ok, p in zip(valid, verdicts):
+        total = total + np.where(ok, p, 0)
+        count += ok
+    return [smooth(v / np.maximum(count, 1), count > 0) for v in total]
+
+
 def _maps(pairs, valid: list[np.ndarray], models: list[dict] | None, hide: int = 0) -> list[np.ndarray]:
-    """Mean over all image pairs (layers() of each) and all trained models, each pixel only over the pairs that show it. NaN where none does.
-    One map, or two with `hide` (see judge)."""
-    models, pairs = models or _trees(), iter(pairs)
-    total, count = np.zeros((2 if hide else 1, valid[0].size), np.float32), np.zeros(valid[0].shape, np.float32)
+    """Mean over all image pairs (layers() of each) and all trained models. One map, or two with `hide` (see judge)."""
+    models, shape = models or _trees(), valid[0].shape
     rows = max(ROWS, -(-valid[0].size // THREADS))
     parts = [slice(i, i + rows) for i in range(0, valid[0].size, rows)]
-    with ThreadPoolExecutor(THREADS) as pool:  # NumPy lets go of the lock while it compares
-        for ok in valid:
-            x = next(pairs).reshape(-1, ok.size)
+
+    def verdicts(pool):
+        for x in pairs:
+            x = x.reshape(len(x), -1)
             p = list(pool.map(lambda s: sum(judge(x[:, s], m, hide) for m in models) / len(models), parts))
             del x  # before the next pair is made, a large one takes a quarter of a gigabyte
-            total += np.where(ok.ravel(), np.concatenate(p, -1), 0)
-            count += ok
-    return [smooth(v / np.maximum(count, 1), count > 0) for v in total.reshape(-1, *count.shape)]
+            yield np.concatenate(p, -1).reshape(-1, *shape)
+    with ThreadPoolExecutor(THREADS) as pool:  # NumPy lets go of the lock while it compares
+        return _average(verdicts(pool), valid)
 
 
 def probability(pairs, valid: list[np.ndarray], models: list[dict] | None = None) -> np.ndarray:
@@ -191,6 +212,14 @@ def running_year(pairs, valid: list[np.ndarray], models: list[dict] | None = Non
     return np.fmax(*_maps(pairs, valid, models, GROUPS["change"]))
 
 
+def network(pairs, valid: list[np.ndarray], night_layers: np.ndarray, change_layers: np.ndarray, running: bool = False) -> list[np.ndarray]:
+    """Its two outputs (atom/construction_network.py), averaged over all pairs like the trees. pairs: images before and after (6, height, width) and light()
+    of the network. running: the change ends a year before the last images, see running_year()."""
+    known = [construction_network.evidence(night_layers, c) for c in ([change_layers, np.full_like(change_layers, np.nan)] if running else [change_layers])]
+    maps = _average((np.concatenate([construction_network.outputs(*pair, e) for e in known]) for pair in pairs), valid)
+    return [np.fmax(*maps[i::2]) if running else maps[i] for i in range(2)]
+
+
 # At a place
 
 def _night_box(radius_km: float, lat: float) -> int:
@@ -201,7 +230,7 @@ def _night_box(radius_km: float, lat: float) -> int:
 def new_construction(place: dict, since: int, until: int) -> dict | None:
     """Probability of new construction between two years on the pixel grid of the place (NaN = never visible), with the threshold that belongs to it and
     what it is based on: the days of the images, the last year of the embeddings ("change") and the years of the night light, None where one is missing.
-    unread: which of the two exist but could not be loaded this time. None if the model or clear images are missing."""
+    unread: which of the two exist but could not be loaded this time. network: whether it had a say. None if the model or clear images are missing."""
     if not available() or since < FIRST_YEAR:
         return None
     lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
@@ -234,18 +263,33 @@ def new_construction(place: dict, since: int, until: int) -> dict | None:
     moved, last = moved or (None, None)
     change_layers = change(moved, shape)
 
+    def sun_and_days(a, b):
+        return *((i["meta"].get("sun") or (np.nan, np.nan)) for i in (a, b)), a["meta"]["date"], b["meta"]["date"]
+
     def pair(a, b):
-        sun = [i["meta"].get("sun") or (np.nan, np.nan) for i in (a, b)]
-        return layers(model.stacked(a), model.stacked(b), light(*sun, a["meta"]["date"], b["meta"]["date"], lat), night_layers, change_layers)
+        return layers(model.stacked(a), model.stacked(b), light(*sun_and_days(a, b), lat), night_layers, change_layers)
     valid = [~np.isnan(model.stacked(a)).any(0) & ~np.isnan(model.stacked(b)).any(0) for a, b in zip(*images)]
     progress.say("Judging every pixel")
-    info = json.loads((model.FOLDER / f"{NAME}.json").read_text())
-    way = "threshold_without_change" if last is None else "threshold" if last == until else "threshold_running_year"
-    p = (running_year if way == "threshold_running_year" else probability)(map(pair, *images), valid)
+    way = "without change" if last is None else "all data" if last == until else "running year"
+    p = (running_year if way == "running year" else probability)(map(pair, *images), valid)
+    threshold = json.loads((model.FOLDER / f"{NAME}.json").read_text())[THRESHOLD[way]]
     took["judged"] = time.time() - start
+    known = (second_judge() or {}).get("thresholds", {})
+    network_asked = way in known  # it only has a say where that was measured to help
+    if network_asked:
+        progress.say("Asking the second model")
+        start = time.time()
+        try:
+            seen = ((model.stacked(a), model.stacked(b), construction_network.light(*sun_and_days(a, b))) for a, b in zip(*images))
+            p = construction_network.together(p, *network(seen, valid, night_layers, change_layers, way == "running year"), known[way])
+            threshold = known[way]["together"]
+        except Exception as e:  # not enough memory on the graphics card, for example. The trees can do it alone
+            print(f"[combined] network: {e!r}", flush=True)
+            network_asked = False
+        took["network"] = time.time() - start
     print(f"[combined] {lat}, {lon}, {2 * radius:g} km:", ", ".join(f"{k} {v:.0f} s" for k, v in took.items()), flush=True)
-    return {"p": p, "threshold": info[way], "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
-            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread)}
+    return {"p": p, "threshold": threshold, "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
+            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread), "network": network_asked}
 
 
 def _moved(lat, lon, radius_km, since, until) -> tuple[np.ndarray, int] | None:

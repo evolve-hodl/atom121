@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, development, discover, findings, mining_monitor, model, point, progress, watchlist, world_view
+from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import crypto, geodata, satellite, wayback
 
@@ -160,7 +160,7 @@ async def api_reliability(request: Request) -> JSONResponse:
     a = model.accuracy()
     w = world_view.read("world.json") or {}
     return JSONResponse(findings._plain({"finds": discover.reliability(), "world": {**w["check"], "area": w["world"]["built"], "able": sum(c["built"]["ok"] for c in w["countries"]), "clear": sum(c["built"]["sig"] for c in w["countries"])} if w.get("check") else None,
-                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
+                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(construction_network.NAME if combined.second_judge() else combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
                                          "rules": (a.get("interpretation") or {}).get("rules", {}), "counties": (a.get("interpretation") or {}).get("counties"), "schedule": mining_monitor.reliability(), "heat": mining_monitor.heat_test()}))
 
 
@@ -304,9 +304,11 @@ async def api_measure(request: Request) -> JSONResponse:
                          f"Built-up land: {lc['built_precision'] * 100:.0f}% of what the model marks is correct (tested at places it had never seen)." if lc and e["model"] else "An older colour rule was used here. It often confuses bare ground with buildings.")
         if e["combined"]:
             last = e["combined"]["change"]  # last year of the yearly summary
-            v = g[combined.NAME]["test"]["checked by eye"]["all places"]["without change" if not last else "all data" if last == until else "running year"]
-            e["accuracy"] = (f"New construction: {v['precision'] * 100:.0f}% of the land the model marks is really new, and it finds {v['recall'] * 100:.0f}% of it"
-                             f" ({v['places']:.0f} places worldwide it had never seen, checked by eye). Single houses are mostly too small for it.")
+            two = e["combined"]["network"]
+            v = g[construction_network.NAME if two else combined.NAME]["test"]["checked by eye"]["all places"]["without change" if not last else "all data" if last == until else "running year"]
+            e["accuracy"] = (f"New construction: {v['precision'] * 100:.0f}% of the marked land is really new, and {v['recall'] * 100:.0f}% of it is found"
+                             f" ({v['places']:.0f} places worldwide the model{'s' if two else ''} had never seen, checked by eye). Single houses are mostly too small to be found."
+                             f"{' Non-commercial use only.' if two else ''}")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:
             e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"

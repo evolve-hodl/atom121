@@ -22,7 +22,7 @@ import numpy as np
 W = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(W), str(W / "training")]
 from atom import combined as c, model  # noqa: E402
-from place_scores import COUNTS, THRESHOLDS, answers, average, choose, combined_layers, counts, fair, keep, seen, summary  # noqa: E402
+from place_scores import COUNTS, THRESHOLDS, answers, average, choose, combined_layers, counts, fair, keep, seen, summary, world_places  # noqa: E402
 from second_opinion_test import MODELS as OLD_MODELS  # noqa: E402
 from world_change_layers import load_evidence  # noqa: E402
 
@@ -55,12 +55,7 @@ def main():
     evidence, running = load_evidence(EVIDENCE), load_evidence(RUNNING)
     meta = json.loads(next(OLD.rglob("meta.json")).read_text()) if OLD.exists() else {"near": []}
     old = {f"{p.parent.name}/{p.name}": p for p in OLD.rglob("*.npz")} if OLD.exists() else {}
-    jobs = []
-    for p in sorted(PLACES.glob("*/*.npz")):
-        with np.load(p) as d:
-            key = next((k for k in (p.name, f"{float(d['lat']):.4f}_{float(d['lon']):.4f}.npz") if k in evidence and k in running), None)
-        if key:
-            jobs.append((p, evidence[key], running[key], old.get(f"{p.parent.name}/{p.name}"), meta))
+    jobs = [(p, now, before, old.get(name), meta) for p, name, now, before in world_places(PLACES, evidence, running)]
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(place, jobs, chunksize=2))
     keep(COUNTS / f"{c.NAME}.npz", [r[1] for r in results], {way: [r[2][way] for r in results] for way in WAYS})

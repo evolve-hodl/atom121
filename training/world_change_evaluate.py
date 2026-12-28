@@ -3,9 +3,12 @@
   .venv-train/bin/python training/world_change_evaluate.py [MODEL.pt ...]      without names: every models/world_change*_sentinel2.pt
   results: models/world_change_evaluation.json, and the counts of every place in data/world_test_counts
 
-This decides which training goes on, and later whether the result replaces the model in the app. The rules, fixed before the runs they judge:
-  a change of the training stays only if the F1 for newly developed land rises and the 95 % range of the difference lies above 0 at the places checked by eye
-  the long run follows only if the short one is, alone, at least as good as the combined model there (far from the training of the old models: F1 0.765)
+This decides which training goes on. The rule, fixed before the runs it judges: a change of the training stays only if the F1 for newly developed land rises
+and the 95 % range of the difference lies above 0 at the places checked by eye.
+
+One threshold counts for both outputs of a network here. That is enough to compare trainings with each other, but it underrates them against the combined
+model. Whether the long run follows and whether the app gets the network is decided with construction_network_test.py and construction_sites_test.py, by the
+rules in TRAINING.md.
 
 Every model is used as the app would use it: without radar, averaged over up to three image pairs of the same season, and a little blurred like the
 combined model. A place counts as new where the output "building" or the output "developed" says so. The output "cleared" is left out: it never learned
@@ -83,17 +86,14 @@ def measure(path: Path):
     model, evidence, running = load(path), load_evidence(EVIDENCE), load_evidence(RUNNING)
     if not evidence:
         sys.exit(f"{EVIDENCE} is missing, see world_change_evidence.py")
-    names, ways, files = [], ({}, {}), sorted(D.glob("*/*.npz"))
-    for i, p in enumerate(files, 1):
-        d = np.load(p)
-        key = next((k for k in (p.name, f"{float(d['lat']):.4f}_{float(d['lon']):.4f}.npz") if k in evidence and k in running), None)
-        if key:
-            names.append(f"{p.parent.name}/{p.name}")
-            for all_places, here in zip(ways, place(model, d, evidence[key], running[key])):
-                for way, z in here.items():
-                    all_places.setdefault(way, []).append(z)
-        if i % 50 == 0:
-            print(f"{path.stem}: {i}/{len(files)}", flush=True)
+    names, ways = [], ({}, {})
+    for p, name, now, before in world_places(D, evidence, running):
+        names.append(name)
+        for all_places, here in zip(ways, place(model, np.load(p), now, before)):
+            for way, z in here.items():
+                all_places.setdefault(way, []).append(z)
+        if len(names) % 50 == 0:
+            print(f"{path.stem}: {len(names)} places", flush=True)
     for target, w in zip(targets, ways):
         keep(target, names, w)
 

@@ -1,6 +1,7 @@
-"""Second test of the small combined model: does it find large construction sites that people outlined, also on land that was built up before?
+"""Second test of new construction in the app: does it find large construction sites that people outlined, also on land that was built up before?
 
-  construction_sites_test.py IMAGES TEST      result goes into models/new_construction_combined.json as "construction sites"
+  construction_sites_test.py IMAGES TEST             the trees alone, result goes into models/new_construction_combined.json as "construction sites"
+  construction_sites_test.py IMAGES TEST network     together with the worldwide network, into models/new_construction_network.json
 
 IMAGES   folder with the windows of the test as world_change_data.py stores them (up to three images per year), and the land cover of 2018 as io2018
 TEST     folder with windows.npz (names, country), outlines.npz (window, hectares, start, pixels of every outline) and evidence.npz (world_change_evidence.py)
@@ -18,21 +19,24 @@ import numpy as np
 
 W = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(W), str(W / "training")]
-from atom import combined as c, model  # noqa: E402
-from place_scores import combined_layers, seen  # noqa: E402
+from atom import combined as c, construction_network, model  # noqa: E402
+from place_scores import combined_layers, network_maps, seen  # noqa: E402
 from world_change_layers import BUILT, load_evidence  # noqa: E402
 
 FOUND = 1 / 3
 
 
-def shares(job) -> list[tuple[float, float]]:
-    """For every outline of a window: share that is marked (NaN = hardly any image), share that was built up before."""
-    path, evidence, outlines, threshold = job
-    if not path.exists():
-        return [(np.nan, np.nan)] * len(outlines)
+def ask_trees(job) -> np.ndarray | None:
+    path, evidence, _ = job
     c.THREADS = 1
-    d = np.load(path)
-    p, built = c.probability(combined_layers(d, evidence), seen(d)).ravel(), d["io2018"].ravel() == BUILT
+    if path.exists():
+        d = np.load(path)
+        return c.probability(combined_layers(d, evidence), seen(d))
+
+
+def shares(p: np.ndarray, threshold: float, path: Path, outlines) -> list[tuple[float, float]]:
+    """For every outline of a window: share that is marked (NaN = hardly any image), share that was built up before."""
+    p, built = p.ravel(), np.load(path)["io2018"].ravel() == BUILT
     return [((p[at][np.isfinite(p[at])] > threshold).mean() if np.isfinite(p[at]).mean() > 0.5 else np.nan, built[at].mean()) for at in outlines]
 
 
@@ -44,18 +48,24 @@ def summary(found: np.ndarray, window: np.ndarray) -> dict:
 
 
 def main():
-    images, test = Path(sys.argv[1]), Path(sys.argv[2])
-    path = model.FOLDER / f"{c.NAME}.json"
+    images, test, network = Path(sys.argv[1]), Path(sys.argv[2]), "network" in sys.argv[3:]
+    path = model.FOLDER / f"{construction_network.NAME if network else c.NAME}.json"
     info, evidence = json.loads(path.read_text()), load_evidence(test / "evidence.npz")
+    if network and "all data" not in info.get("thresholds", {}):
+        sys.exit("The network has no say in the app, see construction_network_test.py. There is nothing to measure.")
     names, country = (np.load(test / "windows.npz")[k] for k in ("names", "country"))
     o = np.load(test / "outlines.npz")
     pixels = [o["pixels"][a:b] for a, b in zip(o["start"], o["start"][1:])]
     used = np.unique(o["window"])
-    jobs = [(images / names[w], evidence.get(names[w]), [pixels[k] for k in np.flatnonzero(o["window"] == w)], info["threshold"]) for w in used]
+    jobs = [(images / names[w], evidence.get(names[w]), [pixels[k] for k in np.flatnonzero(o["window"] == w)]) for w in used]
+    rows, threshold = [], info["threshold"] if not network else info["thresholds"]["all data"]["together"]
     with ProcessPoolExecutor() as pool:
-        rows = np.array([r for some in pool.map(shares, jobs, chunksize=4) for r in some])
+        for (image, e, outlines), p in zip(jobs, pool.map(ask_trees, jobs, chunksize=4)):
+            if network and p is not None:
+                p = construction_network.together(p, *network_maps(np.load(image), e), info["thresholds"]["all data"])
+            rows += [(np.nan, np.nan)] * len(outlines) if p is None else shares(p, threshold, image, outlines)
     order = np.concatenate([np.flatnonzero(o["window"] == w) for w in used])
-    window, hectares, (marked, built) = o["window"][order], o["hectares"][order], rows.T
+    window, hectares, (marked, built) = o["window"][order], o["hectares"][order], np.array(rows).T
     ok, found = np.isfinite(marked), marked >= FOUND
     groups = {"all": ok, "on land built up before": built >= 0.7, "on open land": built <= 0.3, "under 1 ha": hectares < 1, "1 to 3 ha": (hectares >= 1) & (hectares < 3), "over 3 ha": hectares >= 3,
               **{str(v): country[window] == v for v in np.unique(country)}}

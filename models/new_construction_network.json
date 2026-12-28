@@ -1,0 +1,470 @@
+{
+ "weights": "9d59bd069c145e3e",
+ "mean": [
+  0.15033170580863953,
+  0.17181970179080963,
+  0.18539099395275116,
+  0.3083234131336212,
+  0.24248839914798737,
+  0.18576480448246002
+ ],
+ "std": [
+  0.21411070227622986,
+  0.20389729738235474,
+  0.213413804769516,
+  0.18719179928302765,
+  0.1434261053800583,
+  0.1334311068058014
+ ],
+ "steps": 3000,
+ "trees": "2642c4f7b90662b2",
+ "thresholds": {
+  "all data": {
+   "trees": 0.88,
+   "building": 0.74,
+   "developed": 0.36,
+   "together": 0.44
+  },
+  "running year": {
+   "trees": 0.76,
+   "building": 0.74,
+   "developed": 0.44,
+   "together": 0.46
+  }
+ },
+ "test": {
+  "thresholds": {
+   "all data": 0.44,
+   "running year": 0.46,
+   "without change": 0.6
+  },
+  "checked by eye": {
+   "all places": {
+    "all data": {
+     "areas_found": 0.878,
+     "false_areas_per_place": 2.798,
+     "precision": 0.777,
+     "recall": 0.673,
+     "f1": 0.721,
+     "places": 116.0
+    },
+    "running year": {
+     "areas_found": 0.909,
+     "false_areas_per_place": 3.057,
+     "precision": 0.782,
+     "recall": 0.65,
+     "f1": 0.71,
+     "places": 116.0
+    },
+    "without change": {
+     "areas_found": 0.836,
+     "false_areas_per_place": 5.174,
+     "precision": 0.79,
+     "recall": 0.674,
+     "f1": 0.727,
+     "places": 116.0
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.91,
+     "false_areas_per_place": 7.123,
+     "precision": 0.776,
+     "recall": 0.62,
+     "f1": 0.689,
+     "places": 116.0
+    },
+    "new construction model": {
+     "areas_found": 0.882,
+     "false_areas_per_place": 10.22,
+     "precision": 0.526,
+     "recall": 0.404,
+     "f1": 0.457,
+     "places": 116
+    },
+    "new roofs model": {
+     "areas_found": 0.709,
+     "false_areas_per_place": 5.04,
+     "precision": 0.832,
+     "recall": 0.154,
+     "f1": 0.26,
+     "places": 116
+    }
+   },
+   "far from the training of the old models": {
+    "all data": {
+     "areas_found": 0.919,
+     "false_areas_per_place": 3.143,
+     "precision": 0.784,
+     "recall": 0.731,
+     "f1": 0.757,
+     "places": 85.0
+    },
+    "running year": {
+     "areas_found": 0.929,
+     "false_areas_per_place": 3.192,
+     "precision": 0.789,
+     "recall": 0.714,
+     "f1": 0.75,
+     "places": 85.0
+    },
+    "without change": {
+     "areas_found": 0.908,
+     "false_areas_per_place": 5.542,
+     "precision": 0.805,
+     "recall": 0.742,
+     "f1": 0.772,
+     "places": 85.0
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.946,
+     "false_areas_per_place": 7.392,
+     "precision": 0.795,
+     "recall": 0.674,
+     "f1": 0.73,
+     "places": 85.0
+    },
+    "new construction model": {
+     "areas_found": 0.861,
+     "false_areas_per_place": 10.62,
+     "precision": 0.537,
+     "recall": 0.411,
+     "f1": 0.465,
+     "places": 85
+    },
+    "new roofs model": {
+     "areas_found": 0.713,
+     "false_areas_per_place": 4.81,
+     "precision": 0.842,
+     "recall": 0.166,
+     "f1": 0.278,
+     "places": 85
+    }
+   }
+  },
+  "network alone": {
+   "all places": {
+    "areas_found": 0.869,
+    "false_areas_per_place": 3.165,
+    "precision": 0.772,
+    "recall": 0.637,
+    "f1": 0.698,
+    "places": 116.0
+   },
+   "far from the training of the old models": {
+    "areas_found": 0.881,
+    "false_areas_per_place": 3.258,
+    "precision": 0.78,
+    "recall": 0.683,
+    "f1": 0.728,
+    "places": 85.0
+   }
+  },
+  "more than the trees alone": {
+   "all data": {
+    "areas_found": [
+     0.024,
+     -0.033,
+     0.096
+    ],
+    "false_areas_per_place": [
+     -0.832,
+     -1.71,
+     -0.16
+    ],
+    "f1": [
+     0.012,
+     -0.017,
+     0.054
+    ]
+   },
+   "running year": {
+    "areas_found": [
+     0.038,
+     -0.041,
+     0.126
+    ],
+    "false_areas_per_place": [
+     -1.104,
+     -1.76,
+     -0.53
+    ],
+    "f1": [
+     0.006,
+     -0.019,
+     0.038
+    ]
+   },
+   "without change": {
+    "areas_found": [
+     0.11,
+     0.047,
+     0.196
+    ],
+    "false_areas_per_place": [
+     2.949,
+     1.66,
+     4.331
+    ],
+    "f1": [
+     -0.01,
+     -0.038,
+     0.016
+    ]
+   }
+  },
+  "other sources": {
+   "netherlands": {
+    "all data": {
+     "areas_found": 0.153,
+     "false_areas_per_place": 1.33,
+     "precision": 0.113,
+     "recall": 0.25,
+     "f1": 0.156,
+     "places": 106
+    },
+    "running year": {
+     "areas_found": 0.155,
+     "false_areas_per_place": 1.25,
+     "precision": 0.119,
+     "recall": 0.266,
+     "f1": 0.165,
+     "places": 106
+    },
+    "without change": {
+     "areas_found": 0.121,
+     "false_areas_per_place": 3.09,
+     "precision": 0.081,
+     "recall": 0.196,
+     "f1": 0.115,
+     "places": 106
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.176,
+     "false_areas_per_place": 9.25,
+     "precision": 0.033,
+     "recall": 0.286,
+     "f1": 0.059,
+     "places": 106
+    },
+    "new construction model": {
+     "areas_found": 0.166,
+     "false_areas_per_place": 3.44,
+     "precision": 0.056,
+     "recall": 0.255,
+     "f1": 0.091,
+     "places": 106
+    },
+    "new roofs model": {
+     "areas_found": 0.168,
+     "false_areas_per_place": 2.57,
+     "precision": 0.158,
+     "recall": 0.191,
+     "f1": 0.173,
+     "places": 106
+    }
+   },
+   "open_buildings": {
+    "all data": {
+     "areas_found": 0.026,
+     "false_areas_per_place": 0.55,
+     "precision": 0.225,
+     "recall": 0.1,
+     "f1": 0.139,
+     "places": 100
+    },
+    "running year": {
+     "areas_found": 0.037,
+     "false_areas_per_place": 0.82,
+     "precision": 0.208,
+     "recall": 0.113,
+     "f1": 0.146,
+     "places": 100
+    },
+    "without change": {
+     "areas_found": 0.014,
+     "false_areas_per_place": 1.03,
+     "precision": 0.205,
+     "recall": 0.062,
+     "f1": 0.095,
+     "places": 100
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.02,
+     "false_areas_per_place": 2.35,
+     "precision": 0.147,
+     "recall": 0.083,
+     "f1": 0.106,
+     "places": 100
+    },
+    "new construction model": {
+     "areas_found": 0.043,
+     "false_areas_per_place": 3.16,
+     "precision": 0.078,
+     "recall": 0.109,
+     "f1": 0.091,
+     "places": 100
+    },
+    "new roofs model": {
+     "areas_found": 0.05,
+     "false_areas_per_place": 0.83,
+     "precision": 0.488,
+     "recall": 0.123,
+     "f1": 0.196,
+     "places": 100
+    }
+   },
+   "usa": {
+    "all data": {
+     "areas_found": 0.155,
+     "false_areas_per_place": 2.55,
+     "precision": 0.171,
+     "recall": 0.219,
+     "f1": 0.192,
+     "places": 99
+    },
+    "running year": {
+     "areas_found": 0.158,
+     "false_areas_per_place": 2.71,
+     "precision": 0.168,
+     "recall": 0.213,
+     "f1": 0.188,
+     "places": 99
+    },
+    "without change": {
+     "areas_found": 0.128,
+     "false_areas_per_place": 1.59,
+     "precision": 0.224,
+     "recall": 0.188,
+     "f1": 0.204,
+     "places": 99
+    },
+    "Sentinel-2 only": {
+     "areas_found": 0.166,
+     "false_areas_per_place": 3.68,
+     "precision": 0.155,
+     "recall": 0.223,
+     "f1": 0.183,
+     "places": 99
+    },
+    "new construction model": {
+     "areas_found": 0.301,
+     "false_areas_per_place": 24.81,
+     "precision": 0.027,
+     "recall": 0.219,
+     "f1": 0.048,
+     "places": 99
+    },
+    "new roofs model": {
+     "areas_found": 0.082,
+     "false_areas_per_place": 4.91,
+     "precision": 0.161,
+     "recall": 0.085,
+     "f1": 0.111,
+     "places": 99
+    }
+   }
+  },
+  "two models": [
+   "all data",
+   "running year"
+  ]
+ },
+ "trained_on": "Kaggle, so what it says is for non-commercial use only",
+ "construction sites": {
+  "all": {
+   "found": 0.604,
+   "range": [
+    0.552,
+    0.653
+   ],
+   "sites": 412
+  },
+  "on land built up before": {
+   "found": 0.52,
+   "range": [
+    0.462,
+    0.582
+   ],
+   "sites": 298
+  },
+  "on open land": {
+   "found": 0.812,
+   "range": [
+    0.71,
+    0.894
+   ],
+   "sites": 80
+  },
+  "under 1 ha": {
+   "found": 0.421,
+   "range": [
+    0.341,
+    0.497
+   ],
+   "sites": 190
+  },
+  "1 to 3 ha": {
+   "found": 0.73,
+   "range": [
+    0.663,
+    0.793
+   ],
+   "sites": 178
+  },
+  "over 3 ha": {
+   "found": 0.886,
+   "range": [
+    0.786,
+    0.976
+   ],
+   "sites": 44
+  },
+  "BO": {
+   "found": 0.769,
+   "range": [
+    0.583,
+    0.923
+   ],
+   "sites": 26
+  },
+  "CO": {
+   "found": 0.663,
+   "range": [
+    0.552,
+    0.764
+   ],
+   "sites": 95
+  },
+  "EC": {
+   "found": 0.738,
+   "range": [
+    0.638,
+    0.833
+   ],
+   "sites": 80
+  },
+  "NG": {
+   "found": 0.28,
+   "range": [
+    0.116,
+    0.426
+   ],
+   "sites": 50
+  },
+  "PE": {
+   "found": 0.293,
+   "range": [
+    0.173,
+    0.424
+   ],
+   "sites": 58
+  },
+  "TH": {
+   "found": 0.738,
+   "range": [
+    0.648,
+    0.818
+   ],
+   "sites": 103
+  }
+ }
+}

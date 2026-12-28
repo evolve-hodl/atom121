@@ -1,4 +1,4 @@
-"""What combined_test.py and world_change_evaluate.py share: how a place of the worldwide test is read, and how every model is counted in the same way.
+"""What the tests of new construction share: how a place of the worldwide test is read, and how every model is counted in the same way.
 
 The threshold is the highest one whose F1 for newly developed land stays within 0.01 of the best at the places checked by eye. Its value is
 judged fairly: chosen on four fifths of the places, applied to the last fifth, in turns.
@@ -12,12 +12,22 @@ import numpy as np
 
 W = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(W))
-from atom import combined as c  # noqa: E402
+from atom import combined as c, construction_network  # noqa: E402
 
 COUNTS = W / "data/world_test_counts"  # one file per model, see keep()
+cv2.setNumThreads(1)  # several places are counted at once, more threads for each would only wait for each other
 
 THRESHOLDS = np.round(np.arange(0.04, 0.96, 0.02), 2)
 CLOSE = 0.01
+
+
+def world_places(folder: Path, *evidence: dict):
+    """Every place of the worldwide test that all of the evidence files know (load_evidence()): its file, its name "source/file.npz", its entry in each."""
+    for p in sorted(folder.glob("*/*.npz")):
+        with np.load(p) as d:
+            key = next((k for k in (p.name, f"{float(d['lat']):.4f}_{float(d['lon']):.4f}.npz") if all(k in e for e in evidence)), None)
+        if key:
+            yield p, f"{p.parent.name}/{p.name}", *(e[key] for e in evidence)
 
 
 def counts(p, building, developed, ok, thresholds=THRESHOLDS) -> np.ndarray:
@@ -76,6 +86,15 @@ def combined_layers(d, evidence):
     nights, changes = c.night(night, centre, lat, before.shape[2:]), c.change(moved, before.shape[2:])
     for k in range(min(len(before), len(after))):
         yield c.layers(before[k], after[k], c.light(sun(d, "before", k), sun(d, "after", k), str(d["dates_before"][k]), str(d["dates_after"][k]), lat), nights, changes)
+
+
+def network_maps(d, evidence, running: bool = False) -> list[np.ndarray]:
+    """What the worldwide network of the app says at a place: a new building, newly developed land. evidence and running as for the trees."""
+    moved, night, centre = evidence or (None, None, None)
+    before, after = d["before"].astype(np.float32), d["after"].astype(np.float32)
+    shape, n = before.shape[2:], min(len(before), len(after))
+    lights = [construction_network.light(sun(d, "before", k), sun(d, "after", k), str(d["dates_before"][k]), str(d["dates_after"][k])) for k in range(n)]
+    return c.network(zip(before, after, lights), seen(d), c.night(night, centre, float(d["lat"]), shape), c.change(moved, shape), running)
 
 
 def summary(z) -> dict:

@@ -193,26 +193,33 @@ def new_buildings_available(lat: float, lon: float) -> bool:
     return there and not any(a <= lon <= c and b <= lat <= d for a, b, c, d in _HOME_REGIONS)
 
 
-def new_buildings(alt: dict, new: dict, size: int = 224, step: int = 144) -> np.ndarray:
-    """Probability of a new roof per pixel, without radar. Gaps in either image are NaN."""
+def pair_in_tiles(name: str, before: np.ndarray, after: np.ndarray, side: np.ndarray, size: int = 224, step: int = 144) -> np.ndarray:
+    """Apply an exported network that compares two images (six bands each), in overlapping tiles whose results are averaged: probabilities (outputs, height,
+    width). side: what it sees next to the images, on the same grid, first the five layers of the radar. 0 there means unknown."""
     import torch
-    net, mean, std = _exported(NEW_BUILDINGS)
-    a, b = stacked(alt), stacked(new)
-    x = np.concatenate([np.nan_to_num((np.clip(v.astype(np.float32), -0.05, 1.2) - mean) / std, nan=0.0) for v in (a, b)])
+    net, mean, std = _exported(name)
+    x = np.concatenate([np.nan_to_num((np.clip(v.astype(np.float32), -0.05, 1.2) - mean) / std, nan=0.0) for v in (before, after)])
     h, w = x.shape[1:]
-    x = np.pad(x, ((0, 0), (0, max(size - h, 0)), (0, max(size - w, 0))), mode="reflect")
+    x, side = (np.pad(v, ((0, 0), (0, max(size - h, 0)), (0, max(size - w, 0))), mode="reflect") for v in (x, side))
     H, W = x.shape[1:]
     corners = [(i, j) for i in sorted({*range(0, H - size, step), H - size}) for j in sorted({*range(0, W - size, step), W - size})]
-    total, count = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    total, count = 0, np.zeros((H, W), np.float32)
     with _lock, torch.no_grad():
         for k in range(0, len(corners), 8):
             part = corners[k:k + 8]
-            o = torch.from_numpy(np.stack([x[:, i:i + size, j:j + size] for i, j in part])).to(_device())
-            p = net(o, torch.zeros(len(part), 5, size, size, device=_device())).sigmoid().cpu().numpy()  # fifth radar layer 0 = no radar
+            p = net(*(torch.from_numpy(np.stack([v[:, i:i + size, j:j + size] for i, j in part])).to(_device()) for v in (x, side))).sigmoid().cpu().numpy()
+            p = p.reshape(len(part), -1, size, size)  # a network with one output leaves its number out
+            total = np.zeros((p.shape[1], H, W), np.float32) if k == 0 else total
             for (i, j), v in zip(part, p):
-                total[i:i + size, j:j + size] += v
+                total[:, i:i + size, j:j + size] += v
                 count[i:i + size, j:j + size] += 1
-    p = (total / count)[:h, :w]
+    return (total / count)[:, :h, :w]
+
+
+def new_buildings(alt: dict, new: dict) -> np.ndarray:
+    """Probability of a new roof per pixel, without radar. Gaps in either image are NaN."""
+    a, b = stacked(alt), stacked(new)
+    p = pair_in_tiles(NEW_BUILDINGS, a, b, np.zeros((5, *a.shape[1:]), np.float32))[0]
     return np.where(np.isnan(a).any(0) | np.isnan(b).any(0), np.nan, p)
 
 

@@ -211,7 +211,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
         p = np.zeros((64, 64), np.float32)
         p[10:30, 10:30] = 0.9
         p[:5] = np.nan  # never visible
-        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": []}
+        return {"p": p, "threshold": 0.5, "before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": [], "network": True}
     monkeypatch.setattr(point, "IMAGES", tmp_path)
     monkeypatch.setattr(point.model, "FOLDER", tmp_path)  # no weights: the older models stay out of it
     monkeypatch.setattr(point.combined, "new_construction", found)
@@ -221,7 +221,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     r = point.evaluate(place, ([made[0]], [made[1]]), (2018, 2023))
     area = 400 * 1e-4 * 64 / 59  # the hidden part is taken to be like the visible one
     assert asked == [(2018, 2023)] and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)
-    assert r["combined"] == {"before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": []} and r["second_opinion"] is None
+    assert r["combined"] == {"before": ["2018-07-01"], "after": ["2023-07-02"], "change": 2023, "night": (2018, 2023), "unread": [], "network": True} and r["second_opinion"] is None
     cloudy = {**made[1], "bands": {k: np.where(np.arange(64)[:, None] < 40, np.nan, v) for k, v in made[1]["bands"].items()}}
     r = point.evaluate(place, ([made[0]], [cloudy]), (2018, 2023))  # a cloud in the images for everything else hides nothing
     assert r["visible"] < 40 and r["changed"]["newly_built"] == pytest.approx(area, rel=0.03)

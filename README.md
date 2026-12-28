@@ -136,8 +136,10 @@ Measured at 85 places worldwide that lie far from the training places of all mod
 
 | | False patches per place | New building areas found | Marked land that is really new | New land found | False patches: USA | Netherlands | Africa, Asia, Latin America |
 |---|---|---|---|---|---|---|---|
-| All data | 4.3 | 94 % | 80 % | 70 % | 1.8 | 1.1 | 0.8 |
+| All data | 4.3 | 94 % | 80 % | 70 % | 1.7 | 1.0 | 0.8 |
+| ... with the second judge below | 3.1 | 92 % | 78 % | 73 % | 2.5 | 1.3 | 0.6 |
 | Running year, the last embeddings are a year old | 4.5 | 94 % | 79 % | 70 % | 2.6 | 1.8 | 1.1 |
+| ... with the second judge below | 3.2 | 93 % | 79 % | 71 % | 2.7 | 1.2 | 0.8 |
 | Sentinel-2 images only | 7.4 | 95 % | 80 % | 67 % | 3.7 | 9.3 | 2.4 |
 | Older model | 10.6 | 86 % | 54 % | 41 % | 24.8 | 3.4 | 3.2 |
 
@@ -145,6 +147,7 @@ Measured at 85 places worldwide that lie far from the training places of all mod
 - **Large construction sites are a second test**, outlined by people, in six countries that no model ever learned from (412 sites in Thailand, Colombia, Ecuador, Peru, Nigeria and Bolivia). The model finds 49 % of them: 76 % on open land, 38 % where the land was built up before, 31 % of those under one hectare. Until December 2026 it was 42 %, because rebuilt land was missing in its training ([TRAINING.md](TRAINING.md)).
 - **Single houses are mostly too small.** Building registers count each of them, and there it finds only 12 % (Netherlands) and 2 % (Africa, Asia and Latin America) of all new building areas. The trial layer for new roofs is a little better at that.
 - **The running year is less certain**, because its embeddings come out after the year has ended. Those of the year before are used, and what was built since has to show clearly in the images.
+- **A second judge can join.** The worldwide network of [TRAINING.md](TRAINING.md) sees shapes and finds most of the rebuilt land that the trees miss. If its two files are in `models/` and fit the trees, both judge and the mean counts (`atom/construction_network.py`), but only in those cases where that was measured to be better. Together they find 60 % of the large construction sites, 52 % where the land was built up before, with fewer false patches (table above). A place takes a few seconds longer. The network is trained on Kaggle, so its results are for non-commercial use only.
 - The older model still steps in for single months and where clear images of the same season are missing. There, an area counts only if the embeddings moved as well (`atom/second_opinion.py`), the rest is shown as “looks new, not confirmed”.
 
 ### Do the interpretation rules hold up?
@@ -213,6 +216,7 @@ atom/point.py           computes change at any point
 atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
 atom/combined.py        new construction from images, sun, light at night and yearly embeddings at once
+atom/construction_network.py  the worldwide network as a second judge next to it, if it is there
 atom/second_opinion.py  whether a place changed at all, from the yearly AlphaEarth embeddings
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses, with their track record

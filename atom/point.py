@@ -170,7 +170,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
 
     as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted(f for kind in ("*.pt", "*.ts", "*.npz") for f in model.FOLDER.glob(kind)))  # new model, new image
     ident = "_".join([as_of] + [str(place[k]) for k in ("lat", "lon", "radius_km", "ground")] + [b["meta"]["id"] for b in alt + new])
-    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}" if best else "2" if opinion else ""))}
+    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}{best['network']}" if best else "2" if opinion else ""))}
     if kb["model"]:
         images["Land cover"] = _store(colored([(kb[k], change_map.LAND_COLORS[k]) for k in SINGLE]), ident + "l")
     trial = _trial_new_buildings(place, alt, new, both)
@@ -181,7 +181,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
     return {
         "since": [b["meta"]["date"] for b in alt], "until": [b["meta"]["date"] for b in new], "resolution": new[0]["meta"]["resolution_m"], "sensor": new[0]["meta"]["sensor"],
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
-        "combined": {k: best[k] for k in ("before", "after", "change", "night", "unread")} if best else None,
+        "combined": {k: best[k] for k in ("before", "after", "change", "night", "unread", "network")} if best else None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
         "changed": {k: float(m.sum()) / (max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
