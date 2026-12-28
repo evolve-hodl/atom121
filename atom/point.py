@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from atom import combined, pipeline, model, progress, second_opinion
+from atom import combined, pipeline, model, progress, second_opinion, sharp
 from atom.analysis import indices, short_term, change_map
 from atom.sources import satellite
 
@@ -93,7 +93,7 @@ def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, flo
 def _combined(place: dict, period: tuple[int, int] | None, shape: tuple[int, int]) -> dict | None:
     """Several kinds of data at once (atom/combined.py). None for single months, before 2017, and if the model or clear images are missing."""
     try:
-        found = combined.new_construction(place, *period) if period else None
+        found = combined.new_construction(place, *period, keep=sharp.possible(place)) if period else None
     except Exception as e:
         print(f"[point] combined model: {e!r}", flush=True)
         return None
@@ -114,6 +114,22 @@ def _second_opinion(place: dict, alt: list[dict], new: list[dict]) -> dict | Non
 
 
 TRIAL, TRIAL_COLOR = "New roofs (trial)", (255, 0, 200)
+
+
+SHARP = "New buildings (2 m)"
+
+
+def _sharp_new_buildings(place: dict, period: tuple[int, int] | None, best: dict | None) -> dict | None:
+    """South America: new buildings with the help of a CBERS-4A image. An extra, so nothing else waits for it if it fails."""
+    if not best or "layers" not in best:
+        return None
+    try:
+        progress.say("Looking for new buildings in a sharp image")
+        found = sharp.new_buildings(place, period[1], best)
+    except Exception as e:
+        print(f"[point] sharp image: {e!r}", flush=True)
+        return None
+    return found and {**found, "new": change_map.clean_up(found["new"], sharp.SMALLEST)}
 
 
 def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np.ndarray) -> np.ndarray | None:
@@ -173,7 +189,10 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
     images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}{best['network']}" if best else "2" if opinion else ""))}
     if kb["model"]:
         images["Land cover"] = _store(colored([(kb[k], change_map.LAND_COLORS[k]) for k in SINGLE]), ident + "l")
-    trial = _trial_new_buildings(place, alt, new, both)
+    fine = _sharp_new_buildings(place, period, best)
+    if fine:
+        images[SHARP] = _store(colored([(fine["new"], TRIAL_COLOR)]), ident + f"s{period}{best['change']}{fine['date']}")
+    trial = None if fine else _trial_new_buildings(place, alt, new, both)  # it answers the same question less well
     if trial is not None:
         images[TRIAL] = _store(colored([(trial, TRIAL_COLOR)]), ident + "t")
     images |= {"Image before": _store(actual(alt[0]), ident + "a"), "Image after": _store(actual(new[-1]), ident + "b")}
@@ -186,5 +205,6 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         "changed": {k: float(m.sum()) / (max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
         "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
+        "sharp_new_buildings": {"km2": float(fine["new"].sum()) / max(int(seen.sum()), 1) * area, "date": fine["date"]} if fine else None,
         "corners": satellite.corners(place["lat"], place["lon"], place["radius_km"]), "images": images,
     }

@@ -206,7 +206,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     from atom import point
     asked = []
 
-    def found(place, since, until):
+    def found(place, since, until, keep=False):
         asked.append((since, until))
         p = np.zeros((64, 64), np.float32)
         p[10:30, 10:30] = 0.9

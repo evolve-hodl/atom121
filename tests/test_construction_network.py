@@ -86,6 +86,15 @@ def test_what_either_of_them_is_sure_of_counts(monkeypatch, tmp_path):
     assert r["p"][30, 10] > r["threshold"] and r["p"][30, 55] > r["threshold"]
 
 
+def test_the_verdict_of_the_trees_is_kept_apart(monkeypatch, tmp_path):
+    ready(monkeypatch, tmp_path)  # atom/sharp.py was trained with the trees alone
+    r = c.new_construction(PLACE, 2018, 2022, keep=True)
+    assert r["network"] and r["p"][30, 55] > r["threshold"] and r["trees"][30, 55] < 0.1 < 0.9 < r["trees"][30, 10]
+    assert r["layers"].shape == (1, 64, 64) and np.allclose(r["layers"][0, 30], np.arange(64) < 32) and r["without_change"].shape == (64, 64)
+    without = c.new_construction(PLACE, 2018, 2022)
+    assert np.array_equal(r["p"], without["p"]) and "layers" not in without
+
+
 def test_in_the_running_year_it_is_asked_twice(monkeypatch, tmp_path):
     calls = ready(monkeypatch, tmp_path)
     r = c.new_construction(PLACE, 2018, 2023)

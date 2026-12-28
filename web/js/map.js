@@ -37,6 +37,16 @@ async function naip(lon, lat) {
   return Promise.all([...years].sort().map(async ([y, date]) => ({ date, exact: true, min: 12, url: `${PLANETARY}data/v1/mosaic/${await mosaic("naip", `${y}-01-01T00:00:00Z/${y}-12-31T23:59:59Z`)}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3` })));
 }
 
+// CBERS-4A: 2 m per pixel, South America only and mostly since 2025. The server puts the images in their right place. Years before the first one
+// are filled with Sentinel-2, so that there is always something to compare with.
+async function cbers(lon, lat) {
+  const found = (await api(`cbers?lat=${lat}&lon=${lon}`)).map(i => ({ date: i.date, exact: true, min: 12, max: 16, source: "CBERS-4A, INPE, CC BY-SA 3.0", url: `${location.origin}/api/cbers/${i.id}/{z}/{x}/{y}@2x.jpg` }));
+  if (!found.length) return [];
+  const year = v => +v.date.slice(0, 4), older = recent(lat, []).filter(v => year(v) < year(found[0])).map(v => ({ ...v, name: `${v.name} (10 m)` })), list = [...older, ...found];
+  if (year(found.at(-1)) - year(found[0]) > 2) list.first = older.length;  // far enough apart: begin with two sharp images
+  return list;
+}
+
 // Sentinel-2: 10 m per pixel but up to date everywhere. One dry-season image per year plus the last three months.
 // `days`: dates with an image known to be clear at this place. It lies on top, clear images of the three months before fill what it does not cover.
 // The ready-made colour pictures of the service turn every desert into a bright yellow area, so the colours are made from the bands.
@@ -289,9 +299,9 @@ export class MapView {
     const a = el("select", { "aria-label": "Earlier image" }), b = el("select", { "aria-label": "Later image" }), kind = el("select", { "aria-label": "Image source" }, el("option", { value: "recent" }, "Satellite, up to date (10 m)"), el("option", { value: "world" }, "Aerial, sharp but older"));
     const button = el("button.primary", { type: "button", onclick: () => { this.waits = false; this.clearLayers(); start(); close.focus(); } }, "Compare before and after"), close = el("button.round", { type: "button", "aria-label": "Hide comparison", title: "Hide comparison", onclick: () => { this.stopSwipe(); button.focus(); } }, icon("close")), arrow = icon("chevron", "to"), note = el("p");
     kind.value = start_with;
-    const NOTE = { recent: "Sentinel-2, 10 m per pixel. Current, but single buildings are only just visible.", world: "Years show when the map was published. The photo itself can be one to three years older.", naip: "Exact flight dates. US government imagery (NAIP)." };
+    const NOTE = { recent: "Sentinel-2, 10 m per pixel. Current, but single buildings are only just visible.", world: "Years show when the map was published. The photo itself can be one to three years older.", naip: "Exact flight dates. US government imagery (NAIP).", cbers: "CBERS-4A, 2 m per pixel, exact dates. Years marked 10 m come from Sentinel-2." };
     const fill = () => {
-      const list = lists[kind.value], own = kind.value === "recent", known = d => own && d ? list.findIndex(v => v.date === d) : -1, first = known(days[0]), last = known(days.at(-1));
+      const list = lists[kind.value], own = kind.value === "recent", known = d => own && d ? list.findIndex(v => v.date === d) : -1, first = list.first ?? known(days[0]), last = known(days.at(-1));
       for (const [s, i] of [[a, first < 0 ? pick(list, from) : first], [b, last >= 0 ? last : own && until ? pick(list, until) : list.length - 1]]) { s.replaceChildren(...list.map((v, n) => el("option", { value: n }, label(v)))); s.value = i; }
     };
     const show = on => { this.bar.toggleAttribute("data-swipe", on); button.hidden = on; for (const x of [a, b, kind, note, close]) x.hidden = !on; arrow.toggleAttribute("hidden", !on); }, say = (text, wait = false) => { note.textContent = text; note.classList.toggle("wait", wait); };
@@ -314,12 +324,19 @@ export class MapView {
       this.ready.then(() => this.secondReady).then(() => Promise.all([this.map, this.second].map(m => new Promise(r => { m.once("idle", r); m.triggerRepaint(); setTimeout(r, 25000); })))).then(() => { if (mine === this.swipeNo && no === this.imageryNo) { say(NOTE[which]); this.reveal(); } });
       setTimeout(() => { if (!late()) this.reveal(); }, 15000);
     };
-    a.onchange = b.onchange = start; kind.onchange = () => { fill(); start(); };
+    let chosen = false;
+    a.onchange = b.onchange = () => { chosen = true; start(); }; kind.onchange = () => { chosen = true; fill(); start(); };
     this.bar.replaceChildren(el("div.controls", button, a, arrow, b, kind, close, this.barExtra), note, el("p.near", "Zoom in to see these images."));
     if (!lists.world.length) { kind.value = "recent"; kind.lastChild.remove(); }
     this.compare = start; fill();
     if (this.covered()) { show(false); this.waits = true; } else start();
     if (lat > 17 && lat < 50 && lon > -161 && lon < -65) naip(lon, lat).then(y => { if (no !== this.imageryNo || y.length < 2) return; lists.naip = y; kind.append(el("option", { value: "naip" }, "US aerial, exact dates")); }).catch(e => console.warn(e));
+    if (lat > -57 && lat < 14 && lon > -83 && lon < -33) cbers(lon, lat).then(y => {
+      if (no !== this.imageryNo || !y.length) return;
+      lists.cbers = y; kind.append(el("option", { value: "cbers" }, "South America, sharp (2 m)"));
+      if (chosen || this.touched || days.length || until) return;  // somebody is looking already, or the place comes with dates of its own
+      kind.value = "cbers"; fill(); if (this.swipe) start();
+    }).catch(e => console.warn(e));
   }
   startSwipe(a, b, label) {
     this.swipe = [a, b]; this.root.classList.add("swiping");

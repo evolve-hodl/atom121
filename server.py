@@ -30,9 +30,9 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, watchlist, world_view
+from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, sharp, watchlist, world_view
 from atom.analysis import change_map
-from atom.sources import crypto, geodata, satellite, wayback
+from atom.sources import cbers, crypto, geodata, satellite, wayback
 
 ROOT = Path(__file__).resolve().parent
 PORT = 8522
@@ -298,6 +298,8 @@ async def api_measure(request: Request) -> JSONResponse:
             e["colors"]["Change"].insert(1, {"color": "rgb({},{},{})".format(*change_map.UNSURE_COLOR), "label": change_map.UNSURE_NAME, "km2": e["second_opinion"]["not_confirmed_km2"]})
         if e.get("trial_new_buildings_km2") is not None:
             e["colors"][point.TRIAL] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New roof (trial model)", "km2": e["trial_new_buildings_km2"]}]
+        if e["sharp_new_buildings"]:
+            e["colors"][point.SHARP] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New building", "km2": e["sharp_new_buildings"]["km2"]}]
         g = model.accuracy()
         lc, nc = g.get("land_cover", {}).get(e["sensor"]), g.get("new_construction", {}).get("test")
         e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in cities it had never seen)." if e["new_construction_model"] and nc else
@@ -313,6 +315,12 @@ async def api_measure(request: Request) -> JSONResponse:
         if e.get("trial_new_buildings_km2") is not None and t:
             e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"
                               f" and it found {t['recall'] * 100:.0f}% of the new roofs. It misses large bright halls, so it does not replace the main result. Non-commercial use only.")
+        s = g.get(sharp.NAME, {}).get("test", {}).get("with CBERS")
+        if e["sharp_new_buildings"] and s:
+            small = s["areas_found"]
+            e["accuracy"] += (f" Layer “{point.SHARP}”: looks for single new buildings with the help of a CBERS-4A image of {e['sharp_new_buildings']['date']}. In cities it had never seen it found"
+                              f" {small['500 to 2,000 m2']['found'] * 100:.0f}% of new areas of 500 to 2,000 m² and {small['under 500 m2']['found'] * 100:.0f}% of smaller ones, and about half of the land it marked was new"
+                              " according to Google's building map. It does not change the main result.")
         return e
     return start_job(work)
 
@@ -326,6 +334,26 @@ async def api_naip_years(request: Request) -> JSONResponse:
     except Exception as e:
         print(f"[server] naip years: {e!r}", flush=True)
         return JSONResponse([])
+
+
+async def api_cbers(request: Request) -> JSONResponse:
+    """Images of South America at 2 m, one per year. Empty where the satellite has none."""
+    lat, lon = coordinates(dict(request.query_params))
+    try:
+        return JSONResponse([{"date": i["date"], "id": i["id"]} for i in await run_in_threadpool(cbers.images, lat, lon)])
+    except Exception as e:
+        print(f"[server] cbers: {e!r}", flush=True)
+        return JSONResponse([])
+
+
+async def api_cbers_tile(request: Request) -> Response:
+    p = request.path_params
+    try:
+        jpeg = await run_in_threadpool(cbers.tile, p["id"], p["z"], p["x"], p["y"], 512 if p["size"] == 2 else 256)
+    except Exception as e:  # the map asks again when it is moved
+        print(f"[server] cbers tile: {e!r}", flush=True)
+        return Response(status_code=503)
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"}) if jpeg else Response(status_code=404)
 
 
 async def api_buildings(request: Request) -> JSONResponse:
@@ -448,7 +476,8 @@ app = Starlette(routes=[
     Route("/api/discoveries", api_discoveries), Route("/api/discoveries/{id}", api_discovery),
     Route("/api/compare", api_compare), Route("/api/network", api_network), Route("/api/reliability", api_reliability), Route("/api/map", api_map),
     Route("/api/growth/{id}.png", api_growth), Route("/api/growth/{id}", api_growth),
-    Route("/api/measure", api_measure, methods=["POST"]), Route("/api/buildings", api_buildings, methods=["POST"]), Route("/api/naip", api_naip_years), Route("/api/jobs/{id}", api_job),
+    Route("/api/measure", api_measure, methods=["POST"]), Route("/api/buildings", api_buildings, methods=["POST"]), Route("/api/naip", api_naip_years),
+    Route("/api/cbers", api_cbers), Route("/api/cbers/{id}/{z:int}/{x:int}/{y:int}@{size:int}x.jpg", api_cbers_tile), Route("/api/jobs/{id}", api_job),
     Route("/api/search", api_search), Route("/api/places", api_save_place, methods=["POST"]), Route("/api/places/{id}", api_delete_place, methods=["DELETE"]),
     Mount("/web", Fresh(directory=ROOT / "web")), Mount("/static", Fresh(directory=ROOT / "static")),
 ], exception_handlers={Problem: problem}, lifespan=lifespan)

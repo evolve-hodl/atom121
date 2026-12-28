@@ -1,0 +1,82 @@
+{
+ "threshold": 0.39,
+ "windows": 79,
+ "cities": 13,
+ "answers": "Google Open Buildings 2.5D Temporal, 2020 against 2023",
+ "test": {
+  "way": "every city judged by trees that never saw it, share found while half of the marked land is new in the answers",
+  "with CBERS": {
+   "average_precision": 0.514,
+   "recall": 0.545,
+   "threshold": 0.39,
+   "areas_found": {
+    "under 500 m2": {
+     "found": 0.214,
+     "areas": 18151
+    },
+    "500 to 2,000 m2": {
+     "found": 0.762,
+     "areas": 1844
+    },
+    "2,000 m2 to 1 ha": {
+     "found": 0.832,
+     "areas": 202
+    },
+    "over 1 ha": {
+     "found": 0.917,
+     "areas": 36
+    }
+   }
+  },
+  "Sentinel-2 only": {
+   "average_precision": 0.465,
+   "recall": 0.48,
+   "threshold": 0.426,
+   "areas_found": {
+    "under 500 m2": {
+     "found": 0.153,
+     "areas": 18151
+    },
+    "500 to 2,000 m2": {
+     "found": 0.679,
+     "areas": 1844
+    },
+    "2,000 m2 to 1 ha": {
+     "found": 0.832,
+     "areas": 202
+    },
+    "over 1 ha": {
+     "found": 0.889,
+     "areas": 36
+    }
+   }
+  },
+  "model for new land": {
+   "average_precision": 0.206,
+   "recall": 0.169,
+   "threshold": 0.978,
+   "areas_found": {
+    "under 500 m2": {
+     "found": 0.01,
+     "areas": 18151
+    },
+    "500 to 2,000 m2": {
+     "found": 0.08,
+     "areas": 1844
+    },
+    "2,000 m2 to 1 ha": {
+     "found": 0.307,
+     "areas": 202
+    },
+    "over 1 ha": {
+     "found": 0.75,
+     "areas": 36
+    }
+   }
+  },
+  "gain_in_average_precision_95": [
+   0.032,
+   0.064
+  ]
+ }
+}

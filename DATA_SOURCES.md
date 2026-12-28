@@ -15,6 +15,7 @@ The weights are not part of this repository.
 | `new_buildings_sentinel2.pt` (trial layer, new roofs outside Europe and the US) | land cover model v2 | Open Buildings 2.5D Temporal (CC BY 4.0), Sentinel-1, Sentinel-2 | labels yes, but trained on Kaggle, which is for non-commercial use only |
 | `new_construction_combined.npz` (new construction from several kinds of data, decision trees) | none, trained from zero without a graphics card and not on Kaggle | Sentinel-2, Impact Observatory land cover (CC BY 4.0), Global Forest Change (CC BY 4.0, choice of the windows), Global Renewables Watch (MIT), IARPA SMART construction sites (MIT), AlphaEarth embeddings (CC BY 4.0), VIIRS night light (CC BY 4.0) | yes, with attribution |
 | `new_construction_network.ts` (second judge of new construction, optional) | land cover model v2 | the images, land cover, embeddings, night light and solar parks of the line above, Open Buildings 2.5D Temporal (CC BY 4.0), Sentinel-1 | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
+| `new_buildings_sharp.npz` (extra layer “New buildings (2 m)”, South America, optional) | none, decision trees | CBERS-4A images (CC BY-SA 3.0, INPE), Open Buildings 2.5D Temporal (CC BY 4.0), the images, embeddings and night light of `new_construction_combined.npz` | trained without Kaggle, but open: nobody has clarified whether the share-alike licence of the images extends to a model trained on them. Keep the file private and clarify this before selling |
 | `new_construction_sentinel2.pt` (only where the combined model has no data) | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
 | `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
@@ -27,6 +28,7 @@ The weights are not part of this repository.
 | Landsat (USGS) | public domain | yes |
 | Dynamic World Expert (Tait et al. 2021) | CC BY 4.0 | yes, with attribution |
 | ESA WorldCover 2021 | CC BY 4.0 | yes, with attribution |
+| CBERS-4A, camera WPM (INPE) | CC BY-SA 3.0 | open, see `new_buildings_sharp.npz` above |
 | Google Open Buildings 2.5D Temporal | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
 | Umbra Open Data | CC BY 4.0 | yes, with attribution |
 | NAIP aerial imagery (USDA), display only so far | public domain according to data.gov, credit requested. Confirm with USDA for imagery from 2020 onwards | yes |
@@ -120,6 +122,8 @@ The street addresses and coordinates are of company campuses, not of people.
 ## Display only
 
 Esri imagery and the OpenStreetMap place search are included for private use. A commercial product would have to replace or license them.
+
+Images of South America at 2 m: CBERS-4A, camera WPM, by INPE (Brazil), from the public bucket `brazil-eosats` ([AWS registry](https://registry.opendata.aws/cbers/)), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), credited on the map. The app moves, colours and sharpens them. Whoever passes on such edited images has to put them under the same licence, so clarify this before selling anything made from them. One model is trained on them, `new_buildings_sharp.npz`, see the table of models.
 
 NAIP, radar and heat tiles come from the Microsoft Planetary Computer. The service is free and comes without guarantees.
 

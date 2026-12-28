@@ -40,6 +40,9 @@ Colour always means change: magenta for more, blue for less, compared with the r
 - **Satellite, up to date**: Sentinel-2 mosaics at 10 m, one per year since 2017 plus the last three months. Shows current construction sites.
 - **Aerial, sharp but older**: Esri Wayback. The year is the release of the map, not the capture date.
 - **US aerial, exact dates**: NAIP at 0.3 to 1 m.
+- **South America, sharp**: CBERS-4A at 2 m with exact dates, chosen by itself where it exists. Large cities in Brazil, Buenos Aires and La Paz have images since 2020, most other places since 2025. Bogotá, Medellín, Quito and Caracas have none yet. Years before the first one are filled with Sentinel-2 (10 m). The scenes lie up to 60 m off, so the server lays each one over a Sentinel-2 image, black and white and colours separately (`atom/sources/cbers.py`). Finding them takes around ten seconds the first time, then they are kept.
+
+In South America, "Compare two years yourself" also has a layer **New buildings (2 m)**. It looks for single buildings, using the usual Sentinel-2 data and one CBERS-4A image of the last year or the one after (`atom/sharp.py`). It changes no other number. It only appears up to 5 x 5 km, where a clear image exists and the private file `models/new_buildings_sharp.npz` is there. In 13 cities, each judged by trees that never saw it, it finds 76% of new areas of 500 to 2,000 m² and 21% of smaller ones, while half of the marked land is new in Google's building map. Without the sharp image it is 68% and 15%. In a blind check by eye of patches that only one of the two marked, 16 of 22 clear ones were really new with the sharp image and 6 of 25 without. The 13 cities are 12 in Brazil and Buenos Aires, other countries are not tested.
 
 The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
 

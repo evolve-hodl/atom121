@@ -227,10 +227,11 @@ def _night_box(radius_km: float, lat: float) -> int:
     return night_lights.HALF + max(0, int(np.ceil((radius_km - 1.28) / 0.464 / np.cos(np.radians(lat)))))
 
 
-def new_construction(place: dict, since: int, until: int) -> dict | None:
+def new_construction(place: dict, since: int, until: int, keep: bool = False) -> dict | None:
     """Probability of new construction between two years on the pixel grid of the place (NaN = never visible), with the threshold that belongs to it and
     what it is based on: the days of the images, the last year of the embeddings ("change") and the years of the night light, None where one is missing.
-    unread: which of the two exist but could not be loaded this time. network: whether it had a say. None if the model or clear images are missing."""
+    unread: which of the two exist but could not be loaded this time. network: whether it had a say. None if the model or clear images are missing.
+    keep: also return what the trees saw and said, for atom/sharp.py: the mean "layers" of the pairs, their verdict "trees" and the one "without_change"."""
     if not available() or since < FIRST_YEAR:
         return None
     lat, lon, radius = place["lat"], place["lon"], place["radius_km"]
@@ -263,15 +264,26 @@ def new_construction(place: dict, since: int, until: int) -> dict | None:
     moved, last = moved or (None, None)
     change_layers = change(moved, shape)
 
+    total = 0
+
     def sun_and_days(a, b):
         return *((i["meta"].get("sun") or (np.nan, np.nan)) for i in (a, b)), a["meta"]["date"], b["meta"]["date"]
 
     def pair(a, b):
-        return layers(model.stacked(a), model.stacked(b), light(*sun_and_days(a, b), lat), night_layers, change_layers)
+        nonlocal total
+        x = layers(model.stacked(a), model.stacked(b), light(*sun_and_days(a, b), lat), night_layers, change_layers)
+        if keep:
+            total = total + x / len(valid)
+        return x
     valid = [~np.isnan(model.stacked(a)).any(0) & ~np.isnan(model.stacked(b)).any(0) for a, b in zip(*images)]
     progress.say("Judging every pixel")
     way = "without change" if last is None else "all data" if last == until else "running year"
-    p = (running_year if way == "running year" else probability)(map(pair, *images), valid)
+    if keep:
+        both = _maps(map(pair, *images), valid, None, GROUPS["change"])
+        p = np.fmax(*both) if way == "running year" else both[0]
+        kept = {"layers": total, "trees": p, "without_change": both[1]}
+    else:
+        p, kept = (running_year if way == "running year" else probability)(map(pair, *images), valid), {}
     threshold = json.loads((model.FOLDER / f"{NAME}.json").read_text())[THRESHOLD[way]]
     took["judged"] = time.time() - start
     known = (second_judge() or {}).get("thresholds", {})
@@ -289,7 +301,7 @@ def new_construction(place: dict, since: int, until: int) -> dict | None:
         took["network"] = time.time() - start
     print(f"[combined] {lat}, {lon}, {2 * radius:g} km:", ", ".join(f"{k} {v:.0f} s" for k, v in took.items()), flush=True)
     return {"p": p, "threshold": threshold, "before": [i["meta"]["date"] for i in images[0]], "after": [i["meta"]["date"] for i in images[1]],
-            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread), "network": network_asked}
+            "change": last, "night": lights[2] if lights else None, "unread": sorted(unread), "network": network_asked, **kept}
 
 
 def _moved(lat, lon, radius_km, since, until) -> tuple[np.ndarray, int] | None:
