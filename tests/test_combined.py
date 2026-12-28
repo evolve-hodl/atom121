@@ -216,6 +216,7 @@ def test_the_app_counts_what_the_combined_model_finds(monkeypatch, tmp_path):
     monkeypatch.setattr(point.model, "FOLDER", tmp_path)  # no weights: the older models stay out of it
     monkeypatch.setattr(point.combined, "new_construction", found)
     monkeypatch.setattr(point.second_opinion, "covered_years", lambda *a: pytest.fail("the combined model knows that source already"))
+    monkeypatch.setattr(point.known, "load", lambda *a: None)  # tested in test_known.py
     made = [{"bands": dict(zip(c.model.BANDS, image())), "meta": {"date": day, "id": day, "sensor": "sentinel2", "resolution_m": 10, "valid_share": 1.0}} for day in ("2018-07-01", "2023-07-02")]
     place = PLACE | {"ground": "normal"}
     r = point.evaluate(place, ([made[0]], [made[1]]), (2018, 2023))

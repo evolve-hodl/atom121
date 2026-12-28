@@ -5,7 +5,7 @@
 //   #/sites/…       site search           #/site/lat,lon   one square of it
 //   #/at/lat,lon/…  any point             #/countries, #/compare, #/reliability, #/about
 import { el, api, post, job, fmt, day, stated, colorOf, toast, beckon, fill, upper, tied, icon, enter, shake, segments, bones, later, busy, ask, clearField, calm, layout, scroll } from "./util.js";
-import { chart, sparkline } from "./charts.js";
+import { chart, sparkline, yearly } from "./charts.js";
 import { MapView } from "./map.js";
 import { comparePage } from "./compare.js";
 import { reliabilityPage } from "./reliability.js";
@@ -194,17 +194,44 @@ function measureForm(slot, place, no, sizes) {
   if (place.lat > 17 && place.lat < 50 && place.lon > -161 && place.lon < -65 && S.info.naip_buildings) buildingForm(slot, place, no);
 }
 
+// What finished maps know about the place (atom/known.py): which of the new land is a solar park, and where forest was lost
+const LOST = "#dc6c9a", size = v => `${fmt(v, v < 10 ? 2 : 0)} km²`;
+const when = y => !y.length ? "at an unknown time" : y.length < 2 ? `around ${y[0]}` : y[1] - y[0] > 1 ? `between ${y[0]} and ${y[1]}` : `in ${y[0]} or ${y[1]}`;
+const power = mw => mw ? `, ${fmt(mw, mw < 10 ? 1 : 0)} MW` : "";
+function solarText(s) {  // what is new, and what else the registers know
+  const { parks, listed } = s, n = parks.length, all = parks.reduce((a, p) => a + p.km2, 0), them = n > 1 ? "them" : "it", some = (list, text) => list.slice(0, 4).map(text).join("; ") + (list.length > 4 ? `; and ${list.length - 4} more` : "");
+  const start = (building, year) => building ? `still being built in ${s.reports}` : `running since ${year}`, built = p => p.building || p.by === "report" ? start(p.building, p.years[0]) : `built ${when(p.years)}`, reported = parks.filter(p => p.by === "report").length;
+  return [[n === 1 ? `${size(all)} of it is a solar park${parks[0].name ? ": " + parks[0].name : ""}${power(parks[0].mw)}, ${built(parks[0])}.`
+    : n ? `${size(all)} of it are ${n} solar parks: ${some(parks, p => `${p.name || "one without a known name"}${power(p.mw)}, ${size(p.km2)}, ${built(p)}`)}.` : null,
+    reported ? `${n === 1 ? "It has" : reported === n ? "They have" : reported === 1 ? "One of them has" : `${reported} of them have`} no outline yet, so the area is what the models marked near the place named in a report.` : null,
+    n && s.beside >= Math.max(.01, .1 * all) ? `Another ${size(s.beside)} of new land touch ${them} and may belong to ${them}.` : null],
+  [listed.length ? `Reports name ${listed.length > 1 ? `${listed.length} ${n ? "more " : ""}solar parks` : `${n ? "another" : "a"} solar park`} here that could not be measured: ${some(listed, p => `${p.name}${power(p.mw)}, ${start(p.building, p.year)}`)}.` : null,
+    s.standing ? `${s.standing === 1 ? "Another solar park here is" : `${s.standing} other solar parks here are`} older or of unknown age and not counted.` : null]].map(x => x.filter(Boolean).join(" "));
+}
+function forestText(f, until, led) {  // led: the headline has the area already
+  const last = f.from + f.by_year.length - 1;
+  if (f.first == null) return `The forest map covers ${f.from} to ${last}, so it says nothing about this period.`;
+  const years = f.first === f.last ? `in ${f.first}` : `from ${f.first} to ${f.last}`, part = `${f.share < 1 ? "less than 1" : fmt(f.share)}% of what stood here in 2000`, main = f.causes.filter(([, share]) => share >= 25).slice(0, 2).map(([name, share]) => `${name} (${fmt(share)}%)`);
+  return [led ? `That is ${part}, lost ${years}.` : f.km2 < .005 ? `No forest was lost ${years}.` : `${size(f.km2)} of forest were lost ${years}, ${part}.`,
+    f.km2 >= .005 && main.length ? `Main cause${main.length > 1 ? "s" : ""}: ${main.join(" and ")}.` : null, until > last ? `The forest map ends in ${last}.` : null].filter(Boolean).join(" ");
+}
+const forestChart = f => f.by_year.reduce((a, v) => a + v, 0) < .01 ? null : yearly({ title: "Forest lost in the year", unit: "km²", pts: f.by_year.map((v, i) => [f.from + i, v]), from: f.first, to: f.last, color: LOST,
+  inside: f.first === f.last ? String(f.first) : `${f.first} to ${f.last}`, outside: "Other years", note: "Landsat, 30 m. Trees taller than 5 m, before regrowth. The causes come from a map with squares of 1 km. Years before 2015 are counted less completely." });
+
 function result(out, r, since, until) {
-  const c = r.changed, built = c.newly_built, names = Object.keys(r.images);
+  const c = r.changed, built = c.newly_built + (c.new_solar ?? 0), names = Object.keys(r.images), solar = r.known?.solar, forest = r.known?.forest, lostForest = c.forest_lost ?? 0;
   // Two independent models look at this. When they differ a lot, the single number would claim too much.
   const net = Math.max(0, ...Object.entries(r.areas).filter(([n]) => n === "Built-up").map(([, a]) => a.after - a.before)), all = r.combined, unsure = !all && built >= .05 && built > 2 * net + .05;
   const sentence = unsure ? `Uncertain: between ${fmt(net, 1)} and ${fmt(built, 1)} km² newly built from ${since} to ${until}` : built >= .05 ? `${fmt(built, built < 10 ? 2 : 0)} km² newly ${all ? "developed" : "built"} between ${since} and ${until}` : `Hardly anything newly ${all ? "developed" : "built"} between ${since} and ${until}`;
+  const trees = !unsure && lostForest >= .05 && lostForest > built;  // the headline names what changed most
+  const [parks, more] = solar ? solarText(solar) : [], woods = forest ? forestText(forest, until, trees) : r.known?.unread.includes("forest") ? "The forest map could not be loaded this time." : "";
   const show = k => { lay({ url: "/static/" + r.images[k], corners: r.corners, legend: r.colors[k], title: k, opacity: r.colors[k] ? .85 : 1 }); };
   const biggest = Math.max(...Object.values(r.areas).map(a => Math.abs(a.after - a.before)), .01), second = r.second_opinion, open = second?.not_confirmed_km2 ?? 0;
   const lost = all && { change: "The yearly summary", night: "Light at night", "change,night": "The yearly summary and light at night" }[all.unread];
-  fill(out, el("h3", sentence), open >= .05 ? el("p", `Another ${fmt(open, open < 10 ? 2 : 0)} km² look new in the images, but hardly changed in a second source that sums up all optical and radar images of ${second.since} and of ${second.until}.`, second.complete ? null : ` It ends in ${second.until}, so what was built later cannot be confirmed yet.`) : null, unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, all ? el("p", `Newly developed land means buildings, roads, building sites and solar parks. It was judged ${all.network ? "by two models " : ""}from ${all.before.length === 1 ? "one image pair" : `${all.before.length} image pairs`} of the same season${all.night ? `, light at night${all.night[1] < until ? ` (until ${all.night[1]})` : ""}` : ""}${all.change ? " and a yearly summary of all optical and radar images" : ""}.`, all.change === until ? null : all.change ? ` The summary of ${until} is not out yet, so the one of ${all.change} was used. What was built since then is found less often.` : all.unread?.includes("change") ? null : " There is no yearly summary for this place and period, so expect more false patches.", lost ? ` ${lost} could not be loaded this time, so expect more false patches. Measure again for a better result.` : null) : null, el("p", `${all ? "Everything else: images" : "Images"} from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
+  fill(out, el("h3", trees ? `${size(lostForest)} of forest lost between ${since} and ${until}` : sentence), ...(trees ? [woods, `${sentence}. ${parks ?? ""}`, more] : [parks, more, woods]).filter(Boolean).map(x => el("p", x)), open >= .05 ? el("p", `Another ${fmt(open, open < 10 ? 2 : 0)} km² look new in the images, but hardly changed in a second source that sums up all optical and radar images of ${second.since} and of ${second.until}.`, second.complete ? null : ` It ends in ${second.until}, so what was built later cannot be confirmed yet.`) : null, unsure ? el("p", "The marked patches add up to far more than the growth of built-up land. Many of them are probably changed or cleared ground, not new buildings.") : null, all ? el("p", `Newly developed land means buildings, roads, building sites and solar parks. It was judged ${all.network ? "by two models " : ""}from ${all.before.length === 1 ? "one image pair" : `${all.before.length} image pairs`} of the same season${all.night ? `, light at night${all.night[1] < until ? ` (until ${all.night[1]})` : ""}` : ""}${all.change ? " and a yearly summary of all optical and radar images" : ""}.`, all.change === until ? null : all.change ? ` The summary of ${until} is not out yet, so the one of ${all.change} was used. What was built since then is found less often.` : all.unread?.includes("change") ? null : " There is no yearly summary for this place and period, so expect more false patches.", lost ? ` ${lost} could not be loaded this time, so expect more false patches. Measure again for a better result.` : null) : null, el("p", `${all ? "Everything else: images" : "Images"} from ${r.since.map(day).join(", ")} against ${r.until.map(day).join(", ")}. ${fmt(r.visible)}% of the area was cloud-free.`),
     segments("Shown on the map", names.map(k => [k, k]), "Change", show), upwards(),
     el("div.bars", Object.entries(r.areas).map(([n, a]) => { const d = a.after - a.before, w = Math.abs(d) / biggest * 50; return el("div", el("span", n), el("div.track", el("i", { style: `width:${w}%;${d < 0 ? "right:50%" : "left:50%"};background:${colorOf(d < 0 ? "down" : "up")}` })), el("b", `${fmt(d, 2, true)} km²`)); })),
+    forest ? forestChart(forest) : null,
     el("p.record", el("b", "Reliability: "), r.accuracy, " Check the coloured areas against the aerial images."));
   show("Change");
 }

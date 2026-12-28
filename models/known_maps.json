@@ -1,0 +1,105 @@
+{
+ "by eye": {
+  "forest loss": {
+   "right": 32,
+   "judged": 39,
+   "areas": 51
+  },
+  "new solar parks": {
+   "right": 34,
+   "judged": 37,
+   "areas": 39
+  },
+  "parks of one register only, left out": {
+   "right": 3,
+   "judged": 7,
+   "areas": 11
+  },
+  "parks named by a report": {
+   "right": 13,
+   "judged": 13,
+   "areas": 14
+  }
+ },
+ "US register": {
+  "three registers": {
+   "2017 to 2020": {
+    "right": 0.877,
+    "found": 0.778,
+    "new": 1549
+   },
+   "2018 to 2021": {
+    "right": 0.93,
+    "found": 0.743,
+    "new": 1601
+   },
+   "2018 to 2023": {
+    "right": 0.936,
+    "found": 0.862,
+    "new": 1863
+   },
+   "2019 to 2022": {
+    "right": 0.872,
+    "found": 0.709,
+    "new": 1260
+   }
+  },
+  "without the reports": {
+   "2017 to 2020": {
+    "right": 0.846,
+    "found": 0.597,
+    "new": 1549
+   },
+   "2018 to 2021": {
+    "right": 0.922,
+    "found": 0.603,
+    "new": 1601
+   },
+   "2018 to 2023": {
+    "right": 0.932,
+    "found": 0.773,
+    "new": 1863
+   },
+   "2019 to 2022": {
+    "right": 0.871,
+    "found": 0.577,
+    "new": 1260
+   }
+  },
+  "outlines": 4509
+ },
+ "causes": {
+  "points": 3574,
+  "right": 0.747,
+  "each": {
+   "permanent farming": {
+    "right": 0.769,
+    "found": 0.825
+   },
+   "mining or energy": {
+    "right": 0.717,
+    "found": 0.52
+   },
+   "shifting cultivation": {
+    "right": 0.608,
+    "found": 0.706
+   },
+   "logging": {
+    "right": 0.72,
+    "found": 0.867
+   },
+   "wildfire": {
+    "right": 0.875,
+    "found": 0.754
+   },
+   "settlements and roads": {
+    "right": 0.73,
+    "found": 0.664
+   },
+   "natural causes such as storms or pests": {
+    "right": 0.685,
+    "found": 0.462
+   }
+  }
+ }
+}

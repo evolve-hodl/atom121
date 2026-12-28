@@ -101,6 +101,21 @@ Facts about known projects (`known` in `finds.json`) are short sentences in own 
 
 Considered but not used: UNOSAT damage assessments (CC BY-SA, which would oblige the whole table to the same licence). Only a published figure is quoted, with a link to the UN page.
 
+## Solar parks and forest loss at a measured place (`static/known/`)
+
+As of 28 December 2026. No own model and no training. All sources allow commercial use, most of them with attribution. `worldwide/solar_parks.py` puts the three registers of solar parks together, the forest maps are read for the measured place only and kept in the cache.
+
+| Data | Used for | Licence |
+|---|---|---|
+| Global Renewables Watch, solar, second quarter of 2024 (Microsoft) | outlines and years of solar parks. 5,684 outlines that come from OpenStreetMap (ODbL) are left out | MIT, text in `static/known/LICENSE-global-renewables-watch.txt` |
+| Global Facility-Level Solar Photovoltaic Inventory (Song and Feng 2026, [Zenodo 18794231](https://doi.org/10.5281/zenodo.18794231)) | second opinion on the years | CC BY 4.0 |
+| Global Solar Power Tracker, February 2026 (Global Energy Monitor, copy on Source Cooperative, `portolan-mirrors/global-energy-monitor-catalog`) | names, sizes and start years. Rows that come from TransitionZero (CC BY-NC) or wiki-solar (proprietary) are left out | CC BY 4.0 |
+| Global Forest Change v1.13 (Hansen, University of Maryland) | where forest was lost and in which year | CC BY 4.0 |
+| Global drivers of forest loss at 1 km, v1.3 (World Resources Institute and Google DeepMind, [Zenodo 19485190](https://doi.org/10.5281/zenodo.19485190)) | why it was lost. The points judged by people in the same record only say how often that is right | CC BY 4.0 |
+| US Large-Scale Solar Photovoltaic Database 2.0 (USGS and Lawrence Berkeley National Laboratory, [Zenodo 14736300](https://doi.org/10.5281/zenodo.14736300)) | only to test how often the years of the solar parks are right | public domain |
+
+Considered but not used: TZ-SAM of TransitionZero (solar parks every three months, but CC BY-NC), forest alerts for the running year (Global Forest Watch needs a key, NASA OPERA an account).
+
 ## Miner sites (`config/mining_sites.yaml`, page "Miner sites")
 
 No model is trained for this part. The existing land cover model is applied to Sentinel-2.

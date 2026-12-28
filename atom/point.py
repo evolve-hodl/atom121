@@ -8,12 +8,13 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from atom import combined, pipeline, model, progress, second_opinion, sharp
+from atom import combined, known, pipeline, model, progress, second_opinion, sharp
 from atom.analysis import indices, short_term, change_map
 from atom.sources import satellite
 
@@ -113,6 +114,43 @@ def _second_opinion(place: dict, alt: list[dict], new: list[dict]) -> dict | Non
     return None if change is None else {"since": covered[0], "until": covered[1], "complete": covered[2], "change": change}
 
 
+def _finished_maps(place: dict, shape: tuple[int, int]) -> dict | None:
+    """Solar parks and forest loss from finished maps (atom/known.py). An extra, so the measurement goes on without it if it fails."""
+    try:
+        return known.load(place, shape)
+    except Exception as e:
+        print(f"[point] finished maps: {e!r}", flush=True)
+        return None
+
+
+LOSS = "Forest loss"
+LOSS_COLORS = [(122, 62, 92), change_map.COLORS["forest_lost"], (255, 214, 232)]  # before, in and after the period that is measured
+
+
+def _loss_by_time(year: np.ndarray, since: int, until: int, area: float) -> tuple[list, list]:
+    """Forest loss of all years of the map on one image: [(pixels, colour)] and its legend."""
+    parts, legend, first, last = [], [], known.forest.FIRST, known.forest.LAST
+    for (a, b), color in zip(((first, since), (since + 1, until), (until + 1, last)), LOSS_COLORS):
+        a, b = max(a, first), min(b, last)
+        m = (year >= a) & (year <= b)
+        if m.any():
+            parts.append((m, color))
+            legend.append({"color": "rgb({},{},{})".format(*color), "label": f"{a} to {b}" if a < b else str(a), "km2": float(m.mean()) * area})
+    return parts, legend
+
+
+def _named(facts: dict, period: tuple[int, int], masks: dict, unsure: np.ndarray, metres: float, area: float, by_report: bool) -> tuple[dict, np.ndarray, dict, dict | None]:
+    """Takes solar parks out of the newly developed land and adds the forest that was lost. Returns all masks, those not confirmed, and what is known about both."""
+    parks, solar = known.solar(facts, *period, masks["newly_built"] | unsure, metres, area, by_report)
+    lost, woods = known.woods(facts, *period, area)
+    if solar["parks"]:
+        masks = {k: m & ~parks for k, m in masks.items()} | {"new_solar": parks}
+    if woods and lost.any():
+        trees = ("vegetation_lost", "vegetation_gained")  # the forest map knows better what happened to them
+        masks = {"forest_lost": lost} | {k: m & ~lost if k in trees else m for k, m in masks.items()}  # first, so that what was built there afterwards lies on top
+    return masks, unsure & ~parks, solar, woods
+
+
 TRIAL, TRIAL_COLOR = "New roofs (trial)", (255, 0, 200)
 
 
@@ -145,8 +183,12 @@ def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np
 
 def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int, int] | None = None) -> dict:
     """Areas in km² plus map images: change, land cover, before, after. period: the two years that are compared, None if the pair shows single months.
-    New construction comes from the combined model where it can work, otherwise from the older one, which looks at the images only."""
+    New construction comes from the combined model where it can work, otherwise from the older one, which looks at the images only. For two years, finished
+    maps add which of it is a solar park, and where forest was lost."""
     alt, new = pair
+    background = ThreadPoolExecutor(1)
+    facts = background.submit(_finished_maps, place, alt[0]["bands"]["red"].shape) if period else None  # they come from other servers than the images
+    background.shutdown(wait=False)
     progress.say("Working out the land cover")
     ka, kb = combine(alt, place["ground"]), combine(new, place["ground"])
     both = ka["valid"] & kb["valid"]
@@ -173,6 +215,13 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         masks["newly_built"], unsure = second_opinion.split(masks["newly_built"], opinion["change"])
     area = pipeline.area(place)
     n = max(int(both.sum()), 1)
+    if facts:
+        progress.say("Looking up solar parks and forest loss")
+        facts = facts.result()
+    solar = woods = None
+    if facts:
+        masks, unsure, solar, woods = _named(facts, period, masks, unsure, new[0]["meta"]["resolution_m"], area, best is not None)
+    whole = [k for k in ("new_solar", "forest_lost") if k in masks]  # no cloud hides anything there
 
     def colored(parts):
         image = np.zeros((*both.shape, 4), dtype=np.uint8)
@@ -186,9 +235,12 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
 
     as_of = "-".join(str(int(f.stat().st_mtime)) for f in sorted(f for kind in ("*.pt", "*.ts", "*.npz") for f in model.FOLDER.glob(kind)))  # new model, new image
     ident = "_".join([as_of] + [str(place[k]) for k in ("lat", "lon", "radius_km", "ground")] + [b["meta"]["id"] for b in alt + new])
-    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}{best['network']}" if best else "2" if opinion else ""))}
+    images = {"Change": _store(colored([(m, change_map.COLORS[k]) for k, m in masks.items()] + [(unsure, change_map.UNSURE_COLOR)]), ident + "v" + (f"3{period}{best['change']}{best['network']}" if best else "2" if opinion else "") + "".join(f"{k}{int(masks[k].sum())}" for k in whole))}
     if kb["model"]:
         images["Land cover"] = _store(colored([(kb[k], change_map.LAND_COLORS[k]) for k in SINGLE]), ident + "l")
+    if woods and sum(woods["by_year"]) >= 0.01:
+        parts, legend = _loss_by_time(facts["forest"][0], *period, area)
+        images[LOSS], woods["legend"] = _store(colored(parts), ident + f"f{period}{known.forest.VERSION}"), legend
     fine = _sharp_new_buildings(place, period, best)
     if fine:
         images[SHARP] = _store(colored([(fine["new"], TRIAL_COLOR)]), ident + f"s{period}{best['change']}{fine['date']}")
@@ -202,7 +254,8 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         "visible": float(both.mean()) * 100, "model": kb["model"], "new_construction_model": nb is not None,
         "combined": {k: best[k] for k in ("before", "after", "change", "night", "unread", "network")} if best else None,
         "areas": {t: {"before": float((ka[k] & both).sum()) / n * area, "after": float((kb[k] & both).sum()) / n * area} for k, t in names.items()},
-        "changed": {k: float(m.sum()) / (max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
+        "changed": {k: float(m.sum()) / (m.size if k in whole else max(int(seen.sum()), 1) if k == "newly_built" else n) * area for k, m in masks.items()},
+        "known": {"solar": solar, "forest": woods, "unread": facts["unread"]} if facts else None,
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
         "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
         "sharp_new_buildings": {"km2": float(fine["new"].sum()) / max(int(seen.sum()), 1) * area, "date": fine["date"]} if fine else None,

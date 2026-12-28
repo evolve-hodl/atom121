@@ -160,7 +160,7 @@ async def api_reliability(request: Request) -> JSONResponse:
     a = model.accuracy()
     w = world_view.read("world.json") or {}
     return JSONResponse(findings._plain({"finds": discover.reliability(), "world": {**w["check"], "area": w["world"]["built"], "able": sum(c["built"]["ok"] for c in w["countries"]), "clear": sum(c["built"]["sig"] for c in w["countries"])} if w.get("check") else None,
-                                         "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(construction_network.NAME if combined.second_judge() else combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
+                                         "maps": a.get("known_maps"), "land_cover": a.get("land_cover", {}), "new_construction": {k: v for k, v in a.get("new_construction", {}).items() if k != "history"}, "combined": (a.get(construction_network.NAME if combined.second_judge() else combined.NAME) or {}).get("test"), "buildings": buildings.accuracy(),
                                          "rules": (a.get("interpretation") or {}).get("rules", {}), "counties": (a.get("interpretation") or {}).get("counties"), "schedule": mining_monitor.reliability(), "heat": mining_monitor.heat_test()}))
 
 
@@ -290,10 +290,17 @@ async def api_measure(request: Request) -> JSONResponse:
         if not pair:
             raise Problem("There is no usable image pair for this period, mostly because of clouds. Try other years.")
         e = point.evaluate(place, pair, None if last_year else (since, until))
-        e["colors"] = {"Change": [{"color": "rgb({},{},{})".format(*change_map.COLORS[k]), "label": n, "km2": e["changed"][k]} for k, n in change_map.COLOR_NAMES.items()],
-                       "Land cover": [{"color": "rgb({},{},{})".format(*change_map.LAND_COLORS[k]), "label": n} for k, n in point.SINGLE.items()]}
+        names = {k: n for k, n in change_map.COLOR_NAMES.items() if k in e["changed"]}
         if e["combined"]:
-            e["colors"]["Change"][0]["label"] = "Newly developed"
+            names["newly_built"] = "Newly developed"
+        if "new_solar" in names:
+            names["newly_built"] = "Other new development"
+        if "forest_lost" in names:
+            names["vegetation_lost"] = "Other vegetation lost"
+        e["colors"] = {"Change": [{"color": "rgb({},{},{})".format(*change_map.COLORS[k]), "label": n, "km2": e["changed"][k]} for k, n in names.items()],
+                       "Land cover": [{"color": "rgb({},{},{})".format(*change_map.LAND_COLORS[k]), "label": n} for k, n in point.SINGLE.items()]}
+        if point.LOSS in e["images"]:
+            e["colors"][point.LOSS] = e["known"]["forest"].pop("legend")
         if e["second_opinion"]:
             e["colors"]["Change"].insert(1, {"color": "rgb({},{},{})".format(*change_map.UNSURE_COLOR), "label": change_map.UNSURE_NAME, "km2": e["second_opinion"]["not_confirmed_km2"]})
         if e.get("trial_new_buildings_km2") is not None:
@@ -311,6 +318,18 @@ async def api_measure(request: Request) -> JSONResponse:
             e["accuracy"] = (f"New construction: {v['precision'] * 100:.0f}% of the marked land is really new, and {v['recall'] * 100:.0f}% of it is found"
                              f" ({v['places']:.0f} places worldwide the model{'s' if two else ''} had never seen, checked by eye). Single houses are mostly too small to be found."
                              f"{' Non-commercial use only.' if two else ''}")
+        maps = g.get("known_maps", {})
+        if maps and "new_solar" in e["changed"]:
+            v, w = maps["by eye"]["new solar parks"], maps["by eye"]["parks named by a report"]
+            by = {p["by"] for p in e["known"]["solar"]["parks"]}
+            if by - {"report"}:
+                e["accuracy"] += f" Solar parks from registers: {v['right']} of {v['judged']} that count as new were really new between 2018 and 2023 (images compared by an AI model)."
+            if "report" in by:
+                e["accuracy"] += f" Newly developed land named by a report: {w['right']} of {w['judged']} patches were solar parks (images compared by an AI model)."
+        if maps and "forest_lost" in e["changed"]:
+            v = maps["by eye"]["forest loss"]
+            e["accuracy"] += (f" Forest loss from a published map: {v['right']} of {v['judged']} marked areas were really lost between 2018 and 2023 (images compared by an AI model). Its causes were right at {maps['causes']['right'] * 100:.0f}%"
+                              f" of {maps['causes']['points']:,} points judged by people.")
         t = g.get(model.NEW_BUILDINGS, {}).get("test", {}).get("without_radar")
         if e.get("trial_new_buildings_km2") is not None and t:
             e["accuracy"] += (f" Trial layer “{point.TRIAL}”: a second model that marks single new roofs. In countries it had never seen, {t['precision'] * 100:.0f}% of what it marked was new"

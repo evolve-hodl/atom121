@@ -27,7 +27,7 @@ The script creates the Python environment on first launch and opens http://local
 | Discover | Where something unusual is happening, for everybody who does not know where to look. 4,620 finds from a scan of all land, the most unusual first, with filters by kind, place and time. Each find says why it stands out, shows the images from before and after and how certain it is |
 | Places | The places observed in detail, largest change first. A finding opens with a headline, the measurement behind it, what it could mean, what speaks against that and what to check next. The map shows the place before and after |
 | Site search | Which place fits what you need: a home, a business (shop, logistics, factory, data centre) or an investment. 19 criteria, weights and limits you set yourself, a ranking of places and regions with what speaks for and against each, and whether the order survives slightly different weights |
-| Any place | Search or click the map: swipe between images, measure what changed between two years, find new buildings (USA) or save the location |
+| Any place | Search or click the map: swipe between images, measure what changed between two years, with the names of new solar parks and the forest lost in every year, find new buildings (USA) or save the location |
 | Countries | Every country in one table, sorted the way you need it |
 | Compare | All observed places on the same scale: building activity at 25 miner and AI campuses against their stated dates, land built on at 20 places, shipping routes and imports, crop regions |
 | Reliability | How often the measurements and the hypotheses were right |
@@ -43,6 +43,23 @@ Colour always means change: magenta for more, blue for less, compared with the r
 - **South America, sharp**: CBERS-4A at 2 m with exact dates, chosen by itself where it exists. Large cities in Brazil, Buenos Aires and La Paz have images since 2020, most other places since 2025. Bogotá, Medellín, Quito and Caracas have none yet. Years before the first one are filled with Sentinel-2 (10 m). The scenes lie up to 60 m off, so the server lays each one over a Sentinel-2 image, black and white and colours separately (`atom/sources/cbers.py`). Finding them takes around ten seconds the first time, then they are kept.
 
 In South America, "Compare two years yourself" also has a layer **New buildings (2 m)**. It looks for single buildings, using the usual Sentinel-2 data and one CBERS-4A image of the last year or the one after (`atom/sharp.py`). It changes no other number. It only appears up to 5 x 5 km, where a clear image exists and the private file `models/new_buildings_sharp.npz` is there. In 13 cities, each judged by trees that never saw it, it finds 76% of new areas of 500 to 2,000 m² and 21% of smaller ones, while half of the marked land is new in Google's building map. Without the sharp image it is 68% and 15%. In a blind check by eye of patches that only one of the two marked, 16 of 22 clear ones were really new with the sharp image and 6 of 25 without. The 13 cities are 12 in Brazil and Buenos Aires, other countries are not tested.
+
+### Solar parks and lost forest
+
+The models say where something new was built, not what it is, and they do not look for lost forest. "Compare two years yourself" therefore also asks finished maps made by others (`atom/known.py`), without any training:
+
+- **Solar parks** come from three registers laid over each other: two scans of satellite images and reports collected by people. They often disagree by a year. A park counts as new if at least two of them date it to the period and none says that it is older. Otherwise it is only named where the models marked something new inside it, and never if at least two say that it is older. Outlines end in mid-2024 and are not always complete, also because those taken from OpenStreetMap are left out for their licence. Newer parks are known from the reports only, until February 2026, with a point and a size in megawatts. Where the models marked new land there and its size fits, it gets the name of the park. Otherwise the park is listed without an area.
+- **Forest loss** comes from Global Forest Change, year by year since 2001, with the most frequent causes. A felled plantation counts as well, even if it grows again. The causes are known for whole squares of 1 km only, so a single patch can have another one.
+
+| Test | Result |
+|---|---|
+| Parks that count as new, 2018 to 2023, images compared at places worldwide | 34 of 37 clear ones were really new, 2 more were unclear |
+| The same against the official register of the USA | 94 % were really new, 86 % of the new ones in our outlines were found before the models are asked. For periods of three years 87 to 93 % and 71 to 78 % |
+| New land that got its name from a report alone, 2018 to 2026, images compared at 30 random entries worldwide | All 13 clear patches were solar parks, 1 more was unclear. 13 of the 30 entries led to a name |
+| Areas that count as lost forest, 2019 to 2023, images compared | 32 of 39 clear ones were really lost, 12 more were unclear |
+| Causes of forest loss at 3,574 points judged by people | 75 % right. Wildfire 88 %, shifting cultivation 61 % |
+
+The images were compared by an AI model, not by people on the ground. The reports behind the names draw on the same US data as the official register. Without them the numbers for the USA are 93 % and 77 %. `worldwide/known_check.py` computes the table again.
 
 The Layers menu adds ports, shipping routes, sea trade by country, radar (Sentinel-1), surface heat (Landsat), lights at night, air pollution and sea temperature. Tiles are loaded on demand for the visible area only.
 
@@ -220,6 +237,7 @@ atom/buildings.py       buildings and new buildings on US aerial images (NAIP)
 atom/model.py           applies the trained models
 atom/combined.py        new construction from images, sun, light at night and yearly embeddings at once
 atom/construction_network.py  the worldwide network as a second judge next to it, if it is there
+atom/known.py           what finished maps know about a place: new solar parks with their names, forest loss by year and cause
 atom/second_opinion.py  whether a place changed at all, from the yearly AlphaEarth embeddings
 atom/development.py     collects all time series for a location and tests whether a change stands out from the noise
 atom/interpretation.py  fixed rules that turn measurements into hypotheses, with their track record
@@ -231,6 +249,7 @@ atom/analysis/          change detection and tables
 config/                 locations and location types
 notebooks/              notebooks that run the training on Kaggle
 worldwide/              computes the world numbers from complete world maps, and the random check sample
+worldwide/solar_parks.py  lays three registers of solar parks over each other (output in static/known/), checked by worldwide/known_check.py
 worldwide/discover/     scans all land for unusual changes and builds the list for the page Discover
 worldwide/locate/       turns open maps into the criteria of the site search (output in static/locate/)
 training/               training, evaluation and backtest scripts

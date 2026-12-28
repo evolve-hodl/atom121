@@ -82,3 +82,18 @@ export function chart(c, direction) {
   const table = el("details.values", el("summary", "Show the numbers"), el("div.scroll", el("table", el("thead", el("tr", el("th", "Date"), lines.filter(q => q.role !== "dots").map(q => el("th.n", `${q.name}${c.unit ? `, ${c.unit}` : ""}`)))), el("tbody", [...line.points].reverse().slice(0, 60).map(p => el("tr", el("td", when(p[0])), lines.filter(q => q.role !== "dots").map(q => el("td.n", fmt(q.points.find(z => z[0] === p[0])?.[1], c.decimals)))))))));
   return el("figure.chart", el("figcaption", el("b", c.title), c.unit ? el("span", ` in ${c.unit}`) : null), key, symbols, box, el("p.source", c.note), table);
 }
+
+// Yearly amounts as bars, because every year starts from zero. The years between `from` and `to` carry the colour. pts: [year, amount]
+export function yearly({ title, unit, pts, from, to, color, inside, outside, decimals = 2, note }) {
+  const W = 420, H = 150, L = 44, B = 22, T = 10, top = Math.max(...pts.map(p => p[1])) || 1, w = (W - L) / pts.length, Y = v => T + (1 - v / (top * 1.06)) * (H - T - B), hot = y => y >= from && y <= to;
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title}, ${pts[0][0]} to ${pts.at(-1)[0]}, at most ${fmt(top, decimals)} ${unit} in ${pts.find(p => p[1] === top)?.[0]}` });
+  const [ty, step] = ticks(0, top, 3), d = Math.max(0, -Math.floor(Math.log10(step)));
+  for (const v of ty) s.append(svg("line", { x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: v ? "#262626" : "#5c5c5c" }), svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, d)));
+  pts.forEach(([y, v], i) => {
+    const b = svg("rect", { x: L + i * w + 1, width: w - 2, y: Y(v), height: Math.max(.5, Y(0) - Y(v)), rx: 1.5, fill: hot(y) ? color : "#707070" }); b.append(svg("title", {}, `${y}: ${fmt(v, decimals)} ${unit}`)); s.append(b);
+    if (y % 5 === 0) s.append(svg("text", { x: L + (i + .5) * w, y: H - 5, "text-anchor": "middle" }, String(y)));
+  });
+  const key = pts.some(p => hot(p[0])) ? el("div.key", el("span", el("i.solid", { style: `background:${color}` }), inside), el("span", el("i.solid", { style: "background:#707070" }), outside)) : null;
+  return el("figure.chart", el("figcaption", el("b", title), el("span", ` in ${unit}`)), key, el("div.plot", s), el("p.source", note),
+    el("details.values", el("summary", "Show the numbers"), el("div.scroll", el("table", el("tbody", [...pts].reverse().map(([y, v]) => el("tr", el("td", String(y)), el("td.n", `${fmt(v, decimals)} ${unit}`))))))));
+}
