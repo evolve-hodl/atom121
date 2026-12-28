@@ -16,9 +16,11 @@ import numpy as np
 import planetary_computer
 import pystac_client
 import rasterio
+import rasterio.transform
 import rasterio.windows
 from rasterio.enums import Resampling
 from rasterio.crs import CRS
+from rasterio.features import geometry_mask, is_valid_geom
 from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform, transform_bounds
 from rasterio.windows import from_bounds
@@ -156,6 +158,23 @@ def find_scenes(lat: float, lon: float, year: int | None, sensor: str = "landsat
         if items:
             return sorted(items, key=lambda i: _ranking(i, sensor))
     return []
+
+
+def shown(item, square: tuple[float, float, float, float]) -> float:
+    """Share of a square (see bbox_around_point) that lies inside the outline of a scene. 1 if the scene has none that can be read."""
+    outline = getattr(item, "geometry", None)
+    if not outline or not is_valid_geom(outline):
+        return 1.0
+    return 1 - float(geometry_mask([outline], (20, 20), rasterio.transform.from_bounds(*square, 20, 20)).mean())
+
+
+def one_per_day(items, square: tuple[float, float, float, float]) -> list:
+    """Neighbouring tiles overlap and show the same day. The one that shows most of the square stays, otherwise an image could end in the middle of the place.
+    If they show the same, it is the fuller tile."""
+    days = {}
+    for i in sorted(items, key=lambda i: (-round(shown(i, square), 1), i.properties.get("s2:nodata_pixel_percentage", 0))):
+        days.setdefault(i.datetime.date(), i)
+    return list(days.values())
 
 
 def _mask_invalid(mask: np.ndarray, sensor: str) -> np.ndarray:
@@ -315,10 +334,7 @@ def matching_images(lat: float, lon: float, since: int, until: int, radius_km: f
     for year in (since, until):
         found = catalog().search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{year}-01-01/{year}-12-31",
                                  query={"eo:cloud_cover": {"lt": 40}}, limit=200).items()
-        days = {}  # neighbouring tiles show the same day: the fuller one counts
-        for i in sorted(found, key=lambda i: i.properties.get("s2:nodata_pixel_percentage", 0)):
-            days.setdefault(i.datetime.date(), i)
-        scenes.append(list(days.values()))
+        scenes.append(one_per_day(found, bbox_around_point(lat, lon, radius_km)))
     if not all(scenes):
         return None
 
@@ -382,7 +398,8 @@ def load_image_for(lat: float, lon: float, year: int | None, radius_km: float = 
     None means that there is no usable scene. If scenes exist but none could be read, an error is raised, because callers store None for good.
     """
     best_one, error = None, None
-    for item in find_scenes(lat, lon, year, sensor, max_clouds=max_clouds, period=period)[:attempts]:
+    scenes = one_per_day(find_scenes(lat, lon, year, sensor, max_clouds=max_clouds, period=period), bbox_around_point(lat, lon, radius_km))
+    for item in sorted(scenes, key=lambda i: _ranking(i, sensor))[:attempts]:
         try:
             image = load_scene(item, lat, lon, radius_km, sensor)
         except Exception as failed:  # a single broken scene should not stop everything

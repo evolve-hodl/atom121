@@ -45,13 +45,32 @@ def test_running_year_never_falls_back_to_winter(monkeypatch):
     assert satellite.find_scenes(50, 8, 2027) == [] and asked == ["2027-05-01/2027-09-30"]
 
 
+def scene(name, day, east=9.0, west=7.0, nodata=0, clouds=10):
+    """A scene from June 2024 with an outline from west to east"""
+    ring = [[west, 49], [east, 49], [east, 51], [west, 51], [west, 49]]
+    return SimpleNamespace(id=name, datetime=dt.datetime(2024, 6, day), geometry={"type": "Polygon", "coordinates": [ring]}, properties={"s2:nodata_pixel_percentage": nodata, "eo:cloud_cover": clouds})
+
+
+def test_the_tile_that_shows_the_whole_place_counts(monkeypatch):
+    square = satellite.bbox_around_point(50, 8, 2)
+    cut, whole, alone, same = scene("cut", 1, east=8.0), scene("whole", 1, nodata=60), scene("alone", 2, east=8.01), scene("fuller", 1, nodata=20)
+    assert satellite.shown(cut, square) == pytest.approx(0.5, abs=0.03) and satellite.shown(whole, square) == 1 and satellite.shown(scene("far", 1, east=7.5), square) == 0
+    assert {i.id for i in satellite.one_per_day([cut, whole, alone], square)} == {"whole", "alone"} and satellite.one_per_day([whole, same], square) == [same]
+    assert satellite.shown(SimpleNamespace(id="without outline"), square) == satellite.shown(SimpleNamespace(geometry={"type": "Polygon", "coordinates": []}), square) == 1
+    read = []
+    monkeypatch.setattr(satellite, "load_scene", lambda item, *a: read.append(item.id) or {"meta": {"valid_share": 1.0}})
+    monkeypatch.setattr(satellite, "find_scenes", lambda *a, **k: [cut, whole, alone])
+    satellite.load_image_for(50, 8, 2024)
+    assert read == ["whole"]
+
+
 def test_failed_reads_are_not_the_same_as_no_scene(monkeypatch):
     def broken(*a):
         raise OSError("connection lost")
     monkeypatch.setattr(satellite, "load_scene", broken)
     monkeypatch.setattr(satellite, "find_scenes", lambda *a, **k: [])
     assert satellite.load_image_for(50, 8, 2024) is None
-    monkeypatch.setattr(satellite, "find_scenes", lambda *a, **k: [SimpleNamespace(id="a")])
+    monkeypatch.setattr(satellite, "find_scenes", lambda *a, **k: [scene("a", 1)])
     with pytest.raises(RuntimeError):
         satellite.load_image_for(50, 8, 2024)
 
