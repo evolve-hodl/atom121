@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from atom import combined, known, pipeline, model, progress, second_opinion, sharp
+from atom import combined, known, pipeline, model, progress, second_opinion, sharp, single_buildings
 from atom.analysis import indices, short_term, change_map
 from atom.sources import satellite
 
@@ -91,10 +91,10 @@ def _new_construction(alt: list[dict], new: list[dict]) -> tuple[np.ndarray, flo
     return np.where(present, p, 0).sum(0) / np.maximum(present.sum(0), 1), g["threshold"]
 
 
-def _combined(place: dict, period: tuple[int, int] | None, shape: tuple[int, int]) -> dict | None:
+def _combined(place: dict, period: tuple[int, int] | None, shape: tuple[int, int], single: bool = False) -> dict | None:
     """Several kinds of data at once (atom/combined.py). None for single months, before 2017, and if the model or clear images are missing."""
     try:
-        found = combined.new_construction(place, *period, keep=sharp.possible(place)) if period else None
+        found = combined.new_construction(place, *period, keep=sharp.possible(place) or single and single_buildings.possible(place)) if period else None
     except Exception as e:
         print(f"[point] combined model: {e!r}", flush=True)
         return None
@@ -170,6 +170,21 @@ def _sharp_new_buildings(place: dict, period: tuple[int, int] | None, best: dict
     return found and {**found, "new": change_map.clean_up(found["new"], sharp.SMALLEST)}
 
 
+SINGLE_BUILDINGS = "New buildings (map)"
+
+
+def _single_new_buildings(place: dict, best: dict | None) -> dict | None:
+    """Anywhere: single new buildings with the help of today's building map. An extra, so nothing else waits for it if it fails."""
+    if not best or "layers" not in best:
+        return None
+    try:
+        found = single_buildings.new_buildings(place, best)
+    except Exception as e:
+        print(f"[point] single buildings: {e!r}", flush=True)
+        return None
+    return found and {**found, "new": change_map.clean_up(found["new"], single_buildings.SMALLEST)}
+
+
 def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np.ndarray) -> np.ndarray | None:
     """Second opinion outside Europe and the US: single new roofs from the training 4 model, first image against last."""
     if alt[0]["meta"]["sensor"] != "sentinel2" or not model.new_buildings_available(place["lat"], place["lon"]):
@@ -181,8 +196,9 @@ def _trial_new_buildings(place: dict, alt: list[dict], new: list[dict], both: np
     return change_map.clean_up(both & (np.nan_to_num(p) > threshold), 3)
 
 
-def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int, int] | None = None) -> dict:
+def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int, int] | None = None, single: bool = False) -> dict:
     """Areas in km² plus map images: change, land cover, before, after. period: the two years that are compared, None if the pair shows single months.
+    single: also look for single new buildings, which takes longer.
     New construction comes from the combined model where it can work, otherwise from the older one, which looks at the images only. For two years, finished
     maps add which of it is a solar park, and where forest was lost."""
     alt, new = pair
@@ -200,7 +216,7 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         groups = {"newly_built": (["built"], 1), "vegetation_gained": (["forest", "grass", "cropland"], 1), "vegetation_lost": (["forest", "grass", "cropland"], -1), "water_gained": (["water"], 1), "water_lost": (["water"], -1)}
         for name, (group, direction) in groups.items():
             masks[name] &= direction * (p(kb, group) - p(ka, group)) > MIN_DIFFERENCE
-    best = _combined(place, period, both.shape) if new[0]["meta"]["sensor"] == "sentinel2" else None
+    best = _combined(place, period, both.shape, single) if new[0]["meta"]["sensor"] == "sentinel2" else None
     nb = (best["p"], best["threshold"]) if best else _new_construction(alt, new)
     seen = np.isfinite(best["p"]) if best else both  # it has images of its own, so clouds in the others must not hide what it found
     if nb is not None:
@@ -244,7 +260,10 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
     fine = _sharp_new_buildings(place, period, best)
     if fine:
         images[SHARP] = _store(colored([(fine["new"], TRIAL_COLOR)]), ident + f"s{period}{best['change']}{fine['date']}")
-    trial = None if fine else _trial_new_buildings(place, alt, new, both)  # it answers the same question less well
+    houses = _single_new_buildings(place, best) if single else None
+    if houses:
+        images[SINGLE_BUILDINGS] = _store(colored([(houses["new"], TRIAL_COLOR)]), ident + f"h{period}{best['change']}{houses['map']}")
+    trial = None if fine or houses else _trial_new_buildings(place, alt, new, both)  # it answers the same question less well
     if trial is not None:
         images[TRIAL] = _store(colored([(trial, TRIAL_COLOR)]), ident + "t")
     images |= {"Image before": _store(actual(alt[0]), ident + "a"), "Image after": _store(actual(new[-1]), ident + "b")}
@@ -259,5 +278,6 @@ def evaluate(place: dict, pair: tuple[list[dict], list[dict]], period: tuple[int
         "second_opinion": {**{k: opinion[k] for k in ("since", "until", "complete")}, "not_confirmed_km2": float(unsure.sum()) / n * area} if opinion else None,
         "trial_new_buildings_km2": float(trial.sum()) / n * area if trial is not None else None,
         "sharp_new_buildings": {"km2": float(fine["new"].sum()) / max(int(seen.sum()), 1) * area, "date": fine["date"]} if fine else None,
+        "single_new_buildings": {"km2": float(houses["new"].sum()) / max(int(seen.sum()), 1) * area, "images": houses["images"], "map": houses["map"]} if houses else None,
         "corners": satellite.corners(place["lat"], place["lon"], place["radius_km"]), "images": images,
     }

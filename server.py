@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, sharp, watchlist, world_view
+from atom import buildings, cache, combined, construction_network, development, discover, findings, mining_monitor, model, point, progress, sharp, single_buildings, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import cbers, crypto, geodata, satellite, wayback
 
@@ -178,7 +178,8 @@ async def api_map(request: Request) -> JSONResponse:
         d = json.loads(info.read_text()) if info.exists() else {}
         return {"imagery": imagery, "nasa": d.get("nasa", {}), "version": d.get("version", 0), "until": d.get("until", ""), "silent_areas": findings.SILENT_AREAS, "silent_countries": findings.SILENT_COUNTRIES, "metrics": geodata.METRICS,
                 "layers": [p.stem for p in geodata.TARGET.glob("*.geojson")], "first_year": 1985, "last_year": satellite.available_years("landsat", 1985)[-1],
-                "categories": {k: v["name"] for k, v in watchlist.load_rules().items()}, "naip_buildings": buildings.available()}
+                "categories": {k: v["name"] for k, v in watchlist.load_rules().items()}, "naip_buildings": buildings.available(),
+                "single_buildings": {"first_year": combined.FIRST_YEAR, "largest_km": single_buildings.LARGEST_KM} if single_buildings.available() and combined.available() else None}
     return JSONResponse(await run_in_threadpool(collect))
 
 
@@ -289,7 +290,7 @@ async def api_measure(request: Request) -> JSONResponse:
         pair = point.last_year(place) if last_year else point.years(place, since, until, "sentinel2" if since >= 2017 else "landsat")
         if not pair:
             raise Problem("There is no usable image pair for this period, mostly because of clouds. Try other years.")
-        e = point.evaluate(place, pair, None if last_year else (since, until))
+        e = point.evaluate(place, pair, None if last_year else (since, until), bool(d.get("single")))
         names = {k: n for k, n in change_map.COLOR_NAMES.items() if k in e["changed"]}
         if e["combined"]:
             names["newly_built"] = "Newly developed"
@@ -307,6 +308,8 @@ async def api_measure(request: Request) -> JSONResponse:
             e["colors"][point.TRIAL] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New roof (trial model)", "km2": e["trial_new_buildings_km2"]}]
         if e["sharp_new_buildings"]:
             e["colors"][point.SHARP] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New building", "km2": e["sharp_new_buildings"]["km2"]}]
+        if e["single_new_buildings"]:
+            e["colors"][point.SINGLE_BUILDINGS] = [{"color": "rgb({},{},{})".format(*point.TRIAL_COLOR), "label": "New building", "km2": e["single_new_buildings"]["km2"]}]
         g = model.accuracy()
         lc, nc = g.get("land_cover", {}).get(e["sensor"]), g.get("new_construction", {}).get("test")
         e["accuracy"] = (f"New construction: {nc['precision'] * 100:.0f}% of what the model marks is really new, and it finds {nc['recall'] * 100:.0f}% of it (tested in cities it had never seen)." if e["new_construction_model"] and nc else
@@ -340,6 +343,14 @@ async def api_measure(request: Request) -> JSONResponse:
             e["accuracy"] += (f" Layer “{point.SHARP}”: looks for single new buildings with the help of a CBERS-4A image of {e['sharp_new_buildings']['date']}. In cities it had never seen it found"
                               f" {small['500 to 2,000 m2']['found'] * 100:.0f}% of new areas of 500 to 2,000 m² and {small['under 500 m2']['found'] * 100:.0f}% of smaller ones, and about half of the land it marked was new"
                               " according to Google's building map. It does not change the main result.")
+        s, h = g.get(single_buildings.NAME, {}).get("test", {}).get("reserved countries"), e["single_new_buildings"]
+        if h and s:
+            e["accuracy"] += (f" Layer “{point.SINGLE_BUILDINGS}”: looks for single new buildings with the average of {h['images'][0]} and {h['images'][1]} clear images from half a year each and today's building map"
+                              f" (Overture Maps, © OpenStreetMap contributors, release {h['map']}). In countries it had never seen it found {s['500 to 2,000 m2']['found'] * 100:.0f}% of new areas of 500 to 2,000 m² and {s['under 500 m2']['found'] * 100:.0f}%"
+                              f" of smaller ones, and {s['right'] * 100:.0f}% of the land it marked was new according to Google's building map. Buildings of the last year or two are often missing in the map and are found less often."
+                              " It does not change the main result.")
+        elif d.get("single") and not h:
+            e["accuracy"] += " The search for single new buildings did not work this time, because images or the building map could not be loaded. Measure again to try once more."
         return e
     return start_job(work)
 

@@ -181,15 +181,19 @@ function measureForm(slot, place, no, sizes) {
   const since = choice("since", YEARS().slice(1).map(y => [y, y]), 2018), until = choice("until", YEARS().slice(0, -1).map(y => [y, y]), S.info.last_year);
   const size = sizes ? choice("size", [1, 2, 3, 5].map(r => [r, `${2 * r} × ${2 * r} km`]), 2) : null, out = el("div.result", { "aria-live": "polite" });
   const button = el("button.primary", { type: "submit" }, "Measure change here"), task = slowly("measure", place, no, out, button, (r, d) => result(out, r, d.since, d.until)), old = task.begun;
-  if (old) { since.value = old.since; until.value = old.until; }
+  // Single buildings are an extra: it only works with Sentinel-2 and on smaller areas, and takes longer
+  const about = S.info.single_buildings, single = el("input", { type: "checkbox", name: "single" }), extra = el("label.check", single, "Also look for single new buildings (takes longer)");
+  const fits = () => { extra.hidden = !about || +since.value < about.first_year || (size ? +size.value : place.radius_km) > about.largest_km; };
+  if (old) { since.value = old.since; until.value = old.until; single.checked = !!old.single; }
   // The whole square has to be visible, a large one does not fit on the map from nearby
   const fit = zoom => { S.map.mark([place.lat, place.lon, +size.value], [place.lon, place.lat]); S.map.fly(place.lon, place.lat, Math.min(zoom, S.map.whole(place.lat, +size.value))); };
-  if (size) { size.onchange = () => fit(S.map.map.getZoom()); if (old) { size.value = old.radius_km; fit(13); } }
+  if (size) { size.onchange = () => { fits(); fit(S.map.map.getZoom()); }; if (old) { size.value = old.radius_km; fit(13); } }
+  since.onchange = fits; fits();
   const form = el("form.measure", { onsubmit: e => {
     e.preventDefault();
     if (+since.value >= +until.value) { fill(out, el("p.problem", "The first year must be before the second.")); shake(since); return; }
-    task.start({ radius_km: size ? +size.value : place.radius_km, since: +since.value, until: +until.value });
-  } }, el("div.fields", el("label", "From", since), el("label", "To", until), size ? el("label", "Area", size) : null), button);
+    task.start({ radius_km: size ? +size.value : place.radius_km, since: +since.value, until: +until.value, single: single.checked && !extra.hidden });
+  } }, el("div.fields", el("label", "From", since), el("label", "To", until), size ? el("label", "Area", size) : null), extra, button);
   slot.replaceChildren(el("section", el("h2", "Compare two years yourself"), el("p.hint", "Measures what was built, cleared or flooded between two years and colours it on the map."), form, out));
   if (place.lat > 17 && place.lat < 50 && place.lon > -161 && place.lon < -65 && S.info.naip_buildings) buildingForm(slot, place, no);
 }

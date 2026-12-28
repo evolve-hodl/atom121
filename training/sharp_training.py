@@ -42,6 +42,10 @@ def answers(old, new):
     return y
 
 
+def _some(windows, count):
+    return random.Random(0).sample(windows, min(count, len(windows)))
+
+
 def choose(city) -> list[tuple]:
     import world_test as wt
     lat0, lon0 = CITIES[city]
@@ -53,7 +57,7 @@ def choose(city) -> list[tuple]:
         return None if old is None or new is None or np.isnan(old).mean() > 0.02 else (int((answers(old, new) == 1).sum()), float((old > 0.35).mean()), round(lat, 5), round(lon, 5))
     with ThreadPoolExecutor(16) as pool:
         found = sorted((w for w in pool.map(one, [(i, j) for i in range(-6, 7) for j in range(-6, 7)]) if w), reverse=True)
-    return [w[2:] for w in found[:8] + random.Random(0).sample([w for w in found[8:] if w[1] > 0.03], 4)]
+    return [w[2:] for w in found[:8] + _some([w for w in found[8:] if w[1] > 0.03], 4)]
 
 
 def window(folder, city, k, lat, lon):
@@ -106,8 +110,8 @@ def scores(p, y, area_of_hits=1 / 3) -> dict:
     order = np.argsort(-q)
     precision = np.cumsum(t[order]) / np.arange(1, len(t) + 1)
     enough = np.flatnonzero(precision >= PRECISION)
-    last = enough[enough > 500][-1]
-    threshold, found = float(q[order[last]]), {}
+    last = max([k for k in enough[-1:] if k > 500], default=-1)  # -1: never good enough
+    threshold, found = float(q[order[last]]) if last >= 0 else np.inf, {}
     for name, low, high in (("under 500 m2", 0, 5), ("500 to 2,000 m2", 5, 20), ("2,000 m2 to 1 ha", 20, 100), ("over 1 ha", 100, 1e9)):
         hit = n = 0
         for v, a in zip(p, y):

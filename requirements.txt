@@ -15,3 +15,4 @@ torch
 segmentation-models-pytorch
 opencv-python
 pyarrow
+shapely

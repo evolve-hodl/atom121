@@ -1,0 +1,187 @@
+{
+ "threshold": 0.6,
+ "windows": 158,
+ "answers": "Google Open Buildings 2.5D Temporal, 2020 against 2023, and laser scans in New Zealand",
+ "test": {
+  "way": "nine countries where nothing was ever trained, answers from Google; New Zealand: every city judged by trees that never saw it, answers from laser scans",
+  "reserved countries": {
+   "right": 0.687,
+   "recall": 0.354,
+   "windows": 51,
+   "under 500 m2": {
+    "found": 0.122,
+    "areas": 25850
+   },
+   "500 to 2,000 m2": {
+    "found": 0.558,
+    "areas": 2123
+   },
+   "over 2,000 m2": {
+    "found": 0.784,
+    "areas": 403
+   }
+  },
+  "reserved countries, windows chosen at random": {
+   "right": 0.581,
+   "recall": 0.246,
+   "windows": 34,
+   "under 500 m2": {
+    "found": 0.107,
+    "areas": 14079
+   },
+   "500 to 2,000 m2": {
+    "found": 0.504,
+    "areas": 927
+   },
+   "over 2,000 m2": {
+    "found": 0.629,
+    "areas": 97
+   }
+  },
+  "New Zealand": {
+   "right": 0.538,
+   "recall": 0.56,
+   "windows": 12,
+   "under 500 m2": {
+    "found": 0.424,
+    "areas": 1010
+   },
+   "500 to 2,000 m2": {
+    "found": 0.658,
+    "areas": 237
+   },
+   "over 2,000 m2": {
+    "found": 0.893,
+    "areas": 28
+   }
+  },
+  "without the map": {
+   "right": 0.617,
+   "recall": 0.215,
+   "windows": 51,
+   "under 500 m2": {
+    "found": 0.074,
+    "areas": 25850
+   },
+   "500 to 2,000 m2": {
+    "found": 0.383,
+    "areas": 2123
+   },
+   "over 2,000 m2": {
+    "found": 0.551,
+    "areas": 403
+   }
+  },
+  "with an outdated map": {
+   "right": 0.585,
+   "recall": 0.204,
+   "windows": 51,
+   "under 500 m2": {
+    "found": 0.091,
+    "areas": 25850
+   },
+   "500 to 2,000 m2": {
+    "found": 0.382,
+    "areas": 2123
+   },
+   "over 2,000 m2": {
+    "found": 0.519,
+    "areas": 403
+   }
+  },
+  "when half of the marked land is right": {
+   "with the map": {
+    "average_precision": 0.502,
+    "recall": 0.531,
+    "threshold": 0.385,
+    "areas_found": {
+     "under 500 m2": {
+      "found": 0.247,
+      "areas": 25850
+     },
+     "500 to 2,000 m2": {
+      "found": 0.757,
+      "areas": 2123
+     },
+     "2,000 m2 to 1 ha": {
+      "found": 0.871,
+      "areas": 364
+     },
+     "over 1 ha": {
+      "found": 0.974,
+      "areas": 39
+     }
+    }
+   },
+   "without the map": {
+    "average_precision": 0.378,
+    "recall": 0.319,
+    "threshold": 0.452,
+    "areas_found": {
+     "under 500 m2": {
+      "found": 0.142,
+      "areas": 25850
+     },
+     "500 to 2,000 m2": {
+      "found": 0.553,
+      "areas": 2123
+     },
+     "2,000 m2 to 1 ha": {
+      "found": 0.745,
+      "areas": 364
+     },
+     "over 1 ha": {
+      "found": 0.615,
+      "areas": 39
+     }
+    }
+   },
+   "with an outdated map": {
+    "average_precision": 0.354,
+    "recall": 0.286,
+    "threshold": 0.483,
+    "areas_found": {
+     "under 500 m2": {
+      "found": 0.152,
+      "areas": 25850
+     },
+     "500 to 2,000 m2": {
+      "found": 0.516,
+      "areas": 2123
+     },
+     "2,000 m2 to 1 ha": {
+      "found": 0.657,
+      "areas": 364
+     },
+     "over 1 ha": {
+      "found": 0.462,
+      "areas": 39
+     }
+    }
+   },
+   "model of the app": {
+    "average_precision": 0.201,
+    "recall": 0.123,
+    "threshold": 0.975,
+    "areas_found": {
+     "under 500 m2": {
+      "found": 0.01,
+      "areas": 25850
+     },
+     "500 to 2,000 m2": {
+      "found": 0.073,
+      "areas": 2123
+     },
+     "2,000 m2 to 1 ha": {
+      "found": 0.297,
+      "areas": 364
+     },
+     "over 1 ha": {
+      "found": 0.282,
+      "areas": 39
+     }
+    }
+   }
+  }
+ }
+}

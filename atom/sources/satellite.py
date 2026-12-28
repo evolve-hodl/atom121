@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import planetary_computer
@@ -372,6 +372,37 @@ def matching_images(lat: float, lon: float, since: int, until: int, radius_km: f
     if over and not failed:
         cache.save_json("matching", key, [[b["meta"]["id"] for b in s] for s in out])
     return tuple(out)
+
+
+HALF_YEAR_DAYS = 91  # before and after the day in the middle
+
+
+def season_images(lat: float, lon: float, middle: date, radius_km: float, count: int = 12) -> list[dict]:
+    """The `count` clearest Sentinel-2 images from about six months around a day, as load_scene() returns them."""
+    first, last = middle - timedelta(HALF_YEAR_DAYS), min(middle + timedelta(HALF_YEAR_DAYS), date.today())
+    found = catalog().search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [lon, lat]}, datetime=f"{first}/{last}",
+                             query={"eo:cloud_cover": {"lt": 60}}, limit=200).items()
+    scenes = sorted(one_per_day(found, bbox_around_point(lat, lon, radius_km)), key=lambda i: i.properties.get("eo:cloud_cover", 100))
+    side = max(16, round(200 * radius_km))
+
+    def load(item):
+        try:
+            classes = _read_window_area(item.assets["SCL"].href, bbox_around_point(lat, lon, radius_km), (side, side), Resampling.nearest)
+            if 1 - _keep_bright_roofs(_mask_invalid(classes, "sentinel2"), classes).mean() < 0.9:
+                return None
+            image = load_scene(item, lat, lon, radius_km, "sentinel2")
+            return image if image["meta"]["valid_share"] >= 0.9 else None
+        except Exception as e:  # one broken scene less does not matter
+            print(f"[satellite] {item.id}: {e!r}", flush=True)
+            return None
+    out = []
+    with ThreadPoolExecutor(6) as pool:
+        for k in range(0, len(scenes), 6):
+            out += [b for b in pool.map(load, scenes[k:k + 6]) if b]
+            progress.say(f"Loading more images of the same half-year, {min(len(out), count)} of up to {count}")
+            if len(out) >= count:
+                break
+    return out[:count]
 
 
 def complement(image: dict, lat: float, lon: float) -> bool:

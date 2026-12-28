@@ -69,13 +69,14 @@ nav a[aria-current] { color: var(--ink); background: var(--face); }
 :disabled { cursor: default; scale: none !important; background-color: var(--press) !important; box-shadow: none !important; color: var(--soft) !important; }
 .link { border: 0; background: none; padding: 0; text-decoration: underline; text-decoration-color: #6c6c6c; text-underline-offset: 3px; border-radius: 4px; }
 
-select, .measure input { height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-in); background: var(--face); min-width: 0; width: 100%; }
+select, .measure input:not([type=checkbox]) { height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-in); background: var(--face); min-width: 0; width: 100%; }
 select { appearance: none; padding-right: 32px; background: var(--face) var(--chevron) no-repeat right 12px center; text-overflow: ellipsis; cursor: pointer; }
 [aria-invalid=true] { border-color: var(--ink) !important; box-shadow: 0 0 0 1px var(--ink); }
 .fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
 .fields label { display: grid; gap: 5px; font-size: 13.5px; font-weight: 550; flex: 1 1 90px; }
 .fields label:has([name=size]) { flex-basis: 128px; }  /* "10 × 10 km" in full */
 .check { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-in3); cursor: pointer; }
+.measure .check { margin: -6px 0 10px -10px; font-size: 14px; }
 .check input { appearance: none; position: relative; flex: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid #7a7a7a; border-radius: 5px; background: var(--face); cursor: pointer; transition: background-color 120ms, border-color 120ms; }
 .check input::after { content: ""; position: absolute; inset: -1.5px; background: var(--tick) center / 18px; clip-path: inset(0 100% 0 0); transition: clip-path 100ms; }
 .check input:checked { background: var(--ink); border-color: var(--ink); }
@@ -438,7 +439,7 @@ dialog[open] { animation: rise 240ms var(--ease); }
   .panel .topic { margin-inline: -20px; padding-inline: 10px; }
   .panel .meaning { margin-inline: -10px; padding: 18px; }
   h1 { font-size: 24px; }
-  select, .measure input { font-size: 16px; }
+  select, .measure input:not([type=checkbox]) { font-size: 16px; }
   .bar { left: 10px; right: 10px; bottom: 10px; max-width: none; }
   .bar[data-swipe] .controls { flex-wrap: nowrap; }
   .bar select { flex: 1; font-size: 14px; padding: 0 24px 0 8px; background-position: right 8px center; }
@@ -498,7 +499,7 @@ h2 { font-weight: 600; font-size: 18px; letter-spacing: -.005em; }
 .secondary { background: transparent; box-shadow: inset 0 0 0 1px #6c6c6c; }
 a.primary, a.secondary { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .toast { color: #000; }
-select, .measure input, .tools input { background-color: var(--wash); border-color: transparent; color: var(--ink); }
+select, .measure input:not([type=checkbox]), .tools input { background-color: var(--wash); border-color: transparent; color: var(--ink); }
 .segments { background: var(--wash); }
 .segments::before { background: #3a3a3a; }
 .handle::before { background: #fff; }
