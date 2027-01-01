@@ -18,6 +18,7 @@ The weights are not part of this repository.
 | `new_construction_network.ts` (second judge of new construction, optional) | land cover model v2 | the images, land cover, embeddings, night light and solar parks of the line above, Open Buildings 2.5D Temporal (CC BY 4.0), Sentinel-1 | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `new_buildings_sharp.npz` (extra layer “New buildings (2 m)”, South America, optional) | none, decision trees | CBERS-4A images (CC BY-SA 3.0, INPE), Open Buildings 2.5D Temporal (CC BY 4.0), the images, embeddings and night light of `new_construction_combined.npz` | trained without Kaggle, but open: nobody has clarified whether the share-alike licence of the images extends to a model trained on them. Keep the file private and clarify this before selling |
 | `single_buildings.npz` (extra layer “New buildings (map)”, optional) | none, decision trees | Overture Maps buildings (ODbL), Open Buildings 2.5D Temporal (CC BY 4.0), aerial images and laser scans of New Zealand (LINZ, CC BY 4.0), the images, embeddings and night light of `new_construction_combined.npz` | trained without Kaggle, but open: the layer needs the map every time, and nobody has clarified what the share-alike rule of the ODbL means for the model and its results. Keep the file private and clarify this before selling or publishing |
+| `all_buildings.pt` (map of all buildings where Google's does not exist, optional) | none, trained from zero | Sentinel-2, Open Buildings 2.5D Temporal (CC BY 4.0), USA Structures (Oak Ridge National Laboratory and FEMA, CC BY 4.0), PLATEAU (Ministry of Land, Infrastructure, Transport and Tourism of Japan, CC BY 4.0) | data yes, but trained on Kaggle, which is for non-commercial use only. Train again on other hardware first |
 | `new_construction_sentinel2.pt` (only where the combined model has no data) | land cover model | additionally OSCD | **no**, the OSCD labels are CC BY-NC-SA |
 | `crop_yield.json` (measured values) | none | USDA, IBGE, NOAA, NASA POWER | yes, check the IBGE terms first |
 | Oil tanks (unfinished) | YOLO11 | Umbra, OpenStreetMap | **no** without source disclosure or a licence (AGPL-3.0). On hold |
@@ -33,7 +34,9 @@ The weights are not part of this repository.
 | CBERS-4A, camera WPM (INPE) | CC BY-SA 3.0 | open, see `new_buildings_sharp.npz` above |
 | Overture Maps, buildings (OpenStreetMap, Google Open Buildings, Microsoft, Esri and others) | ODbL, credit “© OpenStreetMap contributors, Overture Maps Foundation” | open, see `single_buildings.npz` above |
 | Laser scans and aerial images of New Zealand (Toitū Te Whenua LINZ, public buckets `nz-elevation` and `nz-imagery`): answers for new buildings | CC BY 4.0 | yes, with attribution |
-| Google Open Buildings 2.5D Temporal | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
+| Google Open Buildings 2.5D Temporal, also shown as it is in the layer “All buildings” | CC BY 4.0 or ODbL, user's choice | yes, under CC BY 4.0 |
+| USA Structures (copy on Source Cooperative): answers for all buildings | CC BY 4.0 | yes, with attribution |
+| Project PLATEAU, building outlines of Japanese cities (copy on Source Cooperative): answers for all buildings | CC BY 4.0 | yes, with attribution |
 | Umbra Open Data | CC BY 4.0 | yes, with attribution |
 | NAIP aerial imagery (USDA), display only so far | public domain according to data.gov, credit requested. Confirm with USDA for imagery from 2020 onwards | yes |
 | Chesapeake Bay land cover 2013/14, 1 m (Chesapeake Conservancy, read from the Planetary Computer) | CDLA-Permissive 1.0 as published on [LILA BC](https://lila.science/datasets/chesapeakelandcover), credit requested. Confirm before commercial use | yes |

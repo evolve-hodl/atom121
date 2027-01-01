@@ -1,0 +1,75 @@
+{
+ "threshold": {
+  "google": 0.4,
+  "network": 0.6
+ },
+ "test": {
+  "way": "30 places of 2.9 km, fixed before any training, against outlines drawn by people or from official registers (OpenStreetMap in Overture Maps 2026-12-16), images of 2023. The thresholds were chosen at the same places, so the numbers are a little too good",
+  "google": {
+   "places": 15,
+   "countries": [
+    "Colombia",
+    "Ecuador",
+    "Kenya",
+    "Nigeria",
+    "Peru",
+    "Tanzania",
+    "Uganda"
+   ],
+   "right": 0.684,
+   "area_found": 0.715,
+   "found": {
+    "50 to 200 m2": 0.748,
+    "200 to 600 m2": 0.864,
+    "over 600 m2": 0.932
+   }
+  },
+  "network": {
+   "places": 15,
+   "countries": [
+    "Australia",
+    "Canada",
+    "France",
+    "Germany",
+    "Netherlands",
+    "New Zealand",
+    "Poland"
+   ],
+   "right": 0.589,
+   "area_found": 0.622,
+   "found": {
+    "50 to 200 m2": 0.582,
+    "200 to 600 m2": 0.732,
+    "over 600 m2": 0.773
+   }
+  },
+  "network where Google's map exists": {
+   "places": 15,
+   "right": 0.601,
+   "area_found": 0.503,
+   "found": {
+    "50 to 200 m2": 0.429,
+    "200 to 600 m2": 0.591,
+    "over 600 m2": 0.703
+   }
+  },
+  "google, two years": {
+   "places": 15,
+   "way": "area that vanished for every area that appeared. Buildings rarely vanish, so this is about the share of the new area that is scatter",
+   "vanished_per_new": {
+    "2016 to 2023": 0.12,
+    "2018 to 2023": 0.24,
+    "2016 to 2020": 0.15,
+    "2020 to 2023": 0.25,
+    "2021 to 2023": 0.45
+   }
+  }
+ },
+ "training": {
+  "places": 383,
+  "answers": "Google Open Buildings 2.5D Temporal (228 places), USA Structures (102), PLATEAU Japan (53)",
+  "steps": 6000,
+  "parameters": 6663289,
+  "where": "Kaggle, non-commercial use only"
+ }
+}

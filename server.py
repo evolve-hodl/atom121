@@ -30,7 +30,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from atom import buildings, cache, combined, construction_network, development, discover, findings, kinds, mining_monitor, model, point, progress, sharp, single_buildings, watchlist, world_view
+from atom import all_buildings, buildings, cache, combined, construction_network, development, discover, findings, kinds, mining_monitor, model, point, progress, sharp, single_buildings, watchlist, world_view
 from atom.analysis import change_map
 from atom.sources import cbers, crypto, forest, geodata, satellite, wayback
 
@@ -420,6 +420,48 @@ async def api_buildings(request: Request) -> JSONResponse:
     return start_job(work)
 
 
+async def api_building_years(request: Request) -> JSONResponse:
+    """Which map of all buildings counts at this point, and for which years."""
+    lat, lon = coordinates(dict(request.query_params))
+    try:
+        return JSONResponse(await run_in_threadpool(all_buildings.choices, lat, lon))
+    except Exception as e:
+        print(f"[server] building years: {e!r}", flush=True)
+        return JSONResponse({"source": None, "years": [], "gap": None})
+
+
+async def api_all_buildings(request: Request) -> JSONResponse:
+    d = await request.json()
+    lat, lon = coordinates(d)
+    radius, until, since = float(d.get("radius_km", 1)), int(d["until"]), int(d["since"]) if d.get("since") else None
+    if not 0.5 <= radius <= all_buildings.LARGEST_KM:
+        raise Problem(f"The area must be between 1 and {2 * all_buildings.LARGEST_KM} km wide.")
+    if since and until - since < all_buildings.GAP:
+        raise Problem(f"The two years must be at least {all_buildings.GAP} years apart. Closer together, too much of the difference is scatter.")
+
+    def work():
+        try:
+            r = all_buildings.find(lat, lon, radius, until, since)
+        except ValueError as e:
+            print(f"[server] all buildings: {e}", flush=True)
+            raise Problem("There is no map of all buildings for this place and year, mostly because of clouds. Try another year.")
+        test, google = all_buildings.about()["test"], r["source"] == "google"
+        t, hectare = test[r["source"]], 2.5 ** 2 / 1e4
+        name = f"all_{r['place']}_{until}_{since}_{r.get('images')}_{r.get('days')}_{int(r['standing'].sum())}"
+        text = (f"{t['right'] * 100:.0f}% of the marked area was a building at {t['places']} test places, and {t['found']['50 to 200 m2'] * 100:.0f}% of the buildings of 50 to 200 m² were found,"
+                f" {t['found']['over 600 m2'] * 100:.0f}% of those over 600 m².")
+        if since:
+            text += (" The comparison of two years is less certain: at the same places, for every 100 m² that appeared on the map, 12 to 25 m² disappeared, although buildings rarely do."
+                     " At least that much of what is marked as new is scatter.")
+        return {"source": r["source"], "until": until, "since": since, "hectares": float(r["standing"].sum()) * hectare, "new_hectares": float(r["new"].sum()) * hectare if since else None,
+                "seen": float(r["seen"].mean()) * 100, "images": r.get("images"), "days": r.get("days"), "corners": all_buildings.corners(*r["place"]),
+                "image": point._store(all_buildings.colored(r["standing"], r["new"], bool(since)), name),
+                "colors": [{"color": "rgb({},{},{})".format(*all_buildings.NEW), "label": f"New since {since}"}, {"color": "rgb({},{},{})".format(*all_buildings.OLD), "label": "Already there"}] if since
+                else [{"color": "rgb({},{},{})".format(*all_buildings.NEW), "label": f"Building in {until}"}],
+                "accuracy": text + ("" if google else " Non-commercial use only.")}
+    return start_job(work)
+
+
 async def api_search(request: Request) -> JSONResponse:
     text = request.query_params.get("q", "").strip()[:120]
     if len(text) < 2:
@@ -514,6 +556,7 @@ app = Starlette(routes=[
     Route("/api/compare", api_compare), Route("/api/network", api_network), Route("/api/reliability", api_reliability), Route("/api/map", api_map),
     Route("/api/growth/{id}.png", api_growth), Route("/api/growth/{id}", api_growth),
     Route("/api/measure", api_measure, methods=["POST"]), Route("/api/buildings", api_buildings, methods=["POST"]), Route("/api/naip", api_naip_years),
+    Route("/api/all_buildings", api_building_years), Route("/api/all_buildings", api_all_buildings, methods=["POST"]),
     Route("/api/cbers", api_cbers), Route("/api/cbers/{id}/{z:int}/{x:int}/{y:int}@{size:int}x.jpg", api_cbers_tile), Route("/api/jobs/{id}", api_job),
     Route("/api/search", api_search), Route("/api/places", api_save_place, methods=["POST"]), Route("/api/places/{id}", api_delete_place, methods=["DELETE"]),
     Mount("/web", Fresh(directory=ROOT / "web")), Mount("/static", Fresh(directory=ROOT / "static")),

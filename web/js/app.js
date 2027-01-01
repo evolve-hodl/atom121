@@ -139,6 +139,7 @@ async function remove(f) {
 const tasks = new Map();
 const WORK = {  // title, what is loaded, what to expect, after how many minutes that is no longer true, what the message says
   measure: ["Comparing satellite images", "Up to twelve images, light at night and a yearly summary of all images are loaded.", "A new place takes a few minutes, a large area longer.", 5, "comparison ready."],
+  all_buildings: ["Mapping all buildings", "Google's map or up to 24 satellite images are loaded.", "This usually takes one to two minutes.", 3, "map of all buildings ready."],
   buildings: ["Looking for new roofs", "Two aerial images are loaded and compared.", "This takes one to two minutes.", 3, "search for new roofs done."],
 };
 
@@ -196,6 +197,7 @@ function measureForm(slot, place, no, sizes) {
   } }, el("div.fields", el("label", "From", since), el("label", "To", until), size ? el("label", "Area", size) : null), extra, button);
   slot.replaceChildren(el("section", el("h2", "Compare two years yourself"), el("p.hint", "Measures what was built, cleared or flooded between two years and colours it on the map."), form, out));
   if (place.lat > 17 && place.lat < 50 && place.lon > -161 && place.lon < -65 && S.info.naip_buildings) buildingForm(slot, place, no);
+  allBuildingsForm(slot, place, no);
 }
 
 // What finished maps (atom/known.py) and trees of our own (atom/kinds.py) know about the place: which of the new land is a solar park, and where forest was lost
@@ -240,6 +242,30 @@ function result(out, r, since, until) {
     forest ? forestChart(forest) : null,
     el("p.record", el("b", "Reliability: "), r.accuracy, " Check the coloured areas against the aerial images."));
   show("Change");
+}
+
+// Every building of a year at 2.5 m: Google's yearly map where it exists, a network of our own elsewhere (atom/all_buildings.py)
+async function allBuildingsForm(slot, place, no) {
+  let about;
+  try { about = await api(`all_buildings?lat=${place.lat}&lon=${place.lon}`); } catch { return; }
+  if (!about.years.length || no !== S.no) return;
+  const google = about.source === "google", newest = about.years.slice().reverse(), until = choice("until", newest.map(y => [y, y]), newest[0]), size = choice("size", [1, 2, 3].map(r => [r, `${2 * r} × ${2 * r} km`]), 1);
+  const since = google ? choice("since", [["", "None"], ...about.years.slice(0, -about.gap).map(y => [y, y])], "") : null, out = el("div.result", { "aria-live": "polite" }), button = el("button.secondary", { type: "submit" }, "Show all buildings");
+  const area = v => v < 1000 ? `${fmt(v, v < 10 ? 1 : 0)} hectares` : `${fmt(v / 100, 2)} km²`;
+  const task = slowly("all_buildings", place, no, out, button, r => {
+    fill(out, el("h3", r.since ? `${area(r.new_hectares)} of new buildings between ${r.since} and ${r.until}` : `${area(r.hectares)} covered by buildings in ${r.until}`),
+      el("p", r.since ? `In ${r.until}, buildings covered ${area(r.hectares)} in all. ` : null, r.source === "google" ? "From Google's yearly map of buildings (Open Buildings 2.5D Temporal, CC BY 4.0), which was made from satellite images."
+        : `Recognised by a network of this app in the average of ${r.images} clear satellite images from ${day(r.days[0])} to ${day(r.days[1])}. Google's map does not cover this place.`, r.seen < 99 ? ` The map covers ${fmt(r.seen)}% of the area.` : null),
+      el("p.record", el("b", "Reliability: "), r.accuracy, " Houses that stand close together run into one another."), upwards());
+    lay({ url: "/static/" + r.image, corners: r.corners, legend: r.colors, title: "All buildings" }); S.map.fly(place.lon, place.lat, Math.min(14.6, S.map.whole(place.lat, +size.value)));
+  });
+  if (task.begun) { until.value = task.begun.until; size.value = task.begun.radius_km; if (since) since.value = task.begun.since ?? ""; }
+  slot.append(el("section", el("h2", "See all buildings"), el("p.hint", google ? "Every building of a year, from Google's map for 2016 to 2023. Choose an earlier year as well to see what is new." : "Every building of a year, recognised in satellite images. It shows what stands there, not what is new."),
+    el("form.measure", { onsubmit: e => {
+      e.preventDefault();
+      if (since?.value && +until.value - +since.value < about.gap) { fill(out, el("p.problem", `The two years must be at least ${about.gap} years apart.`)); shake(since); return; }
+      task.start({ radius_km: +size.value, until: +until.value, since: since?.value ? +since.value : null });
+    } }, el("div.fields", since ? el("label", "New since", since) : null, el("label", "Year", until), el("label", "Area", size)), button), out));
 }
 
 async function buildingForm(slot, place, no) {

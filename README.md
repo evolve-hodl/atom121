@@ -48,6 +48,21 @@ Everywhere from 2017 on, "Compare two years yourself" can **also look for single
 
 Tested in nine countries where nothing was ever trained: 70% of the land it marks is new according to Google's building map (59% in windows chosen at random), and it finds 54% of new areas of 500 to 2,000 m² and 12% of smaller ones. If the threshold is set so that half of the marked land is right, it finds 76% and 25%, without the map 55% and 14%, and the main model, which was made for larger changes, 7% and 1% (measured with up to twelve images, with six the layer is about as good). In New Zealand, against laser scans, 54% of the marked land is right, and it finds 68% and 46%. Limits: buildings of the last year or two are often missing in the map and are found about as rarely as without it, dense settlements of very small houses are often missed, and Europe and North America are not tested. The first measurement at a new release of the map also looks up what its files cover, about 8 MB.
 
+### All buildings of a year
+
+"See all buildings" shows every building of a year on pixels of 2.5 m, up to 6 x 6 km (`atom/all_buildings.py`). Everything else in the app says what changed, this says what stands there. It changes no other number.
+
+- **Google's yearly map**, Open Buildings 2.5D Temporal, 2016 to 2023, wherever it exists: Africa, South and Southeast Asia, Latin America. Two years that are at least three years apart can be compared.
+- **A network of our own** everywhere else, from 2019 on. It sees the average of up to 24 clear Sentinel-2 images of half a year and needs the private file `models/all_buildings.pt`. It learned from Google's map, USA Structures and the Japanese PLATEAU city models at 383 places. It was never tested for what is new, so it shows one year only.
+
+| Test at 30 places fixed before any training, against outlines drawn by people or from official registers | Google's map (15 places) | Our network (15 places in 7 countries it never saw) |
+|---|---|---|
+| Marked area that is a building | 68 % | 59 % |
+| Buildings of 50 to 200 m² found | 75 % | 58 % |
+| Buildings over 600 m² found | 93 % | 77 % |
+
+Where Google's map exists, our network finds only 43 % of the small buildings, so it is not used there. The thresholds were chosen at the same places, so the numbers are a little too good. Between two of Google's maps, buildings also vanish: 12 to 25 m² for every 100 m² that appear. Real buildings rarely do, so at least that much of the new area is scatter. For a distance of two years it can be 45 m², which is why the app asks for three.
+
 ### Solar parks and lost forest
 
 The models say where something new was built, not what it is, and they do not look for lost forest. "Compare two years yourself" therefore also asks finished maps made by others (`atom/known.py`), without any training:
